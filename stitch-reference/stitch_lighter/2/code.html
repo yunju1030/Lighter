@@ -1,0 +1,310 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>작업 저장소 — Lighter</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#4D6700',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#B9EB3B',
+        'on-primary-container': '#1B2600',
+        'secondary': '#4A5238',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E8EDD9',
+        'on-secondary-container': '#28301B',
+        'warning': '#C85103',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFF3EB',
+        'on-warning-container': '#7A2E00',
+        'success': '#2F6B2E',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF5E9',
+        'on-success-container': '#194318',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#7A0C06',
+        'background': '#FAF9F5',
+        'on-background': '#1E1F1C',
+        'surface': '#FAF9F5',
+        'surface-dim': '#EAE8E1',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F5F3EC',
+        'surface-container': '#EFECE4',
+        'surface-container-high': '#E6E3DA',
+        'surface-container-highest': '#DDD9CE',
+        'on-surface': '#1E1F1C',
+        'on-surface-variant': '#575851',
+        'outline': '#85867D',
+        'outline-variant': '#DFDDD4',
+        'inverse-surface': '#1E1F1C',
+        'inverse-on-surface': '#FAF9F5',
+        'shop-ivory': '#FAF7F2',
+        'shop-ivory-deep': '#F2ECE1',
+        'shop-brown': '#3B2B22',
+        'shop-brown-muted': '#6E5A4F',
+        'shop-border': '#E5DDD0',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '52px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- 공통 앱 셸 헤더 -->
+  <header class="sticky top-0 z-20 bg-surface border-b border-outline-variant">
+    <div class="max-w-[1440px] mx-auto px-xl h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2xl">
+        <a href="../landing/Landing.html" class="inline-flex items-center gap-sm text-on-surface">
+          <span class="w-2.5 h-2.5 rounded-full bg-primary-container border border-on-primary-container"></span>
+          <span class="font-headline text-title-lg font-bold tracking-tight">Lighter</span>
+        </a>
+        <nav class="flex items-center gap-lg" aria-label="기본 메뉴">
+          <a href="./WorkspaceHub.html" aria-current="page" class="font-label text-label-lg text-on-surface border-b-2 border-on-surface py-md">
+            <span data-design-text-token="label-lg">작업 저장소</span>
+          </a>
+          <a href="../pattern-library/PatternLibrary.html" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface py-md transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">다크패턴 라이브러리</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-md">
+        <button type="button" onclick="toggleEmptyState()" class="inline-flex items-center gap-xs px-sm py-xs rounded border border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">swap_horiz</span>
+          <span id="empty-toggle-label" data-design-text-token="label-sm">첫 방문 빈 상태 보기</span>
+        </button>
+        <div class="flex items-center gap-sm pl-sm border-l border-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm inline-flex items-center justify-center">김민</span>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">김민지</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1200px] w-full mx-auto px-xl py-2xl flex flex-col gap-xl">
+    <!-- 상단 제목 및 새 프로젝트 버튼 -->
+    <div class="flex items-end justify-between gap-md border-b border-outline-variant pb-lg">
+      <div class="flex flex-col gap-xs">
+        <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">작업 저장소</h1>
+        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">내가 만든 프로젝트와 초대받아 참여한 프로젝트를 모아봅니다.</p>
+      </div>
+      <a href="../project-create/ProjectCreate.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-sm px-lg py-sm min-h-[40px] rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:brightness-95 transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+        <span data-design-text-token="label-lg">새 프로젝트</span>
+      </a>
+    </div>
+
+    <!-- 검색창 & 필터 -->
+    <div id="filter-bar" class="flex flex-wrap items-center justify-between gap-md">
+      <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="search" class="relative flex items-center w-full max-w-sm">
+        <span class="sr-only">프로젝트 검색</span>
+        <span class="material-symbols-outlined absolute left-md text-[18px] text-outline pointer-events-none" aria-hidden="true">search</span>
+        <input id="search-input" type="search" oninput="filterProjects()" placeholder="프로젝트 이름 검색" class="w-full pl-2xl pr-md py-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-body text-body-md placeholder:text-outline focus:border-on-surface focus:ring-0">
+      </label>
+
+      <div class="inline-flex items-center rounded border border-outline-variant bg-surface-container-lowest p-xs gap-xs" role="tablist" aria-label="프로젝트 유형 필터">
+        <button type="button" onclick="setFilter(&#39;all&#39;)" data-filter="all" class="filter-btn px-md py-xs rounded-sm font-label text-label-md bg-surface-container text-on-surface">전체</button>
+        <button type="button" onclick="setFilter(&#39;personal&#39;)" data-filter="personal" class="filter-btn px-md py-xs rounded-sm font-label text-label-md text-on-surface-variant hover:text-on-surface">개인</button>
+        <button type="button" onclick="setFilter(&#39;team&#39;)" data-filter="team" class="filter-btn px-md py-xs rounded-sm font-label text-label-md text-on-surface-variant hover:text-on-surface">팀</button>
+      </div>
+    </div>
+
+    <!-- 프로젝트 목록 -->
+    <section id="project-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg items-stretch">
+      <!-- 대표 프로젝트: 오후상점 결제 페이지 개선 -->
+      <a href="../project-detail/ProjectDetail.html" data-type="team" data-title="오후상점 결제 페이지 개선" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="project-card h-full rounded-md border border-outline-variant bg-surface-container-lowest p-lg flex flex-col justify-between gap-lg hover:border-on-surface transition-colors duration-state-change">
+        <div class="flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-surface-container text-on-surface-variant font-label text-label-sm">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">group</span>
+              <span data-design-text-token="label-sm">팀 프로젝트</span>
+            </span>
+            <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">방금 수정</span>
+          </div>
+          <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">오후상점 결제 페이지 개선</h2>
+          <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+            결제 단계에서 고객이 추가 비용을 명확하게 선택할 수 있는지 검토합니다.
+          </p>
+        </div>
+
+        <footer class="pt-md border-t border-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-xs">
+            <span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm inline-flex items-center justify-center">김</span>
+            <span class="w-6 h-6 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm inline-flex items-center justify-center">박</span>
+            <span class="font-body text-body-sm text-on-surface-variant ml-xs" data-design-text-token="body-sm">참여자 2명</span>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+        </footer>
+      </a>
+
+      <!-- 두 번째 프로젝트 -->
+      <a href="../project-detail/ProjectDetail.html" data-type="personal" data-title="봄날문구 구독 해지 흐름 점검" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="project-card h-full rounded-md border border-outline-variant bg-surface-container-lowest p-lg flex flex-col justify-between gap-lg hover:border-on-surface transition-colors duration-state-change">
+        <div class="flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-surface-container text-on-surface-variant font-label text-label-sm">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
+              <span data-design-text-token="label-sm">개인 프로젝트</span>
+            </span>
+            <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">어제</span>
+          </div>
+          <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">봄날문구 구독 해지 흐름 점검</h2>
+          <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+            정기 배송 해지 버튼이 지나치게 작거나 거절을 압박하는 문구가 없는지 확인합니다.
+          </p>
+        </div>
+
+        <footer class="pt-md border-t border-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-xs">
+            <span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm inline-flex items-center justify-center">김</span>
+            <span class="font-body text-body-sm text-on-surface-variant ml-xs" data-design-text-token="body-sm">나만 보기</span>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+        </footer>
+      </a>
+
+      <!-- 세 번째 프로젝트 -->
+      <a href="../project-detail/ProjectDetail.html" data-type="team" data-title="모바일 장바구니 시안 검토" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="project-card h-full rounded-md border border-outline-variant bg-surface-container-lowest p-lg flex flex-col justify-between gap-lg hover:border-on-surface transition-colors duration-state-change">
+        <div class="flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-surface-container text-on-surface-variant font-label text-label-sm">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">group</span>
+              <span data-design-text-token="label-sm">팀 프로젝트</span>
+            </span>
+            <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">3일 전</span>
+          </div>
+          <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">모바일 장바구니 시안 검토</h2>
+          <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+            Figma에서 불러온 신규 장바구니 시안의 옵션 선택 방식을 점검합니다.
+          </p>
+        </div>
+
+        <footer class="pt-md border-t border-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-xs">
+            <span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm inline-flex items-center justify-center">김</span>
+            <span class="w-6 h-6 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm inline-flex items-center justify-center">이</span>
+            <span class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface font-label text-label-sm inline-flex items-center justify-center">박</span>
+            <span class="font-body text-body-sm text-on-surface-variant ml-xs" data-design-text-token="body-sm">참여자 3명</span>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+        </footer>
+      </a>
+    </section>
+
+    <!-- 첫 방문 빈 상태 (프로젝트가 하나도 없을 때) -->
+    <section id="empty-state" class="hidden rounded-md border border-dashed border-outline-variant bg-surface-container-lowest py-3xl px-xl flex flex-col items-center text-center gap-lg">
+      <div class="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">folder_open</span>
+      </div>
+      <div class="flex flex-col gap-xs max-w-md">
+        <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">아직 만든 프로젝트가 없어요</h2>
+        <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+          웹사이트 파일이나 결제 화면 이미지를 올려 소비자가 헷갈릴 수 있는 요소를 바로 찾아보세요.
+        </p>
+      </div>
+      <a href="../project-create/ProjectCreate.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-sm px-xl py-md min-h-[44px] rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:brightness-95 transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+        <span data-design-text-token="label-lg">첫 프로젝트 만들기</span>
+      </a>
+    </section>
+  </main>
+
+  <script>
+    let currentFilter = 'all';
+    let isEmptyMode = false;
+
+    function setFilter(type) {
+      currentFilter = type;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === type) {
+          btn.className = 'filter-btn px-md py-xs rounded-sm font-label text-label-md bg-surface-container text-on-surface';
+        } else {
+          btn.className = 'filter-btn px-md py-xs rounded-sm font-label text-label-md text-on-surface-variant hover:text-on-surface';
+        }
+      });
+      filterProjects();
+    }
+
+    function filterProjects() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      document.querySelectorAll('.project-card').forEach(card => {
+        const matchesType = currentFilter === 'all' || card.dataset.type === currentFilter;
+        const matchesQuery = card.dataset.title.toLowerCase().includes(q);
+        card.classList.toggle('hidden', !(matchesType && matchesQuery));
+      });
+    }
+
+    function toggleEmptyState() {
+      isEmptyMode = !isEmptyMode;
+      document.getElementById('project-grid').classList.toggle('hidden', isEmptyMode);
+      document.getElementById('filter-bar').classList.toggle('hidden', isEmptyMode);
+      document.getElementById('empty-state').classList.toggle('hidden', !isEmptyMode);
+      document.getElementById('empty-toggle-label').textContent = isEmptyMode ? '프로젝트 목록 보기' : '첫 방문 빈 상태 보기';
+    }
+  </script>
+
+
+</body></html>

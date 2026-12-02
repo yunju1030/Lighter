@@ -1,0 +1,214 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>새 프로젝트 만들기 — Lighter</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#4D6700',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#B9EB3B',
+        'on-primary-container': '#1B2600',
+        'secondary': '#4A5238',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E8EDD9',
+        'on-secondary-container': '#28301B',
+        'warning': '#C85103',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFF3EB',
+        'on-warning-container': '#7A2E00',
+        'success': '#2F6B2E',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF5E9',
+        'on-success-container': '#194318',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#7A0C06',
+        'background': '#FAF9F5',
+        'on-background': '#1E1F1C',
+        'surface': '#FAF9F5',
+        'surface-dim': '#EAE8E1',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F5F3EC',
+        'surface-container': '#EFECE4',
+        'surface-container-high': '#E6E3DA',
+        'surface-container-highest': '#DDD9CE',
+        'on-surface': '#1E1F1C',
+        'on-surface-variant': '#575851',
+        'outline': '#85867D',
+        'outline-variant': '#DFDDD4',
+        'inverse-surface': '#1E1F1C',
+        'inverse-on-surface': '#FAF9F5',
+        'shop-ivory': '#FAF7F2',
+        'shop-ivory-deep': '#F2ECE1',
+        'shop-brown': '#3B2B22',
+        'shop-brown-muted': '#6E5A4F',
+        'shop-border': '#E5DDD0',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '52px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- 독립 Task Flow 헤더 -->
+  <header class="sticky top-0 z-20 bg-surface border-b border-outline-variant">
+    <div class="max-w-[1440px] mx-auto px-xl h-16 flex items-center justify-between">
+      <a href="../workspace-hub/WorkspaceHub.html" class="inline-flex items-center gap-xs font-label text-label-md text-on-surface-variant hover:text-on-surface">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+        <span data-design-text-token="label-md">작업 저장소로 돌아가기</span>
+      </a>
+      <a href="../landing/Landing.html" class="inline-flex items-center gap-sm text-on-surface">
+        <span class="w-2.5 h-2.5 rounded-full bg-primary-container border border-on-primary-container"></span>
+        <span class="font-headline text-title-lg font-bold tracking-tight">Lighter</span>
+      </a>
+      <div class="w-32"></div>
+    </div>
+  </header>
+
+  <main class="flex-1 flex items-center justify-center px-xl py-2xl">
+    <section class="w-full max-w-lg rounded-md border border-outline-variant bg-surface-container-lowest p-xl flex flex-col gap-xl">
+      <header class="flex flex-col gap-xs border-b border-outline-variant pb-lg">
+        <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">새 프로젝트 만들기</h1>
+        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+          검사할 웹사이트나 시안을 모아두는 공간을 만듭니다.
+        </p>
+      </header>
+
+      <form onsubmit="createProject(event)" class="flex flex-col gap-lg">
+        <!-- 프로젝트 이름 (필수) -->
+        <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs">
+          <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">
+            프로젝트 이름 <span class="text-warning" aria-label="필수">*</span>
+          </span>
+          <input id="project-name" type="text" required value="오후상점 결제 페이지 개선" placeholder="예: 오후상점 결제 페이지 개선" class="w-full px-md py-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-body text-body-md placeholder:text-outline focus:border-on-surface focus:ring-0">
+        </label>
+
+        <!-- 간단한 설명 (선택) -->
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">
+            간단한 설명 <span class="text-on-surface-variant font-normal">(선택)</span>
+          </span>
+          <textarea id="project-desc" rows="3" placeholder="무엇을 점검하는 프로젝트인지 적어주세요." class="w-full px-md py-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-body text-body-md placeholder:text-outline focus:border-on-surface focus:ring-0">결제 단계에서 고객이 추가 비용을 명확하게 선택할 수 있는지 검토합니다.</textarea>
+        </label>
+
+        <!-- 개인 프로젝트 / 팀 프로젝트 선택 -->
+        <fieldset class="flex flex-col gap-sm">
+          <legend class="font-label text-label-md text-on-surface mb-xs" data-design-text-token="label-md">프로젝트 유형</legend>
+          <div class="grid grid-cols-2 gap-md">
+            <label class="cursor-pointer">
+              <input type="radio" name="projectType" value="personal" onchange="toggleTeamNotice(false)" class="sr-only peer">
+              <div class="rounded border border-outline-variant bg-surface-container-lowest p-md flex flex-col gap-xs peer-checked:border-on-surface peer-checked:bg-surface-container-low transition-colors duration-state-change">
+                <div class="flex items-center gap-xs">
+                  <span class="material-symbols-outlined text-[18px] text-on-surface" aria-hidden="true">person</span>
+                  <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">개인 프로젝트</span>
+                </div>
+                <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">혼자서 빠르게 검사하고 수정해요</span>
+              </div>
+            </label>
+
+            <label class="cursor-pointer">
+              <input type="radio" name="projectType" value="team" checked onchange="toggleTeamNotice(true)" class="sr-only peer">
+              <div class="rounded border border-outline-variant bg-surface-container-lowest p-md flex flex-col gap-xs peer-checked:border-on-surface peer-checked:bg-surface-container-low transition-colors duration-state-change">
+                <div class="flex items-center gap-xs">
+                  <span class="material-symbols-outlined text-[18px] text-on-surface" aria-hidden="true">group</span>
+                  <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">팀 프로젝트</span>
+                </div>
+                <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">팀원과 근거와 개선안을 함께 봐요</span>
+              </div>
+            </label>
+          </div>
+
+          <div id="team-notice" class="mt-xs rounded bg-surface-container-low border border-outline-variant px-md py-sm flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">info</span>
+            <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">팀원은 프로젝트를 만든 뒤 초대할 수 있어요.</span>
+          </div>
+        </fieldset>
+
+        <footer class="pt-md border-t border-outline-variant flex items-center justify-end gap-sm">
+          <a href="../workspace-hub/WorkspaceHub.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center px-md py-sm min-h-[40px] rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-lg hover:bg-surface-container-low">
+            <span data-design-text-token="label-lg">취소</span>
+          </a>
+          <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center px-lg py-sm min-h-[40px] rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:brightness-95 transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">프로젝트 만들기</span>
+          </button>
+        </footer>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    function toggleTeamNotice(isTeam) {
+      document.getElementById('team-notice').classList.toggle('hidden', !isTeam);
+    }
+    function createProject(e) {
+      e.preventDefault();
+      window.location.href = '../project-detail/ProjectDetail.html?empty=1';
+    }
+  </script>
+
+
+</body></html>

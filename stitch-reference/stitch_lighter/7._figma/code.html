@@ -1,0 +1,328 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Figma 시안 검토 — Lighter</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#4D6700',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#B9EB3B',
+        'on-primary-container': '#1B2600',
+        'secondary': '#4A5238',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E8EDD9',
+        'on-secondary-container': '#28301B',
+        'warning': '#C85103',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFF3EB',
+        'on-warning-container': '#7A2E00',
+        'success': '#2F6B2E',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF5E9',
+        'on-success-container': '#194318',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#7A0C06',
+        'background': '#FAF9F5',
+        'on-background': '#1E1F1C',
+        'surface': '#FAF9F5',
+        'surface-dim': '#EAE8E1',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F5F3EC',
+        'surface-container': '#EFECE4',
+        'surface-container-high': '#E6E3DA',
+        'surface-container-highest': '#DDD9CE',
+        'on-surface': '#1E1F1C',
+        'on-surface-variant': '#575851',
+        'outline': '#85867D',
+        'outline-variant': '#DFDDD4',
+        'inverse-surface': '#1E1F1C',
+        'inverse-on-surface': '#FAF9F5',
+        'shop-ivory': '#FAF7F2',
+        'shop-ivory-deep': '#F2ECE1',
+        'shop-brown': '#3B2B22',
+        'shop-brown-muted': '#6E5A4F',
+        'shop-border': '#E5DDD0',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '52px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- 상단 바 -->
+  <header class="sticky top-0 z-20 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-[1440px] mx-auto px-lg h-14 flex items-center justify-between gap-md">
+      <div class="flex items-center gap-md">
+        <a href="../project-detail/ProjectDetail.html" class="inline-flex items-center gap-xs font-label text-label-md text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+          <span>프로젝트로 돌아가기</span>
+        </a>
+        <span class="text-outline-variant">|</span>
+        <span class="font-title text-title-md text-on-surface">Figma 시안 불러오기</span>
+      </div>
+
+      <!-- 단계 표시기 -->
+      <div class="hidden md:flex items-center gap-sm font-label text-label-sm">
+        <button type="button" onclick="goStep(&#39;connect&#39;)" id="ind-connect" class="px-sm py-xs rounded bg-surface-container text-on-surface">1. Figma 연결</button>
+        <span class="text-on-surface-variant">&gt;</span>
+        <button type="button" onclick="goStep(&#39;link&#39;)" id="ind-link" class="px-sm py-xs rounded text-on-surface-variant">2. 링크 입력</button>
+        <span class="text-on-surface-variant">&gt;</span>
+        <button type="button" onclick="goStep(&#39;frame&#39;)" id="ind-frame" class="px-sm py-xs rounded text-on-surface-variant">3. 프레임 선택</button>
+        <span class="text-on-surface-variant">&gt;</span>
+        <button type="button" onclick="goStep(&#39;result&#39;)" id="ind-result" class="px-sm py-xs rounded text-on-surface-variant">4. 검사 결과</button>
+      </div>
+
+      <span class="font-body text-body-sm text-on-surface-variant">오후상점 결제 페이지 개선</span>
+    </div>
+  </header>
+
+  <!-- 1단계: Figma 계정 연결 -->
+  <main id="step-connect" class="flex-1 flex items-center justify-center px-xl py-2xl">
+    <section class="w-full max-w-md rounded-md border border-outline-variant bg-surface-container-lowest p-xl flex flex-col items-center text-center gap-lg">
+      <div class="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center text-on-surface">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">link</span>
+      </div>
+      <div class="flex flex-col gap-xs">
+        <h1 class="font-headline text-headline-md text-on-surface">Figma 계정 연결</h1>
+        <p class="font-body text-body-md text-on-surface-variant text-pretty">
+          Figma 시안을 불러오고 검토 의견을 남기려면 Figma 계정을 연결해야 해요.
+        </p>
+      </div>
+      <button type="button" onclick="goStep(&#39;link&#39;)" class="w-full py-md rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:brightness-95">
+        Figma 계정 연결하기
+      </button>
+    </section>
+  </main>
+
+  <!-- 2단계: Figma 파일 링크 붙여넣기 (권한 없음 오류 포함) -->
+  <main id="step-link" class="hidden flex-1 flex items-center justify-center px-xl py-2xl">
+    <section class="w-full max-w-lg rounded-md border border-outline-variant bg-surface-container-lowest p-xl flex flex-col gap-lg">
+      <div class="flex flex-col gap-xs">
+        <h1 class="font-headline text-headline-md text-on-surface">Figma 파일 링크 붙여넣기</h1>
+        <p class="font-body text-body-md text-on-surface-variant">검토할 프레임이 포함된 Figma 파일 URL을 입력해 주세요.</p>
+      </div>
+
+      <label class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-on-surface">Figma 파일 링크</span>
+        <input id="figma-url" type="url" value="https://www.figma.com/design/OhuStore-Checkout-v2" class="w-full px-md py-sm rounded border border-outline-variant bg-surface-container-lowest font-mono text-mono-sm text-on-surface">
+      </label>
+
+      <div id="figma-perm-error" class="hidden rounded border border-error/40 bg-error-container px-md py-sm flex items-start gap-sm text-on-error-container">
+        <span class="material-symbols-outlined text-[18px] mt-0.5" aria-hidden="true">lock</span>
+        <span class="font-body text-body-sm">이 파일을 열 수 없어요. 연결한 Figma 계정에 파일 보기 권한이 있는지 확인해 주세요.</span>
+      </div>
+
+      <div class="flex items-center justify-between pt-sm border-t border-outline-variant">
+        <button type="button" onclick="togglePermError()" class="font-label text-label-sm text-on-surface-variant hover:text-on-surface underline">
+          권한 없음 상태 보기
+        </button>
+        <button type="button" onclick="goStep(&#39;frame&#39;)" class="px-lg py-sm rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:brightness-95">
+          프레임 불러오기
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 3단계: 프레임 선택 (장바구니, 결제, 주문 완료 중 '결제' 선택) -->
+  <main id="step-frame" class="hidden flex-1 max-w-[1100px] w-full mx-auto px-xl py-2xl flex flex-col gap-xl">
+    <div class="flex items-end justify-between border-b border-outline-variant pb-md">
+      <div class="flex flex-col gap-xs">
+        <h1 class="font-headline text-headline-md text-on-surface">프레임 선택</h1>
+        <p class="font-body text-body-md text-on-surface-variant">검사할 화면 프레임을 선택해 주세요.</p>
+      </div>
+      <button type="button" onclick="goStep(&#39;result&#39;)" class="px-lg py-sm rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:brightness-95">
+        이 화면 검사
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-lg">
+      <button type="button" onclick="selectFrame(&#39;cart&#39;)" id="frame-cart" class="text-left rounded-md border border-outline-variant bg-surface-container-lowest p-md flex flex-col gap-md">
+        <div class="h-44 rounded bg-shop-ivory border border-shop-border p-md flex flex-col justify-between text-shop-brown">
+          <span class="font-label text-label-sm">오후상점 · 장바구니</span>
+          <div class="h-16 rounded bg-shop-ivory-deep"></div>
+          <div class="h-7 rounded bg-shop-brown/20"></div>
+        </div>
+        <span class="font-title text-title-md text-on-surface">장바구니</span>
+      </button>
+
+      <button type="button" onclick="selectFrame(&#39;checkout&#39;)" id="frame-checkout" class="text-left rounded-md border-2 border-on-surface bg-surface-container-low p-md flex flex-col gap-md">
+        <div class="h-44 rounded bg-shop-ivory border border-shop-border p-md flex flex-col justify-between text-shop-brown">
+          <span class="font-label text-label-sm">오후상점 · 결제</span>
+          <div class="flex items-center gap-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCaQ6H9NCwIrlDEMmTXPTW3ais9lD8cSmJxFZ4BzFBqJfnMnxGlMvg___O_TozMR7gUg0NqoH7XnQ9dtkg3Qlef9QBq22v5wQ3tLd3BtElTrVVjSLrUR00vMnessYaXLKnXg_u8AbugB4DamD4y-lCZGMdn-wpKWriE-c0mpiDCSnv0OqRaZY5KaYzQrv9jqZy2WxeLEWIGzztSVy4OCKlb-jzWf2AYKAfrlSxLm-Fb8MgUYg6_" alt="오후 머그" class="w-10 h-10 rounded object-cover">
+            <span class="font-body text-body-sm">오후 머그 · 28,000원</span>
+          </div>
+          <div class="h-7 rounded bg-shop-brown text-shop-ivory font-label text-label-sm flex items-center justify-center">31,000원 결제하기</div>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="font-title text-title-md text-on-surface">결제</span>
+          <span class="px-sm py-xs rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">선택됨</span>
+        </div>
+      </button>
+
+      <button type="button" onclick="selectFrame(&#39;done&#39;)" id="frame-done" class="text-left rounded-md border border-outline-variant bg-surface-container-lowest p-md flex flex-col gap-md">
+        <div class="h-44 rounded bg-shop-ivory border border-shop-border p-md flex flex-col justify-between text-shop-brown">
+          <span class="font-label text-label-sm">오후상점 · 주문 완료</span>
+          <div class="h-16 rounded bg-shop-ivory-deep"></div>
+          <div class="h-7 rounded bg-shop-brown/20"></div>
+        </div>
+        <span class="font-title text-title-md text-on-surface">주문 완료</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- 4단계: Figma 시안 검사 결과 -->
+  <main id="step-result" class="hidden flex-1 max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-[1fr_400px]">
+    <section class="bg-surface-container p-xl flex items-center justify-center">
+      <div class="w-full max-w-lg rounded-md border border-shop-border bg-shop-ivory text-shop-brown p-xl flex flex-col gap-lg">
+        <div class="flex items-center justify-between border-b border-shop-border pb-sm">
+          <span class="font-title text-title-md font-bold">오후상점 · 결제 (Figma 시안)</span>
+          <span class="font-mono text-mono-sm text-shop-brown-muted">Frame #결제</span>
+        </div>
+
+        <div class="flex items-center gap-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCaQ6H9NCwIrlDEMmTXPTW3ais9lD8cSmJxFZ4BzFBqJfnMnxGlMvg___O_TozMR7gUg0NqoH7XnQ9dtkg3Qlef9QBq22v5wQ3tLd3BtElTrVVjSLrUR00vMnessYaXLKnXg_u8AbugB4DamD4y-lCZGMdn-wpKWriE-c0mpiDCSnv0OqRaZY5KaYzQrv9jqZy2WxeLEWIGzztSVy4OCKlb-jzWf2AYKAfrlSxLm-Fb8MgUYg6_" alt="오후 머그" class="w-16 h-16 rounded object-cover border border-shop-border">
+          <div class="flex flex-col">
+            <span class="font-title text-title-md">오후 머그</span>
+            <span class="font-body text-body-sm text-shop-brown-muted tabular-nums">28,000원 · 무료 배송</span>
+          </div>
+        </div>
+
+        <div class="rounded border border-warning bg-warning-container/30 px-md py-sm flex items-center justify-between">
+          <label class="flex items-center gap-sm">
+            <input type="checkbox" checked disabled class="rounded border-shop-brown text-shop-brown">
+            <span class="font-body text-body-md">선물 포장 추가 (+3,000원)</span>
+          </label>
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-warning text-on-warning font-label text-label-sm">!</span>
+        </div>
+
+        <div class="pt-sm border-t border-shop-border flex items-center justify-between">
+          <span class="font-body text-body-md text-shop-brown-muted">결제 예정 금액</span>
+          <span class="font-title text-title-lg tabular-nums">31,000원</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="border-t lg:border-t-0 lg:border-l border-outline-variant bg-surface-container-lowest p-xl flex flex-col justify-between gap-lg">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-center gap-sm border-b border-outline-variant pb-md">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-warning text-on-warning font-label text-label-sm">!</span>
+          <h2 class="font-title text-title-lg text-on-surface">유료 옵션 사전 선택</h2>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-on-surface-variant">발견한 내용</span>
+          <p class="font-body text-body-md text-on-surface">결제 프레임 시안에서 &#39;선물 포장 추가 (+3,000원)&#39; 체크박스가 기본 선택 상태로 그려져 있어요.</p>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-on-surface-variant">개선안</span>
+          <p class="font-body text-body-md text-on-surface">체크박스 컴포넌트의 기본 상태를 &#39;해제(Unchecked)&#39;로 변경하고 결제 예정 금액을 28,000원으로 맞춰 주세요.</p>
+        </div>
+
+        <div id="figma-comment-toast" class="hidden rounded bg-success-container text-on-success-container px-md py-sm font-body text-body-sm">
+          Figma 파일의 &#39;결제&#39; 프레임에 검토 의견을 남겼어요.
+        </div>
+      </div>
+
+      <footer class="pt-md border-t border-outline-variant flex flex-col gap-sm">
+        <button type="button" onclick="leaveFigmaComment()" class="w-full py-sm rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:brightness-95">
+          Figma에 검토 의견 남기기
+        </button>
+        <a href="https://www.figma.com" target="_blank" rel="noopener noreferrer" class="w-full py-sm rounded border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface text-center hover:bg-surface-container-low">
+          Figma 원본 열기
+        </a>
+      </footer>
+    </aside>
+  </main>
+
+  <script>
+    const steps = ['connect', 'link', 'frame', 'result'];
+    function goStep(step) {
+      steps.forEach(s => {
+        document.getElementById('step-' + s).classList.toggle('hidden', s !== step);
+        document.getElementById('ind-' + s).className = s === step
+          ? 'px-sm py-xs rounded bg-surface-container text-on-surface'
+          : 'px-sm py-xs rounded text-on-surface-variant';
+      });
+    }
+    function togglePermError() {
+      document.getElementById('figma-perm-error').classList.toggle('hidden');
+    }
+    function selectFrame(id) {
+      // Visual focus stays on checkout for the demo
+    }
+    function leaveFigmaComment() {
+      document.getElementById('figma-comment-toast').classList.remove('hidden');
+    }
+    const initStep = new URLSearchParams(window.location.search).get('step');
+    if (initStep && steps.includes(initStep)) goStep(initStep);
+  </script>
+
+
+</body></html>

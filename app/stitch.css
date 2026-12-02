@@ -1,0 +1,69 @@
+@tailwind utilities;
+
+.stitch{background:#fff;color:#0f172a;font-family:"Noto Sans KR Variable",sans-serif;line-height:1.5}
+:where(.stitch) :where(*,::before,::after){border-style:solid;border-width:0;border-color:#cbd5e1}
+:where(.stitch) :where(a,button){-webkit-tap-highlight-color:transparent}
+:where(.stitch) :where(button){background-color:transparent;padding:0;text-align:inherit}
+:where(.stitch) :where(input,textarea,select){font:inherit}
+:where(.stitch) :where(svg,img){display:block;vertical-align:middle}
+:where(.stitch) :where(ul,ol){list-style:none;margin:0;padding:0}
+:where(.stitch) :where(h1,h2,h3,h4,p){margin:0}
+:where(.stitch) :where(button:disabled){opacity:.5;cursor:not-allowed}
+.stitch .material-symbols-outlined{display:inline-block;width:1em;height:1em;line-height:1;white-space:nowrap;vertical-align:middle}
+.stitch .stitch-folder{position:relative;min-width:0;transform-origin:bottom center;transition:transform 240ms ease-out}
+.stitch .stitch-folder[aria-pressed=true]{z-index:1;transform:translateY(-5px) scale(1.045)}
+.stitch .stitch-folder[aria-pressed=true] .stitch-folder-tab{background:#1d4ed8;border-color:#2563eb;color:#fff}
+.stitch .stitch-folder[aria-pressed=true] .stitch-folder-body{border-color:#2563eb;box-shadow:0 12px 26px -14px #0f172a60}
+.stitch .stitch-folder[aria-pressed=true] .stitch-folder-title{color:#1d4ed8}
+@media(prefers-reduced-motion:reduce){.stitch .stitch-folder{transition:none}}
+.stitch-account-link{max-width:min(46vw,330px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stitch-project-menu{position:absolute;top:10px;right:10px;z-index:2}
+.stitch-project-menu>.icon-button{background:#fff;font-size:20px}
+.stitch-inspection-menu{position:relative;z-index:2}
+.stitch-inspection-menu>.icon-button{background:#fff;font-size:20px}
+.stitch .stitch-delete-menu-item{position:absolute;right:0;top:calc(100% + 4px);white-space:nowrap;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;color:#b91c1c;font-size:13px;box-shadow:0 4px 12px #0f172a18}
+.stitch .stitch-delete-menu-item:hover,.stitch .stitch-delete-menu-item:focus-visible{background:#fef2f2}
+.stitch .stitch-delete-button{background:#b91c1c}
+.stitch .faint-grid,.stitch .dot-canvas,.stitch .studio-dots{background-image:radial-gradient(#cbd5e1 1px,transparent 1px);background-size:18px 18px}
+.stitch .hero-grid{background-image:linear-gradient(to right,#2563eb14 1px,transparent 1px),linear-gradient(to bottom,#2563eb14 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(to left,#000f 38%,#0000 88%)}
+.stitch .animate-beam{animation:beamSweep 5.6s cubic-bezier(.22,1,.36,1) infinite}
+.stitch .animate-callout{animation:calloutReveal 5.6s cubic-bezier(.22,1,.36,1) infinite}
+.stitch .animate-lens{animation:stitch-lens 4s ease-in-out infinite alternate}
+.stitch .stitch-indeterminate{animation:stitch-progress 2s ease-in-out infinite alternate}
+.stitch-analysis-overlay{position:fixed;inset:0;z-index:60;overflow:auto}
+.stitch-analysis-overlay img{max-height:360px;width:100%;object-fit:contain}
+.stitch-analysis-overlay iframe{display:block;width:100%;height:290px;border:1px solid #cbd5e1;border-radius:8px}
+.stitch .mono{font-family:"Space Mono",monospace}
+.stitch .stitch-studio-layout{--studio-left:260px;--studio-right:360px;display:grid;grid-template-columns:var(--studio-left) minmax(0,1fr) var(--studio-right);max-width:none;min-height:calc(100dvh - 56px)}
+.stitch .stitch-studio-layout[data-left=false]{--studio-left:0px}
+.stitch .stitch-studio-layout[data-right=false]{--studio-right:0px}
+.stitch .stitch-studio-layout[data-left=false]>.findings,.stitch .stitch-studio-layout[data-right=false]>.evidence{display:none}
+.stitch .stitch-studio-layout>.findings{grid-column:1;background:#fff;min-width:0;border-right:1px solid #cbd5e1;padding:16px}
+.stitch .stitch-studio-layout>:is(.canvas,.image-canvas){grid-column:2;grid-row:1;background-color:#f4f7fb;align-content:start;min-width:0;padding:24px}
+.stitch .stitch-studio-layout>.evidence{grid-column:3;grid-row:1;background:#fff;min-width:0;padding:0;gap:0;display:block}
+.stitch-selected-element{display:grid;gap:4px;background:#f4f7fb;border-bottom:1px solid #cbd5e1;padding:12px 16px}
+.stitch-selected-element small{font-weight:600;color:#1d4ed8}
+.stitch-studio-tabs{display:flex;align-items:center;gap:24px;padding:8px 16px 0;border-bottom:1px solid #cbd5e1}
+.stitch-studio-tabs button{font-size:14px;font-weight:600;padding:0 0 10px;border-bottom:2px solid transparent;color:#475569}
+.stitch-studio-tabs button[aria-selected=true]{color:#1d4ed8;border-color:#1d4ed8}
+.stitch-panel-review,.stitch-panel-ai{padding:16px;display:grid;gap:14px;align-content:start;font-size:14px}
+[data-tab=review]>.stitch-panel-ai,[data-tab=ai]>.stitch-panel-review{display:none}
+.stitch-export-dialog{background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:16px;padding:24px;width:min(460px,calc(100% - 32px));max-height:80dvh;overflow:auto}
+.stitch-export-dialog[open]{display:grid;gap:16px}
+.stitch-export-dialog::backdrop{background:#0f172a55}
+.stitch .stitch-demo-canvas{align-content:center;gap:48px;overflow:auto;min-height:560px}
+.stitch-demo-canvas #canvas-stage>div{width:min(440px, calc(100vw - 52px))}
+.stitch .marker-tooltip{visibility:hidden}
+.stitch .marker-wrap:is(:hover,:focus-visible) .marker-tooltip{visibility:visible}
+@media(max-width:1023px){
+  .stitch .stitch-studio-layout{display:flex;flex-direction:column;min-height:calc(100dvh - 56px)}
+  .stitch .stitch-studio-layout:not([data-left=true])>.findings,.stitch .stitch-studio-layout:not([data-right=true])>.evidence{display:none}
+  .stitch .stitch-studio-layout>:is(.canvas,.image-canvas){padding:16px}
+  .stitch .stitch-studio-layout>.findings{border-right:0;border-bottom:1px solid #cbd5e1}
+  .stitch .stitch-studio-layout>.evidence{border-left:0;border-top:1px solid #cbd5e1}
+}
+@keyframes beamSweep{0%,100%{transform:translateY(150px);opacity:.7}45%,85%{transform:translateY(0);opacity:1}}
+@keyframes calloutReveal{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes stitch-lens{from{transform:translate(-55%,35%)}to{transform:translate(65%,-40%)}}
+@keyframes stitch-progress{to{transform:translateX(200%)}}
+@media(prefers-reduced-motion:reduce){.stitch :is(.animate-beam,.animate-callout,.animate-lens,.stitch-indeterminate){animation:none}}

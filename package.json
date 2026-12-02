@@ -1,0 +1,51 @@
+{
+  "name": "lighter",
+  "private": true,
+  "scripts": {
+    "stitch:sync": "node scripts/stitch-templates.mjs",
+    "dev": "next dev --hostname 127.0.0.1 --port 3000",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test:website": "node --test samples/website.test.mts",
+    "sample:zip": "node samples/build-zip.mjs",
+    "db:migrate": "node migrations/run.mjs",
+    "test:images": "node --test samples/images.test.mts",
+    "test:figma": "node --test samples/figma.test.mts",
+    "figma:relay": "node scripts/figma-callback-relay.mjs",
+    "test:design": "node --test samples/design.test.mts"
+  },
+  "dependencies": {
+    "@auth/core": "0.41.3",
+    "@aws-sdk/client-s3": "^3.1183.0",
+    "@fontsource-variable/noto-sans-kr": "^5.3.1",
+    "@fontsource-variable/red-hat-mono": "^5.3.0",
+    "@fontsource/space-mono": "^5.3.0",
+    "@types/fontkit": "^2.0.9",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "fflate": "^0.8.3",
+    "fontkit": "^3.0.0",
+    "lucide-react": "^1.85.0",
+    "material-symbols": "^0.49.0",
+    "next": "^16.4.6",
+    "next-auth": "^5.0.0-beta.32",
+    "parse5": "^8.1.1",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "sharp": "0.35.6",
+    "typescript": "^7.0.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/container-queries": "^0.1.1",
+    "@tailwindcss/forms": "^0.5.11",
+    "@types/pg": "^8.23.1",
+    "fake-indexeddb": "^6.2.8",
+    "jsdom": "^31.0.1",
+    "tailwindcss": "^3.4.19"
+  },
+  "type": "module"
+}

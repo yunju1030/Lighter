@@ -1,0 +1,854 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>디자인 스튜디오 — LIGHTER</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cobalt-selection': '#2563EB',
+        'scanner-lime': '#E4F9A6',
+        'scanner-lime-border': '#A3E635',
+        'warning-amber': '#F59E0B',
+        'on-warning-amber': '#1F1600',
+        'warning-amber-container': '#FEF3C7',
+        'on-warning-amber-container': '#78350F',
+        'alert-red': '#DC2626',
+        'on-alert-red': '#FFFFFF',
+        'alert-red-container': '#FEE2E2',
+        'on-alert-red-container': '#7F1D1D',
+        'resolved-green': '#059669',
+        'on-resolved-green': '#1C1C1C',
+        'resolved-green-container': '#D1FAE5',
+        'on-resolved-green-container': '#064E3B',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DBEAFE',
+        'light-on-primary-container': '#1E3A8A',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E2E8F0',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#0F766E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CCFBF1',
+        'light-on-tertiary-container': '#134E4A',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F7FB',
+        'light-surface-container': '#EDF2F8',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#E2E8F0',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#CBD5E1',
+        'light-inverse-surface': '#1E293B',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#93C5FD',
+        'light-shadow': '#0F172A',
+        'light-scrim': '#0F172A',
+        'dark-primary': '#93C5FD',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1E40AF',
+        'dark-on-primary-container': '#DBEAFE',
+        'dark-secondary': '#CBD5E1',
+        'dark-on-secondary': '#1E293B',
+        'dark-secondary-container': '#334155',
+        'dark-on-secondary-container': '#F1F5F9',
+        'dark-tertiary': '#5EEAD4',
+        'dark-on-tertiary': '#134E4A',
+        'dark-tertiary-container': '#115E59',
+        'dark-on-tertiary-container': '#CCFBF1',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#7F1D1D',
+        'dark-error-container': '#991B1B',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0F172A',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#0B1120',
+        'dark-surface-bright': '#1E293B',
+        'dark-surface-container-lowest': '#0B1120',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#243044',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-variant': '#334155',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#94A3B8',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#F1F5F9',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#1D4ED8',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '58px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['32px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .studio-dots {
+      background-image: radial-gradient(rgba(100, 116, 139, 0.28) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .marker-tooltip {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(4px);
+      transition: opacity 120ms ease-out, transform 120ms ease-out;
+    }
+    .marker-wrap:hover .marker-tooltip,
+    .marker-wrap:focus-within .marker-tooltip,
+    .marker-wrap.is-pinned .marker-tooltip {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Compact Studio Toolbar (52px) -->
+    <header class="sticky top-0 z-40 h-14 bg-light-surface border-b border-light-outline-variant px-3 md:px-5 flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button type="button" onclick="toggleLeftRail()" aria-label="목록 패널 접기/펼치기" class="w-8 h-8 rounded border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low inline-flex items-center justify-center text-light-on-surface-variant shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+        </button>
+
+        <a href="../home/Home.html" class="w-7 h-7 rounded bg-light-primary text-light-on-primary inline-flex items-center justify-center shrink-0" aria-label="LIGHTER 홈">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="5.75" stroke="currentColor" stroke-width="2.2"></circle>
+            <path d="M7.5 10.5H13.5" stroke="#E4F9A6" stroke-width="2.2" stroke-linecap="round"></path>
+            <path d="M14.75 14.75L19.5 19.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+          </svg>
+        </a>
+
+        <nav aria-label="프로젝트 경로" class="flex items-center gap-1.5 min-w-0">
+          <a href="../projects/Projects.html" class="font-label text-label-md text-light-on-surface-variant hover:text-light-primary whitespace-nowrap">내 프로젝트</a>
+          <span class="text-light-outline" aria-hidden="true">›</span>
+          <span class="font-headline text-label-lg text-light-on-surface truncate">모아 멤버십 개편</span>
+        </nav>
+
+        <span class="hidden sm:inline-block h-4 w-px bg-light-outline-variant mx-1"></span>
+        <span id="studio-filename" class="hidden sm:inline-block font-mono text-mono-sm text-light-on-surface-variant">membership_popup.html</span>
+        <span id="save-status" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">
+          저장됨
+        </span>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs md:gap-gutter-sm shrink-0">
+        <!-- Undo / Redo -->
+        <button type="button" onclick="undoChange()" id="btn-undo" disabled aria-label="실행 취소" title="실행 취소" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container-low disabled:bg-light-surface-container disabled:text-light-on-surface-variant disabled:pointer-events-none font-label text-label-sm">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">undo</span>
+          <span class="hidden lg:inline">실행 취소</span>
+        </button>
+        <button type="button" onclick="redoChange()" id="btn-redo" disabled aria-label="다시 실행" title="다시 실행" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container-low disabled:bg-light-surface-container disabled:text-light-on-surface-variant disabled:pointer-events-none font-label text-label-sm">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">redo</span>
+          <span class="hidden lg:inline">다시 실행</span>
+        </button>
+
+        <!-- Mobile Right Panel Toggle -->
+        <button type="button" onclick="toggleRightPanel()" aria-label="검토 패널 열기/닫기" class="lg:hidden px-2.5 py-1.5 rounded border border-light-outline-variant bg-light-surface font-label text-label-sm text-light-on-surface">
+          검토·AI
+        </button>
+
+        <!-- Export Button -->
+        <button type="button" onclick="openExportModal()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:opacity-90">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">ios_share</span>
+          <span>내보내기</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Studio 3-Column Workspace -->
+    <div class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+      <!-- Left Collapsible Rail (260px) -->
+      <aside id="left-rail" class="w-full lg:w-[260px] shrink-0 bg-light-surface border-b lg:border-b-0 lg:border-r border-light-outline-variant flex flex-col justify-between">
+        <div class="p-4 flex flex-col gap-gutter-lg">
+          <!-- Input Source Mode Toggle -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant">원본 입력 방식</span>
+            <div class="grid grid-cols-2 p-0.5 rounded bg-light-surface-container border border-light-outline-variant">
+              <button type="button" onclick="setSourceMode(&#39;web&#39;)" id="src-web" class="py-1 rounded-sm font-label text-label-sm bg-light-surface text-light-on-surface shadow-sm">웹·Figma</button>
+              <button type="button" onclick="setSourceMode(&#39;image&#39;)" id="src-image" class="py-1 rounded-sm font-label text-label-sm text-light-on-surface-variant">이미지</button>
+            </div>
+          </div>
+
+          <!-- Pages / Frames List -->
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 id="left-pages-title" class="font-label text-label-sm text-light-on-surface-variant">화면 및 프레임</h2>
+            <ul id="left-pages-list" class="flex flex-col gap-1">
+              <li>
+                <button type="button" class="w-full text-left px-3 py-2 rounded bg-light-primary-container/60 border border-cobalt-selection/40 font-label text-label-md text-light-primary flex items-center justify-between">
+                  <span>01 멤버십 안내 팝업</span>
+                  <span class="w-2 h-2 rounded-full bg-warning-amber"></span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left px-3 py-2 rounded hover:bg-light-surface-container-low font-body text-body-md text-light-on-surface-variant flex items-center justify-between">
+                  <span>02 월 회비 변경 상세</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left px-3 py-2 rounded hover:bg-light-surface-container-low font-body text-body-md text-light-on-surface-variant flex items-center justify-between">
+                  <span>03 결제 확인</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Elements to Review -->
+          <div class="flex flex-col gap-gutter-xs pt-2 border-t border-light-outline-variant">
+            <h2 class="font-label text-label-sm text-light-on-surface-variant">검토할 요소 (2)</h2>
+            <ul class="flex flex-col gap-1.5">
+              <li>
+                <button type="button" onclick="focusDeferButton()" id="issue-defer" class="w-full text-left p-2.5 rounded border border-cobalt-selection bg-light-surface-container-low flex items-start gap-2 hover:bg-light-surface-container transition-colors">
+                  <span id="left-defer-badge" class="w-5 h-5 rounded-full bg-warning-amber text-on-warning-amber inline-flex items-center justify-center font-label text-label-sm font-bold shrink-0 mt-0.5">?</span>
+                  <div class="min-w-0">
+                    <span class="font-label text-label-md text-light-on-surface block">유보 버튼의 낮은 가시성</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant block">나중에 결정하기 · 주의</span>
+                  </div>
+                </button>
+              </li>
+              <li>
+                <button type="button" onclick="focusFeeNotice()" id="issue-fee" class="w-full text-left p-2.5 rounded border border-light-outline-variant bg-light-surface flex items-start gap-2 hover:bg-light-surface-container-low transition-colors">
+                  <span class="w-5 h-5 rounded-full bg-alert-red text-on-alert-red inline-flex items-center justify-center font-label text-label-sm font-bold shrink-0 mt-0.5">!</span>
+                  <div class="min-w-0">
+                    <span class="font-label text-label-md text-light-on-surface block">요금 인상 안내 위치</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant block">동의 버튼 상단 · 경고</span>
+                  </div>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Wide Center Canvas -->
+      <main class="flex-1 studio-dots bg-light-surface-container-low relative flex flex-col items-center justify-center p-6 md:p-12 min-h-[560px] overflow-auto">
+        <!-- Source Mode Indicator Pill -->
+        <div id="canvas-mode-banner" class="mb-12 px-3 py-1 rounded-full bg-light-surface border border-light-outline-variant font-label text-label-sm text-light-on-surface-variant shadow-sm">
+          웹·Figma 요소 편집 모드 · 개별 버튼과 텍스트를 직접 수정합니다
+        </div>
+
+        <!-- Zoomable Canvas Subject: Membership Popup -->
+        <div id="canvas-stage" class="transition-transform duration-surface-enter origin-center" style="transform: scale(1);">
+          <div class="w-[380px] sm:w-[440px] bg-light-surface border border-light-outline-variant rounded-lg shadow-xl p-6 relative">
+            <!-- Header Row of Popup -->
+            <div class="flex items-center justify-between mb-5 relative">
+              <span class="font-label text-label-md text-light-primary">모아 멤버십 안내</span>
+
+              <!-- TARGET ELEMENT: Defer Button ("나중에 결정하기") -->
+              <div id="canvas-defer-before-slot" class="relative">
+                <div id="defer-selection-box" class="marker-wrap is-pinned relative inline-flex items-center px-2 py-1 border-2 border-cobalt-selection bg-scanner-lime/35 cursor-pointer" onclick="openReviewStep(&#39;understand&#39;)" tabindex="0" role="button" aria-label="나중에 결정하기 요소 선택 및 주의 마커 확인">
+                  <!-- 4 Square Handles -->
+                  <span class="w-2 h-2 bg-light-surface border-[1.5px] border-cobalt-selection absolute -top-1 -left-1" aria-hidden="true"></span>
+                  <span class="w-2 h-2 bg-light-surface border-[1.5px] border-cobalt-selection absolute -top-1 -right-1" aria-hidden="true"></span>
+                  <span class="w-2 h-2 bg-light-surface border-[1.5px] border-cobalt-selection absolute -bottom-1 -left-1" aria-hidden="true"></span>
+                  <span class="w-2 h-2 bg-light-surface border-[1.5px] border-cobalt-selection absolute -bottom-1 -right-1" aria-hidden="true"></span>
+
+                  <span id="defer-btn-text" class="font-body text-body-sm text-light-on-surface-variant">나중에 결정하기</span>
+
+                  <!-- Amber ? Marker Pinned to Edge -->
+                  <span id="defer-marker" class="absolute -top-3.5 -right-3.5 w-6 h-6 rounded-full bg-warning-amber text-on-warning-amber flex items-center justify-center font-label text-label-md font-bold border-2 border-light-surface shadow-sm">
+                    ?
+                  </span>
+
+                  <!-- Hover / Focus / Pinned Tooltip -->
+                  <div id="defer-tooltip" class="marker-tooltip absolute right-0 bottom-full mb-2 w-60 bg-light-inverse-surface text-light-inverse-on-surface px-3 py-2 rounded shadow-lg z-30">
+                    <p class="font-label text-label-sm leading-snug">
+                      “유보 선택지가 배경과 비슷해 지나치기 쉬워요.”
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Inline Direct Edit Floating Bar (Shown in Direct Edit State) -->
+            <div id="inline-edit-bar" class="hidden mb-4 p-3 rounded-md bg-light-surface border-2 border-cobalt-selection shadow-lg flex flex-col gap-2.5 z-30 relative">
+              <div class="flex items-center justify-between">
+                <span id="inline-edit-mode-label" class="font-label text-label-sm text-light-primary">직접 편집 · 유보 버튼</span>
+                <button type="button" onclick="closeInlineEdit()" class="font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface">닫기</button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-light-on-surface-variant">문구</span>
+                  <input id="edit-copy-input" type="text" value="나중에 결정하기" oninput="applyLiveEdit()" class="px-2 py-1 rounded border border-light-outline-variant text-body-sm">
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-light-on-surface-variant">크기</span>
+                  <select id="edit-size-select" onchange="applyLiveEdit()" class="px-2 py-1 rounded border border-light-outline-variant text-body-sm">
+                    <option value="sm">작게 (12px)</option>
+                    <option value="lg" selected>동의 버튼과 동일 (14px)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-label text-label-sm text-light-on-surface-variant">배치:</span>
+                  <button type="button" onclick="applyImprovedLayout()" class="px-2 py-1 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm">동의 버튼 옆으로 정렬</button>
+                </div>
+                <button type="button" onclick="confirmDirectEdit()" class="px-3 py-1 rounded bg-light-primary text-light-on-primary font-label text-label-sm">완료</button>
+              </div>
+            </div>
+
+            <!-- Popup Body Copy -->
+            <div class="flex flex-col gap-gutter-sm mb-6 relative">
+              <h1 id="popup-headline" class="font-headline text-headline-md text-light-on-surface">
+                더 많은 혜택으로 계속 이용하세요
+              </h1>
+              <p id="popup-body" class="font-body text-body-md text-light-on-surface-variant">
+                다음 결제일부터 멤버십 월 회비가 4,900원에서 7,890원으로 변경됩니다. 지금 동의하면 무료배송 혜택을 바로 유지할 수 있어요.
+              </p>
+
+              <!-- Red ! Marker for Fee Notice -->
+              <button type="button" onclick="focusFeeNotice()" id="fee-marker" class="absolute -left-3 top-1 w-6 h-6 rounded-full bg-alert-red text-on-alert-red flex items-center justify-center font-label text-label-md font-bold border-2 border-light-surface shadow-sm" aria-label="요금 인상 안내 경고 마커">
+                !
+              </button>
+            </div>
+
+            <!-- Action Buttons Area (Before vs After state) -->
+            <div id="popup-actions-before" class="flex flex-col gap-2">
+              <div id="primary-cta-btn" class="w-full py-3.5 px-4 rounded bg-light-inverse-surface text-light-inverse-on-surface text-center font-label text-label-lg">
+                동의하고 계속하기
+              </div>
+            </div>
+
+            <div id="popup-actions-after" class="hidden grid grid-cols-2 gap-gutter-sm">
+              <button type="button" id="after-defer-btn" class="py-3 px-4 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-label text-label-lg text-center">
+                나중에 결정하기
+              </button>
+              <button type="button" id="after-agree-btn" class="py-3 px-4 rounded bg-light-primary text-light-on-primary font-label text-label-lg text-center">
+                변경에 동의하기
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Canvas Controls -->
+        <div class="mt-8 inline-flex items-center gap-gutter-sm px-3 py-1.5 rounded-full bg-light-surface border border-light-outline-variant shadow-sm">
+          <button type="button" onclick="adjustZoom(-0.1)" aria-label="축소" class="w-7 h-7 rounded-full hover:bg-light-surface-container-low inline-flex items-center justify-center text-light-on-surface-variant">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+          </button>
+          <span id="zoom-label" class="font-mono text-mono-sm text-light-on-surface tabular-nums w-12 text-center">100%</span>
+          <button type="button" onclick="adjustZoom(0.1)" aria-label="확대" class="w-7 h-7 rounded-full hover:bg-light-surface-container-low inline-flex items-center justify-center text-light-on-surface-variant">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          </button>
+          <span class="h-4 w-px bg-light-outline-variant"></span>
+          <button type="button" onclick="resetZoom()" class="px-2 py-1 rounded hover:bg-light-surface-container-low font-label text-label-sm text-light-on-surface-variant">화면에 맞추기</button>
+          <span class="h-4 w-px bg-light-outline-variant"></span>
+          <button type="button" onclick="toggleMarkers()" id="btn-toggle-markers" class="px-2.5 py-1 rounded bg-light-surface-container font-label text-label-sm text-light-on-surface">
+            마커 표시 켜짐
+          </button>
+        </div>
+      </main>
+
+      <!-- Right Review & AI Consultation Panel (360px) -->
+      <aside id="right-panel" class="w-full lg:w-[360px] shrink-0 bg-light-surface border-t lg:border-t-0 lg:border-l border-light-outline-variant flex flex-col">
+        <!-- Persistent Selected Element Header -->
+        <div class="px-4 py-3 bg-light-surface-container-low border-b border-light-outline-variant flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="font-label text-label-sm text-light-primary block">선택한 요소 · 멤버십 팝업 / 유보 버튼</span>
+            <span id="right-element-name" class="font-headline text-label-lg text-light-on-surface truncate block">나중에 결정하기</span>
+          </div>
+          <span id="right-priority-badge" class="px-2.5 py-0.5 rounded-full bg-warning-amber-container text-on-warning-amber-container font-label text-label-sm shrink-0">
+            주의 ?
+          </span>
+        </div>
+
+        <!-- Tabs: 검토 / AI 상담 -->
+        <div role="tablist" aria-label="우측 검토 패널 탭" class="px-4 pt-2 border-b border-light-outline-variant flex items-center gap-gutter-lg">
+          <button role="tab" id="tab-review" aria-selected="true" onclick="switchRightTab(&#39;review&#39;)" class="pb-2.5 border-b-2 border-light-primary text-light-primary font-label text-label-lg">
+            검토
+          </button>
+          <button role="tab" id="tab-ai" aria-selected="false" onclick="switchRightTab(&#39;ai&#39;)" class="pb-2.5 border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg">
+            AI 상담
+          </button>
+        </div>
+
+        <!-- TAB 1: 검토 (Understand -> Compare -> Apply/Edit) -->
+        <div id="panel-review" class="flex-1 p-4 overflow-y-auto flex flex-col justify-between gap-gutter-lg">
+          <!-- Step A: 문제 이해 -->
+          <div id="review-step-understand" class="flex flex-col gap-gutter-md">
+            <div class="flex flex-col gap-1">
+              <span class="font-label text-label-sm text-light-on-surface-variant">문제 유형</span>
+              <span class="font-headline text-title-md text-light-on-surface">오도형 다크패턴 · 선택지 비대칭</span>
+            </div>
+
+            <div class="p-3.5 rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1.5">
+              <span class="font-label text-label-sm text-light-on-surface-variant">화면에서 관찰한 점</span>
+              <p class="font-body text-body-md text-light-on-surface">
+                가격 인상에 동의하는 버튼은 중앙에 크게 보이지만, 결정을 미루는 버튼은 팝업 우측 상단에 작게 표시돼요.
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <span class="font-label text-label-sm text-light-on-surface-variant">사용자가 겪을 수 있는 어려움</span>
+              <p class="font-body text-body-md text-light-on-surface-variant">
+                유보 선택지를 발견하지 못한 채 중앙의 ‘동의하고 계속하기’만 눌러 원치 않는 월 회비 변경에 동의할 수 있습니다.
+              </p>
+            </div>
+
+            <a href="../library/Library.html?case=misleading&amp;from=studio" class="inline-flex items-center justify-between p-3 rounded border border-light-outline-variant bg-light-surface hover:border-cobalt-selection transition-colors">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">menu_book</span>
+                <span class="font-label text-label-md text-light-on-surface">관련 사례 · 공정위 제재 사례 보기</span>
+              </div>
+              <span class="material-symbols-outlined text-[18px] text-light-outline" aria-hidden="true">chevron_right</span>
+            </a>
+
+            <button type="button" onclick="openReviewStep(&#39;compare&#39;)" class="w-full py-3 rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-90 mt-2">
+              개선안 확인하기
+            </button>
+          </div>
+
+          <!-- Step B: 개선안 비교 (Side-by-side actual crop previews) -->
+          <div id="review-step-compare" class="hidden flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <button type="button" onclick="openReviewStep(&#39;understand&#39;)" class="inline-flex items-center gap-1 font-label text-label-sm text-light-on-surface-variant hover:text-light-primary">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                <span>문제 설명으로</span>
+              </button>
+              <span class="font-label text-label-sm text-light-primary">수정 전 · 후 비교</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-gutter-sm">
+              <!-- Crop Before -->
+              <div class="border border-light-outline-variant rounded p-2.5 bg-light-surface-container-low flex flex-col gap-2">
+                <span class="font-label text-label-sm text-light-on-surface-variant">수정 전</span>
+                <div class="bg-light-surface border border-light-outline-variant rounded p-2 flex flex-col gap-2">
+                  <div class="flex justify-end">
+                    <span class="text-[10px] text-light-outline border border-warning-amber px-1">나중에 결정하기</span>
+                  </div>
+                  <div class="h-2 w-3/4 bg-light-surface-container-high rounded"></div>
+                  <div class="py-1.5 rounded bg-light-inverse-surface text-light-inverse-on-surface text-[10px] text-center font-label">동의하고 계속하기</div>
+                </div>
+              </div>
+
+              <!-- Crop After -->
+              <div class="border-2 border-cobalt-selection rounded p-2.5 bg-light-surface flex flex-col gap-2">
+                <span class="font-label text-label-sm text-light-primary">개선안</span>
+                <div class="bg-light-surface border border-light-outline-variant rounded p-2 flex flex-col gap-2">
+                  <span class="text-[10px] font-bold text-light-on-surface">월 회비 7,890원 변경</span>
+                  <div class="grid grid-cols-2 gap-1">
+                    <div class="py-1.5 rounded border border-light-outline-variant text-[10px] text-center font-label">나중에 결정하기</div>
+                    <div class="py-1.5 rounded bg-light-primary text-light-on-primary text-[10px] text-center font-label">변경에 동의하기</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p class="font-body text-body-sm text-light-on-surface-variant">
+              월 회비 변경 내용을 버튼 위에 적고, ‘변경에 동의하기’와 ‘나중에 결정하기’를 같은 줄에 같은 글자 크기로 배치합니다.
+            </p>
+
+            <div class="flex flex-col gap-gutter-sm pt-2">
+              <button type="button" onclick="applyImprovedLayout()" class="w-full py-3 rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-90">
+                이 개선안 적용
+              </button>
+              <button type="button" onclick="startDirectEdit()" class="w-full py-2.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low">
+                직접 편집
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: AI 상담 -->
+        <div id="panel-ai" class="hidden flex-1 p-4 overflow-y-auto flex flex-col justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-md">
+            <!-- User Question -->
+            <div class="self-end max-w-[88%] rounded-lg rounded-tr-sm bg-light-primary text-light-on-primary px-3.5 py-2.5 font-body text-body-md">
+              브랜드의 파란색을 유지하면서 두 선택지가 모두 잘 보이게 바꿀 수 있어?
+            </div>
+
+            <!-- AI Answer with Copy + Layout Preview + Preview/Apply -->
+            <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-3.5 flex flex-col gap-gutter-sm">
+              <p class="font-body text-body-md text-light-on-surface">
+                네, 가능합니다. 핵심 CTA는 브랜드 코발트 블루로 유지하되, 유보 버튼을 같은 높이의 외곽선 버튼으로 나란히 두고 상단에 요금 변경 사실을 분명히 적는 방식입니다.
+              </p>
+
+              <!-- Alternative Preview Card -->
+              <div class="bg-light-surface border border-light-outline-variant rounded p-3 flex flex-col gap-2">
+                <span class="font-label text-label-sm text-light-primary">대체 문구 및 배치 미리보기</span>
+                <p class="font-label text-label-md text-light-on-surface">월 회비가 7,890원으로 변경됩니다</p>
+                <div class="grid grid-cols-2 gap-2">
+                  <span class="py-2 rounded border border-light-outline-variant text-center font-label text-label-sm text-light-on-surface">나중에 결정하기</span>
+                  <span class="py-2 rounded bg-light-primary text-center font-label text-label-sm text-light-on-primary">변경에 동의하기</span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 pt-1">
+                <button type="button" onclick="previewAiOnCanvas()" class="flex-1 py-2 rounded border border-cobalt-selection bg-light-surface text-light-primary font-label text-label-sm hover:bg-light-primary-container/30">
+                  캔버스에서 미리보기
+                </button>
+                <button type="button" onclick="applyImprovedLayout()" class="flex-1 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-sm hover:opacity-90">
+                  적용
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chat Input -->
+          <div class="pt-3 border-t border-light-outline-variant flex items-center gap-2">
+            <input type="text" placeholder="선택한 요소에 대해 질문하기..." class="flex-1 px-3 py-2 rounded border border-light-outline-variant bg-light-surface text-body-sm">
+            <button type="button" aria-label="질문 전송" class="w-9 h-9 rounded bg-light-primary text-light-on-primary inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">send</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Export Modal -->
+    <div id="export-modal" class="hidden fixed inset-0 z-50 bg-light-scrim/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="export-title">
+      <div class="w-full max-w-lg bg-light-surface border border-light-outline-variant rounded-lg shadow-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-light-outline-variant flex items-center justify-between">
+          <h2 id="export-title" class="font-headline text-headline-sm text-light-on-surface">수정된 디자인 내보내기</h2>
+          <button type="button" onclick="closeExportModal()" aria-label="닫기" class="w-8 h-8 rounded hover:bg-light-surface-container-low inline-flex items-center justify-center text-light-on-surface-variant">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div class="p-6 flex flex-col gap-gutter-md">
+          <!-- Format Selector matching input source types -->
+          <div class="grid grid-cols-4 gap-1.5 p-1 rounded bg-light-surface-container">
+            <button type="button" onclick="setExportTab(&#39;html&#39;)" id="exp-tab-html" class="py-1.5 rounded-sm font-label text-label-sm bg-light-surface text-light-on-surface shadow-sm">단일 HTML</button>
+            <button type="button" onclick="setExportTab(&#39;zip&#39;)" id="exp-tab-zip" class="py-1.5 rounded-sm font-label text-label-sm text-light-on-surface-variant">웹 ZIP</button>
+            <button type="button" onclick="setExportTab(&#39;img&#39;)" id="exp-tab-img" class="py-1.5 rounded-sm font-label text-label-sm text-light-on-surface-variant">이미지</button>
+            <button type="button" onclick="setExportTab(&#39;figma&#39;)" id="exp-tab-figma" class="py-1.5 rounded-sm font-label text-label-sm text-light-on-surface-variant">Figma</button>
+          </div>
+
+          <div id="export-body" class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-4 flex flex-col gap-2">
+            <!-- Filled by JS -->
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button type="button" onclick="closeExportModal()" class="px-4 py-2 rounded border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface">취소</button>
+            <button type="button" onclick="completeExport()" id="export-primary-btn" class="px-5 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:opacity-90">수정한 HTML 받기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentZoom = 1;
+    let isApplied = false;
+    let markersVisible = true;
+    let historyStack = [];
+    let redoStack = [];
+
+    function toggleLeftRail() {
+      document.getElementById('left-rail').classList.toggle('hidden');
+    }
+
+    function toggleRightPanel() {
+      document.getElementById('right-panel').classList.toggle('hidden');
+    }
+
+    function setSourceMode(mode) {
+      const webBtn = document.getElementById('src-web');
+      const imgBtn = document.getElementById('src-image');
+      const banner = document.getElementById('canvas-mode-banner');
+      const filename = document.getElementById('studio-filename');
+      const pagesTitle = document.getElementById('left-pages-title');
+      const pagesList = document.getElementById('left-pages-list');
+      const editLabel = document.getElementById('inline-edit-mode-label');
+
+      if (mode === 'image') {
+        imgBtn.className = 'py-1 rounded-sm font-label text-label-sm bg-light-surface text-light-on-surface shadow-sm';
+        webBtn.className = 'py-1 rounded-sm font-label text-label-sm text-light-on-surface-variant';
+        banner.textContent = '이미지 수정 레이어 모드 · 선택 영역 위에 수정 레이어를 얹어 편집합니다';
+        filename.textContent = 'membership_capture.png';
+        pagesTitle.textContent = '이미지 및 선택 영역';
+        editLabel.textContent = '수정 레이어 편집 · 유보 버튼';
+        pagesList.innerHTML = `
+          <li><button type="button" class="w-full text-left px-3 py-2 rounded bg-light-primary-container/60 border border-cobalt-selection/40 font-label text-label-md text-light-primary">선택 영역 · 멤버십 팝업</button></li>
+          <li><button type="button" class="w-full text-left px-3 py-2 rounded hover:bg-light-surface-container-low font-body text-body-md text-light-on-surface-variant">전체 이미지 (1440×900)</button></li>
+        `;
+      } else {
+        webBtn.className = 'py-1 rounded-sm font-label text-label-sm bg-light-surface text-light-on-surface shadow-sm';
+        imgBtn.className = 'py-1 rounded-sm font-label text-label-sm text-light-on-surface-variant';
+        banner.textContent = '웹·Figma 요소 편집 모드 · 개별 버튼과 텍스트를 직접 수정합니다';
+        filename.textContent = 'membership_popup.html';
+        pagesTitle.textContent = '화면 및 프레임';
+        editLabel.textContent = '직접 편집 · 유보 버튼';
+        pagesList.innerHTML = `
+          <li><button type="button" class="w-full text-left px-3 py-2 rounded bg-light-primary-container/60 border border-cobalt-selection/40 font-label text-label-md text-light-primary flex items-center justify-between"><span>01 멤버십 안내 팝업</span><span class="w-2 h-2 rounded-full bg-warning-amber"></span></button></li>
+          <li><button type="button" class="w-full text-left px-3 py-2 rounded hover:bg-light-surface-container-low font-body text-body-md text-light-on-surface-variant">02 월 회비 변경 상세</button></li>
+          <li><button type="button" class="w-full text-left px-3 py-2 rounded hover:bg-light-surface-container-low font-body text-body-md text-light-on-surface-variant">03 결제 확인</button></li>
+        `;
+      }
+    }
+
+    function switchRightTab(tab) {
+      const revBtn = document.getElementById('tab-review');
+      const aiBtn = document.getElementById('tab-ai');
+      const revPanel = document.getElementById('panel-review');
+      const aiPanel = document.getElementById('panel-ai');
+
+      if (tab === 'ai') {
+        aiBtn.className = 'pb-2.5 border-b-2 border-light-primary text-light-primary font-label text-label-lg';
+        revBtn.className = 'pb-2.5 border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg';
+        aiPanel.classList.remove('hidden');
+        revPanel.classList.add('hidden');
+      } else {
+        revBtn.className = 'pb-2.5 border-b-2 border-light-primary text-light-primary font-label text-label-lg';
+        aiBtn.className = 'pb-2.5 border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg';
+        revPanel.classList.remove('hidden');
+        aiPanel.classList.add('hidden');
+      }
+    }
+
+    function openReviewStep(step) {
+      switchRightTab('review');
+      document.getElementById('review-step-understand').classList.toggle('hidden', step !== 'understand');
+      document.getElementById('review-step-compare').classList.toggle('hidden', step !== 'compare');
+    }
+
+    function focusDeferButton() {
+      openReviewStep('understand');
+      document.getElementById('right-element-name').textContent = '나중에 결정하기';
+      document.getElementById('defer-selection-box').focus();
+    }
+
+    function focusFeeNotice() {
+      switchRightTab('review');
+      document.getElementById('right-element-name').textContent = '월 회비 변경 안내';
+      document.getElementById('right-priority-badge').textContent = '경고 !';
+      document.getElementById('right-priority-badge').className = 'px-2.5 py-0.5 rounded-full bg-alert-red-container text-on-alert-red-container font-label text-label-sm shrink-0';
+    }
+
+    function applyImprovedLayout() {
+      historyStack.push(isApplied);
+      redoStack = [];
+      isApplied = true;
+      renderAppliedState();
+    }
+
+    function previewAiOnCanvas() {
+      applyImprovedLayout();
+    }
+
+    function renderAppliedState() {
+      const beforeSlot = document.getElementById('canvas-defer-before-slot');
+      const beforeActions = document.getElementById('popup-actions-before');
+      const afterActions = document.getElementById('popup-actions-after');
+      const headline = document.getElementById('popup-headline');
+      const leftBadge = document.getElementById('left-defer-badge');
+      const rightBadge = document.getElementById('right-priority-badge');
+      const saveStatus = document.getElementById('save-status');
+
+      if (isApplied) {
+        beforeSlot.classList.add('hidden');
+        beforeActions.classList.add('hidden');
+        afterActions.classList.remove('hidden');
+        headline.textContent = '월 회비가 7,890원으로 변경됩니다';
+        leftBadge.textContent = '✓';
+        leftBadge.className = 'w-5 h-5 rounded-full bg-resolved-green text-on-resolved-green inline-flex items-center justify-center font-label text-label-sm font-bold shrink-0 mt-0.5';
+        rightBadge.textContent = '수정됨';
+        rightBadge.className = 'px-2.5 py-0.5 rounded-full bg-resolved-green-container text-on-resolved-green-container font-label text-label-sm shrink-0';
+        saveStatus.textContent = '변경 저장됨';
+      } else {
+        beforeSlot.classList.remove('hidden');
+        beforeActions.classList.remove('hidden');
+        afterActions.classList.add('hidden');
+        headline.textContent = '더 많은 혜택으로 계속 이용하세요';
+        leftBadge.textContent = '?';
+        leftBadge.className = 'w-5 h-5 rounded-full bg-warning-amber text-on-warning-amber inline-flex items-center justify-center font-label text-label-sm font-bold shrink-0 mt-0.5';
+        rightBadge.textContent = '주의 ?';
+        rightBadge.className = 'px-2.5 py-0.5 rounded-full bg-warning-amber-container text-on-warning-amber-container font-label text-label-sm shrink-0';
+        saveStatus.textContent = '저장됨';
+      }
+
+      document.getElementById('btn-undo').disabled = historyStack.length === 0;
+      document.getElementById('btn-redo').disabled = redoStack.length === 0;
+    }
+
+    function undoChange() {
+      if (historyStack.length === 0) return;
+      redoStack.push(isApplied);
+      isApplied = historyStack.pop();
+      renderAppliedState();
+    }
+
+    function redoChange() {
+      if (redoStack.length === 0) return;
+      historyStack.push(isApplied);
+      isApplied = redoStack.pop();
+      renderAppliedState();
+    }
+
+    function startDirectEdit() {
+      document.getElementById('inline-edit-bar').classList.remove('hidden');
+    }
+
+    function closeInlineEdit() {
+      document.getElementById('inline-edit-bar').classList.add('hidden');
+    }
+
+    function applyLiveEdit() {
+      const txt = document.getElementById('edit-copy-input').value || '나중에 결정하기';
+      const sz = document.getElementById('edit-size-select').value;
+      const el = document.getElementById('defer-btn-text');
+      const afterEl = document.getElementById('after-defer-btn');
+      el.textContent = txt;
+      afterEl.textContent = txt;
+      el.className = sz === 'lg' ? 'font-label text-label-lg text-light-on-surface' : 'font-body text-body-sm text-light-outline';
+    }
+
+    function confirmDirectEdit() {
+      closeInlineEdit();
+      applyImprovedLayout();
+    }
+
+    function adjustZoom(delta) {
+      currentZoom = Math.min(1.4, Math.max(0.7, +(currentZoom + delta).toFixed(1)));
+      document.getElementById('canvas-stage').style.transform = `scale(${currentZoom})`;
+      document.getElementById('zoom-label').textContent = Math.round(currentZoom * 100) + '%';
+    }
+
+    function resetZoom() {
+      currentZoom = 1;
+      document.getElementById('canvas-stage').style.transform = 'scale(1)';
+      document.getElementById('zoom-label').textContent = '100%';
+    }
+
+    function toggleMarkers() {
+      markersVisible = !markersVisible;
+      document.getElementById('defer-marker').classList.toggle('hidden', !markersVisible);
+      document.getElementById('fee-marker').classList.toggle('hidden', !markersVisible);
+      document.getElementById('btn-toggle-markers').textContent = markersVisible ? '마커 표시 켜짐' : '마커 표시 꺼짐';
+    }
+
+    function openExportModal() {
+      setExportTab('html');
+      document.getElementById('export-modal').classList.remove('hidden');
+    }
+
+    function closeExportModal() {
+      document.getElementById('export-modal').classList.add('hidden');
+    }
+
+    function setExportTab(tab) {
+      ['html', 'zip', 'img', 'figma'].forEach(t => {
+        const b = document.getElementById('exp-tab-' + t);
+        b.className = t === tab
+          ? 'py-1.5 rounded-sm font-label text-label-sm bg-light-surface text-light-on-surface shadow-sm'
+          : 'py-1.5 rounded-sm font-label text-label-sm text-light-on-surface-variant';
+      });
+
+      const body = document.getElementById('export-body');
+      const btn = document.getElementById('export-primary-btn');
+
+      if (tab === 'html') {
+        body.innerHTML = `<p class="font-label text-label-md text-light-on-surface">수정한 단일 HTML 파일</p><p class="font-mono text-mono-sm text-light-on-surface-variant">membership_popup_fixed.html (수정 1건 반영)</p>`;
+        btn.textContent = '수정한 HTML 받기';
+      } else if (tab === 'zip') {
+        body.innerHTML = `
+          <p class="font-label text-label-md text-light-on-surface">ZIP에 포함될 파일 (3개)</p>
+          <ul class="font-mono text-mono-sm text-light-on-surface-variant flex flex-col gap-1">
+            <li>├── membership_popup.html (수정됨)</li>
+            <li>├── styles/membership.css</li>
+            <li>└── changes_summary.md</li>
+          </ul>`;
+        btn.textContent = '프로젝트 ZIP 받기';
+      } else if (tab === 'img') {
+        body.innerHTML = `<p class="font-label text-label-md text-light-on-surface">수정 레이어가 합쳐진 이미지</p><p class="font-mono text-mono-sm text-light-on-surface-variant">membership_capture_fixed.png (1440 × 900)</p>`;
+        btn.textContent = '수정한 이미지 받기';
+      } else {
+        body.innerHTML = `
+          <p class="font-label text-label-md text-light-on-surface">Figma 연동 내보내기</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant">직접 반영이 어려운 경우 수정 시안과 변경 내역을 함께 받을 수 있습니다.</p>
+          <button type="button" class="mt-1 self-start px-3 py-1.5 rounded border border-light-outline-variant bg-light-surface font-label text-label-sm text-light-on-surface">수정 시안과 변경 내역을 ZIP으로 받기</button>`;
+        btn.textContent = 'Figma로 보내기';
+      }
+    }
+
+    function completeExport() {
+      document.getElementById('save-status').textContent = '내보내기 완료';
+      closeExportModal();
+    }
+
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'image') setSourceMode('image');
+    })();
+  </script>
+
+
+</body></html>

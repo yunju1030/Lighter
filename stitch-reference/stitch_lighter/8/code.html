@@ -1,0 +1,322 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>다크패턴 라이브러리 — Lighter</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#4D6700',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#B9EB3B',
+        'on-primary-container': '#1B2600',
+        'secondary': '#4A5238',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E8EDD9',
+        'on-secondary-container': '#28301B',
+        'warning': '#C85103',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFF3EB',
+        'on-warning-container': '#7A2E00',
+        'success': '#2F6B2E',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF5E9',
+        'on-success-container': '#194318',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#7A0C06',
+        'background': '#FAF9F5',
+        'on-background': '#1E1F1C',
+        'surface': '#FAF9F5',
+        'surface-dim': '#EAE8E1',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F5F3EC',
+        'surface-container': '#EFECE4',
+        'surface-container-high': '#E6E3DA',
+        'surface-container-highest': '#DDD9CE',
+        'on-surface': '#1E1F1C',
+        'on-surface-variant': '#575851',
+        'outline': '#85867D',
+        'outline-variant': '#DFDDD4',
+        'inverse-surface': '#1E1F1C',
+        'inverse-on-surface': '#FAF9F5',
+        'shop-ivory': '#FAF7F2',
+        'shop-ivory-deep': '#F2ECE1',
+        'shop-brown': '#3B2B22',
+        'shop-brown-muted': '#6E5A4F',
+        'shop-border': '#E5DDD0',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '52px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- 공통 앱 셸 헤더 -->
+  <header class="sticky top-0 z-20 bg-surface border-b border-outline-variant">
+    <div class="max-w-[1440px] mx-auto px-xl h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2xl">
+        <a href="../landing/Landing.html" class="inline-flex items-center gap-sm text-on-surface">
+          <span class="w-2.5 h-2.5 rounded-full bg-primary-container border border-on-primary-container"></span>
+          <span class="font-headline text-title-lg font-bold tracking-tight">Lighter</span>
+        </a>
+        <nav class="flex items-center gap-lg" aria-label="기본 메뉴">
+          <a href="../workspace-hub/WorkspaceHub.html" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface py-md transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">작업 저장소</span>
+          </a>
+          <a href="./PatternLibrary.html" aria-current="page" class="font-label text-label-lg text-on-surface border-b-2 border-on-surface py-md">
+            <span data-design-text-token="label-lg">다크패턴 라이브러리</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-md">
+        <!-- 스튜디오에서 들어온 경우 복귀 버튼 -->
+        <a id="return-studio-btn" href="../web-studio/WebStudio.html" class="hidden inline-flex items-center gap-xs px-md py-sm rounded bg-primary-container text-on-primary-container font-label text-label-md hover:brightness-95">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+          <span>검토하던 항목으로 돌아가기</span>
+        </a>
+        <div class="flex items-center gap-sm">
+          <span class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm inline-flex items-center justify-center">김민</span>
+          <span class="font-body text-body-sm text-on-surface-variant">김민지</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1200px] w-full mx-auto px-xl py-2xl flex flex-col gap-xl">
+    <!-- 상단 검색 및 필터 -->
+    <section class="flex flex-col gap-md border-b border-outline-variant pb-lg">
+      <h1 class="font-headline text-headline-lg text-on-surface">다크패턴 라이브러리</h1>
+      <p class="font-body text-body-md text-on-surface-variant">유형별 실제 사례와 근거, 개선 기준을 찾아볼 수 있는 자료실입니다.</p>
+
+      <div class="flex flex-wrap items-center justify-between gap-md pt-sm">
+        <label class="relative flex items-center w-full max-w-sm">
+          <span class="material-symbols-outlined absolute left-md text-[18px] text-outline pointer-events-none" aria-hidden="true">search</span>
+          <input id="lib-search" type="search" oninput="filterLibrary()" placeholder="유형 이름이나 설명 검색" class="w-full pl-2xl pr-md py-sm rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md focus:border-on-surface focus:ring-0">
+        </label>
+
+        <div class="inline-flex items-center rounded border border-outline-variant bg-surface-container-lowest p-xs gap-xs">
+          <button type="button" onclick="setLibFilter(&#39;all&#39;)" data-cat="all" class="lib-filter px-md py-xs rounded-sm font-label text-label-md bg-surface-container text-on-surface">전체</button>
+          <button type="button" onclick="setLibFilter(&#39;cost&#39;)" data-cat="cost" class="lib-filter px-md py-xs rounded-sm font-label text-label-md text-on-surface-variant">추가 비용</button>
+          <button type="button" onclick="setLibFilter(&#39;pressure&#39;)" data-cat="pressure" class="lib-filter px-md py-xs rounded-sm font-label text-label-md text-on-surface-variant">심리적 압박</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 좌측 목록 + 우측 상세 화면 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-xl items-start">
+      <!-- 유형 목록 -->
+      <aside class="lg:col-span-4 flex flex-col gap-sm">
+        <button type="button" onclick="selectPattern(&#39;preselect&#39;)" data-cat="cost" data-name="유료 옵션 사전 선택" class="lib-item text-left rounded-md border border-on-surface bg-surface-container-lowest p-md flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-on-warning-container">추가 비용</span>
+          <span class="font-title text-title-md text-on-surface">유료 옵션 사전 선택</span>
+          <span class="font-body text-body-sm text-on-surface-variant">고객이 고르기 전에 유료 부가 옵션을 미리 체크해 둔 상태</span>
+        </button>
+
+        <button type="button" onclick="selectPattern(&#39;confirmshaming&#39;)" data-cat="pressure" data-name="거절을 압박하는 문구" class="lib-item text-left rounded-md border border-outline-variant bg-surface-container-lowest p-md flex flex-col gap-xs hover:border-on-surface">
+          <span class="font-label text-label-sm text-on-surface-variant">심리적 압박</span>
+          <span class="font-title text-title-md text-on-surface">거절을 압박하는 문구</span>
+          <span class="font-body text-body-sm text-on-surface-variant">거절 버튼에 죄책감이나 손해를 강조하는 표현을 쓰는 방식</span>
+        </button>
+
+        <button type="button" onclick="selectPattern(&#39;urgency&#39;)" data-cat="pressure" data-name="시간 제한을 강조하는 표시" class="lib-item text-left rounded-md border border-outline-variant bg-surface-container-lowest p-md flex flex-col gap-xs hover:border-on-surface">
+          <span class="font-label text-label-sm text-on-surface-variant">심리적 압박</span>
+          <span class="font-title text-title-md text-on-surface">시간 제한을 강조하는 표시</span>
+          <span class="font-body text-body-sm text-on-surface-variant">근거 없는 카운트다운으로 성급한 결제를 유도하는 방식</span>
+        </button>
+      </aside>
+
+      <!-- 상세 화면: 어떤 디자인인가요? / 소비자는 무엇을 오해할 수 있나요? / 사례와 출처 / 사용자의 반응 / 개선 예시 -->
+      <article class="lg:col-span-8 rounded-md border border-outline-variant bg-surface-container-lowest p-xl flex flex-col gap-xl">
+        <header class="border-b border-outline-variant pb-md flex flex-col gap-xs">
+          <span id="detail-cat" class="font-label text-label-sm text-on-warning-container">추가 비용</span>
+          <h2 id="detail-title" class="font-headline text-headline-md text-on-surface">유료 옵션 사전 선택</h2>
+        </header>
+
+        <section class="flex flex-col gap-xs">
+          <h3 class="font-title text-title-md text-on-surface">1. 어떤 디자인인가요?</h3>
+          <p id="detail-what" class="font-body text-body-md text-on-surface-variant">
+            상품 결제나 가입 과정에서 선물 포장, 유료 멤버십, 보험 같은 추가 비용 항목이 기본으로 체크되어 있는 화면입니다.
+          </p>
+        </section>
+
+        <section class="flex flex-col gap-xs">
+          <h3 class="font-title text-title-md text-on-surface">2. 소비자는 무엇을 오해할 수 있나요?</h3>
+          <p id="detail-mislead" class="font-body text-body-md text-on-surface-variant">
+            고객이 추가 옵션을 원하지 않더라도, 체크 표시를 미처 발견하지 못해 원래 가격보다 높은 금액을 그대로 결제할 수 있습니다.
+          </p>
+        </section>
+
+        <section class="flex flex-col gap-sm">
+          <h3 class="font-title text-title-md text-on-surface">3. 사례와 출처</h3>
+          <div class="rounded border border-outline-variant bg-surface-container-low p-md grid grid-cols-1 sm:grid-cols-3 gap-md">
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-sm text-on-surface-variant">기관</span>
+              <span class="font-body text-body-sm text-on-surface">자료 준비 중</span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-sm text-on-surface-variant">자료명</span>
+              <span class="font-body text-body-sm text-on-surface">자료 준비 중</span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-sm text-on-surface-variant">원문 링크</span>
+              <span class="font-body text-body-sm text-on-surface-variant">자료 준비 중</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="flex flex-col gap-sm">
+          <h3 class="font-title text-title-md text-on-surface">4. 사용자의 반응</h3>
+          <div class="rounded border border-outline-variant bg-surface-container-low p-md">
+            <span class="font-body text-body-sm text-on-surface-variant">사용자 조사 결과: 자료 준비 중</span>
+          </div>
+        </section>
+
+        <section class="flex flex-col gap-sm">
+          <h3 class="font-title text-title-md text-on-surface">5. 개선 예시</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-md">
+            <div class="rounded border border-warning/40 bg-warning-container/30 p-md flex flex-col gap-xs">
+              <span class="font-label text-label-sm text-on-warning-container">개선 전</span>
+              <label class="flex items-center gap-sm font-body text-body-sm text-on-surface">
+                <input type="checkbox" checked disabled class="rounded">
+                <span>선물 포장 추가 (+3,000원)</span>
+              </label>
+            </div>
+            <div class="rounded border border-success/40 bg-success-container/40 p-md flex flex-col gap-xs">
+              <span class="font-label text-label-sm text-on-success-container">개선 후</span>
+              <label class="flex items-center gap-sm font-body text-body-sm text-on-surface">
+                <input type="checkbox" disabled class="rounded">
+                <span>선물 포장 추가 (+3,000원)</span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <script>
+    const fromParam = new URLSearchParams(window.location.search).get('from');
+    const returnBtn = document.getElementById('return-studio-btn');
+    if (fromParam === 'studio') {
+      returnBtn.href = '../web-studio/WebStudio.html';
+      returnBtn.classList.remove('hidden');
+    } else if (fromParam === 'image') {
+      returnBtn.href = '../image-audit/ImageAudit.html';
+      returnBtn.classList.remove('hidden');
+    }
+
+    const patterns = {
+      preselect: {
+        cat: '추가 비용',
+        title: '유료 옵션 사전 선택',
+        what: '상품 결제나 가입 과정에서 선물 포장, 유료 멤버십, 보험 같은 추가 비용 항목이 기본으로 체크되어 있는 화면입니다.',
+        mislead: '고객이 추가 옵션을 원하지 않더라도, 체크 표시를 미처 발견하지 못해 원래 가격보다 높은 금액을 그대로 결제할 수 있습니다.'
+      },
+      confirmshaming: {
+        cat: '심리적 압박',
+        title: '거절을 압박하는 문구',
+        what: '구독이나 혜택 제안을 거절하는 버튼에 "아니요, 혜택을 포기할게요"처럼 소비자가 손해를 보는 듯한 문구를 쓰는 디자인입니다.',
+        mislead: '고객이 자신의 필요에 따라 거절하는 선택을 감정적으로 어렵게 느끼고 원치 않는 가입을 진행할 수 있습니다.'
+      },
+      urgency: {
+        cat: '심리적 압박',
+        title: '시간 제한을 강조하는 표시',
+        what: '실제 마감 기준이 없거나 반복 초기화되는 타이머를 크게 띄워 지금 당장 결제해야 할 것처럼 보이게 하는 디자인입니다.',
+        mislead: '충분히 가격과 조건을 비교할 시간을 갖지 못한 채 성급하게 결제를 결정하게 만듭니다.'
+      }
+    };
+
+    function selectPattern(key) {
+      const p = patterns[key];
+      document.getElementById('detail-cat').textContent = p.cat;
+      document.getElementById('detail-title').textContent = p.title;
+      document.getElementById('detail-what').textContent = p.what;
+      document.getElementById('detail-mislead').textContent = p.mislead;
+    }
+
+    let libCat = 'all';
+    function setLibFilter(cat) {
+      libCat = cat;
+      document.querySelectorAll('.lib-filter').forEach(b => {
+        b.className = b.dataset.cat === cat
+          ? 'lib-filter px-md py-xs rounded-sm font-label text-label-md bg-surface-container text-on-surface'
+          : 'lib-filter px-md py-xs rounded-sm font-label text-label-md text-on-surface-variant';
+      });
+      filterLibrary();
+    }
+    function filterLibrary() {
+      const q = document.getElementById('lib-search').value.trim().toLowerCase();
+      document.querySelectorAll('.lib-item').forEach(item => {
+        const okCat = libCat === 'all' || item.dataset.cat === libCat;
+        const okQ = item.dataset.name.toLowerCase().includes(q);
+        item.classList.toggle('hidden', !(okCat && okQ));
+      });
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,275 @@
+﻿"use client";
+
+import Link from "next/link";
+import { BookOpen, CodeXml, Download, Eye, FolderOpen, TriangleAlert, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState,type ReactNode } from "react";
+import { downloadZip, readPage, type WebsiteWork } from "./archive";
+import { editedSiteFiles, exportSite } from "./export";
+import { StudioTabs, StudioToolbar, useExportDialog, useStudioPanels } from "../editor/stitch-studio";
+import { inspectPage } from "./inspection";
+import { createPreview } from "./preview";
+import { editHtml,htmlTargets } from "./edit";
+import { useDesignState } from "../editor/state";
+import { StudioAI } from "../editor/ai";
+import { ElementPanel } from "../editor/components";
+import { useInspectionMarkers } from "../editor/inspection-markers";
+import { projectStudioHref } from "../editor/routes";
+import { ruleFor, ruleImpact } from "../inspection-rules";
+import { changeFinding, loadWork } from "./storage";
+import { accountCall, AccountError, cloudWork, Discussion, type Role } from "../account";
+
+export type WebsiteView = "original" | "proposed" | "working";
+
+type ReviewContext = { page?: string; finding?: string; view?: WebsiteView };
+type ReviewProps = { projectId: string; workId: string; context: ReviewContext; online?: boolean; saved?: boolean; navigation?:ReactNode };
+type Work = WebsiteWork & { revision?: number; role?: Role };
+const noChanges: string[] = [];
+
+export function WebsiteStudio({ projectId, workId, context, online, saved,navigation }: ReviewProps) {
+  const [work, setWork] = useState<Work>();
+  const [status, setStatus] = useState("검사 작업 불러오는 중…");
+  const [failed,setFailed] = useState(false);
+  const [reload,setReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    (online ? cloudWork(projectId,workId) : loadWork(projectId, workId)).then(
+      (record) => {
+        if (!active) return;
+        setWork(record);
+        if (!record) setStatus("이 브라우저에서 검사 작업을 찾을 수 없어요.");
+      },
+      (error) => { if (active) { setFailed(true); setStatus(error instanceof AccountError ? error.message : "검사 작업을 읽을 수 없어요."); } },
+    );
+    return () => { active = false; };
+  }, [projectId, workId, online, reload]);
+
+  if (work?.id === workId && work.projectId === projectId) return <Review key={workId} work={work} context={context} online={online} saved={saved} navigation={navigation} />;
+  return <><WebsiteHeader projectId={projectId} /><main className="wrap page"><div className="panel empty" role="status">{status}{failed && <button className="button secondary" onClick={() => { setFailed(false); setStatus("검사 작업 불러오는 중…"); setReload((value) => value + 1); }}>다시 시도</button>}</div></main></>;
+}
+
+function WebsiteHeader({ projectId, name, exportWork, disabled }: {
+  projectId: string; name?: string; exportWork?: () => void; disabled?: boolean;
+}) {
+  return <header className="studio-top"><div><Link href={"/projects/" + projectId}>프로젝트로 돌아가기</Link>
+    {name && <><span className="muted" aria-hidden="true">|</span><span className="mono">{name}</span></>}</div>
+    {exportWork && <button className="button primary" onClick={exportWork} disabled={disabled}><Download size={17} />ZIP 다운로드</button>}
+  </header>;
+}
+
+function Review({ work, context, online, saved,navigation }: { work: Work; context: ReviewContext; online?: boolean; saved?: boolean;navigation?:ReactNode }) {
+  const panels = useStudioPanels();
+  const [tab,setTab] = useState<"review"|"ai">("review");
+  const [page, setPage] = useState(context.page && work.pages.includes(context.page) ? context.page : work.entry);
+  const [selected, setSelected] = useState(context.finding);
+  const [view, setView] = useState<WebsiteView>(context.view ?? "working");
+  const [applied, setApplied] = useState(work.applied);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState(saved ? "원본과 검사 결과를 저장했어요." : "");
+  const [revision,setRevision] = useState(work.revision ?? 0);
+  const [stale,setStale] = useState(false);
+  const [retryChange,setRetryChange] = useState(false);
+  const canEdit = work.role !== "viewer";
+  const design=useDesignState(work.projectId,work.id,"html",Boolean(online));
+  const [element,setElement]=useState<string>();
+  const [zoom,setZoom]=useState(100);
+  const frame=useRef<HTMLIFrameElement>(null);
+  const scroll=useRef<[number,number]>([0,0]);
+  const [channel]=useState(()=>crypto.randomUUID());
+  const markers = useInspectionMarkers();
+  useEffect(()=>{
+    const onMessage=(event:MessageEvent)=>{
+      if(event.source!==frame.current?.contentWindow||event.data?.channel!==channel)return;
+      if(Array.isArray(event.data.scroll)&&event.data.scroll.length===2&&event.data.scroll.every(Number.isFinite)){scroll.current=event.data.scroll;return;}
+      if(typeof event.data.finding==="string"){setSelected(event.data.finding);setElement(undefined);return;}
+      if(event.data.id===null||typeof event.data.id==="string"){setElement(event.data.id??undefined);setSelected(undefined);}
+    };
+    window.addEventListener("message",onMessage);
+    return()=>window.removeEventListener("message",onMessage);
+  },[channel]);
+
+  const inspection = useMemo(() => {
+    try {
+      const source = readPage(work, page);
+      return { source, ...inspectPage(source) };
+    } catch (problem) {
+      return { source: "", findings: [], limitation: problem instanceof Error ? problem.message : "HTML을 읽을 수 없어요." };
+    }
+  }, [work, page]);
+  const finding = inspection.findings.find((item) => item.id === selected) ?? inspection.findings.find(item=>String(item.offset)===element);
+  const rule = finding && ruleFor(finding.typeId);
+  const pageChanges = Object.hasOwn(applied, page) ? applied[page] : noChanges;
+  const isApplied = Boolean(finding && (pageChanges.includes(finding.id)||design.edits[page]?.[String(finding.offset)]?.unchecked));
+  const changeCount = Object.values(applied).reduce((total, entries) => total + entries.length, 0);
+  const layers=useMemo(()=>inspection.limitation?[]:htmlTargets(inspection.source).targets.filter(item=>item.part||item.unchecked),[inspection]);
+  const target=layers.find(item=>item.id===element);
+  const [aiPreview,setAiPreview]=useState<{id:string;text:string}>();
+  useEffect(()=>{setAiPreview(undefined);},[element,page,view,design.edits]);
+  const transient=aiPreview&&aiPreview.id===element?aiPreview:undefined;
+  const activeEdits=Object.hasOwn(design.edits,page)?design.edits[page]:undefined;
+  const preview = useMemo(() => {
+    if (inspection.limitation) return;
+    const nextChanges = view === "original" ? [] : view === "proposed" && finding?.patch ? [...pageChanges, finding.id] : pageChanges;
+    const edited=editHtml(inspection.source,view==="original"?{}:transient?{...activeEdits,[transient.id]:{...activeEdits?.[transient.id],text:transient.text}}:activeEdits??{},inspection.findings.filter(item=>item.patch&&nextChanges.includes(item.id)).map(item=>String(item.offset)));
+    const selected=element??(finding?String(finding.offset):undefined);
+    const checked = view==="original" ? inspection : inspectPage(edited.html);
+    const active = new Set(checked.findings.map(item=>item.typeId+":"+(view==="original"?item.offset:edited.offsets.get(item.offset))));
+    const visible = inspection.findings.filter(item=>active.has(item.typeId+":"+item.offset)&&(item.severity==="red"?markers.red:markers.yellow))
+      .map(item=>({id:item.id,target:String(item.offset),summary:item.label+" · "+item.reason,severity:item.severity}));
+    return {...createPreview(edited.html,work,page,undefined,[],{offsets:edited.offsets,selected,channel,scroll:scroll.current,markers:visible}),
+      recheck: checked.limitation ? undefined : checked.findings.length};
+  }, [inspection, work, page, finding, view, pageChanges, activeEdits,element,channel,transient,markers.red,markers.yellow]);
+  const query = new URLSearchParams({ from: "website", project: work.projectId, work: work.id, page, view });
+  if (finding) query.set("finding", finding.id);
+  if (online) query.set("account","1");
+
+  async function update(apply: boolean) {
+    if (!finding?.patch || busy || stale || !canEdit) return;
+    if(apply){design.change(page,String(finding.offset),{unchecked:true});setView("working");return;}
+    if(design.edits[page]?.[String(finding.offset)]?.unchecked){design.remove(page,String(finding.offset),"unchecked");return;}
+    setBusy(true);
+    setError("");
+    setMessage("");
+    setRetryChange(false);
+    try {
+      if (online) {
+        const result = await accountCall<{ applied: WebsiteWork["applied"]; revision:number }>("change", { project:work.projectId,file:work.id,page,finding:finding.id,apply,revision });
+        setApplied(result.applied); setRevision(result.revision);
+      } else setApplied(await changeFinding(work.id, page, finding.id, apply));
+      setView("working");
+      setMessage(apply ? "작업 사본에 기본 선택 해제를 적용했어요." : "이 항목의 변경을 되돌렸어요.");
+    } catch (problem) {
+      if (problem instanceof AccountError && problem.status === 409) setStale(true);
+      else setRetryChange(true);
+      setError(problem instanceof AccountError ? problem.message : "변경을 저장할 수 없어요. 다시 시도해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refreshVersion() {
+    setBusy(true);
+    try {
+      const current = await accountCall<{ applied: WebsiteWork["applied"]; revision:number }>("work",{ project:work.projectId,file:work.id });
+      setApplied(current.applied); setRevision(current.revision); setStale(false); setError(""); setMessage("최신 버전을 불러왔어요.");
+    } catch (problem) { setError((problem as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  const singleHtml = /\.html?$/i.test(work.name) && work.files.length === 1;
+  async function exportWork() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const output = singleHtml
+        ? new Blob([new Uint8Array(editedSiteFiles(work,applied,design.stored.edits)[0].bytes)], {type:"text/html;charset=utf-8"})
+        : exportSite(work,applied,design.stored.edits);
+      downloadZip(output, work.name.replace(/\.(?:zip|html?)$/i, "") + (singleHtml ? "-lighter.html" : "-lighter.zip"));
+      setMessage("작업 사본 다운로드를 시작했어요.");
+    } catch {
+      setError("내보낼 파일을 만들 수 없어요. 다시 시도해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const exportDisabled = busy||design.dirty||!design.ready||Boolean(transient);
+  const exporter = useExportDialog({title:"수정된 디자인 내보내기",format:singleHtml?"단일 HTML":"웹 ZIP",
+    children:singleHtml?work.name:<ul>{work.files.map(({path})=><li key={path}>{path}</li>)}</ul>,
+    download:()=>void exportWork(),disabled:exportDisabled});
+  return <div className="stitch">
+    <StudioToolbar project={work.projectId} name={work.name} status={design.busy?"저장 중…":design.dirty?"저장 전":"저장됨"}
+      undo={design.canUndo&&!design.busy?design.undo:undefined} redo={design.canRedo&&!design.busy?design.redo:undefined}
+      toggleLeft={panels.toggleLeft} toggleRight={panels.toggleRight} exportWork={exportDisabled?undefined:exporter.open} />
+    {exporter.view}
+    {!navigation && <div className="website-frame-note"><Link className="button secondary" href={projectStudioHref(work.projectId,work.id,"html")}>디자인 스튜디오로 이동</Link></div>}
+    <main className="studio website-studio stitch-studio-layout" data-left={panels.left} data-right={panels.right}>
+      <aside className="findings">{navigation}
+        <div className="website-entry"><label htmlFor="studio-entry">검사 페이지</label>
+          <select id="studio-entry" value={page} disabled={busy} onChange={(event) => {
+            setPage(event.target.value); setSelected(undefined); setElement(undefined);scroll.current=[0,0]; setView("working"); setMessage(""); setError(""); setRetryChange(false);
+          }}>{work.pages.map((path) => <option key={path}>{path}</option>)}</select></div>
+        <h2>선택 화면의 레이어</h2><div className="studio-layer-list">{layers.map(layer=><button key={layer.id} className="finding" aria-pressed={element===layer.id} onClick={()=>{setElement(layer.id);setSelected(undefined);}}>{layer.part?.value.trim().slice(0,60)??layer.name}</button>)}</div>
+        <div className="section-head"><h2>발견 항목</h2><span className={finding ? "badge warning" : "badge"}>{inspection.findings.length}개</span></div>
+        <div className="finding-list">
+          {inspection.findings.map((item) => <button key={item.id} className="finding" aria-pressed={finding?.id === item.id}
+            onClick={() => { setSelected(item.id);setElement(String(item.offset)); setView("working"); setMessage(""); setError(""); setRetryChange(false); setTab("review"); panels.openRight(); }} disabled={busy}>
+            <strong>{item.severity==="red"?"!":"?"} {item.label}</strong>
+            <small>{pageChanges.includes(item.id) ? "적용됨 · 금액 동작 미확인" : ruleFor(item.typeId)?.title}</small>
+          </button>)}
+          {!inspection.findings.length && <p className="muted">{inspection.limitation ? "이 페이지는 정적 검사 범위를 벗어나요." : "발견 0건"}</p>}
+        </div>
+      </aside>
+      <section className="canvas website-canvas" aria-label="격리된 웹사이트 미리보기">
+        <div className="preview-controls website-preview-controls">
+          <span><Eye size={17} />격리된 미리보기</span>
+          <div className="tabs" role="group" aria-label="원본과 수정안 비교">
+            <button aria-pressed={view === "original"} onClick={() => setView("original")}>원본</button>
+            <button aria-pressed={view === "proposed"} onClick={() => setView("proposed")} disabled={!finding?.patch}>수정안</button>
+            <button aria-pressed={view === "working"} onClick={() => setView("working")}>작업 사본</button>
+          </div>
+          {markers.controls}
+        </div>
+        {preview ? <>
+          <div className="website-frame-note"><small>업로드된 스크립트와 외부 요청을 차단한 정적 화면이에요. 결제는 실행되지 않아요.</small>
+            {view!=="original" && preview.recheck!==undefined && <small role="status">현재 미리보기 재검사 · {preview.recheck}건</small>}
+            {preview.omitted && <small>외부에 있거나 ZIP에 없는 일부 리소스는 표시할 수 없어요.</small>}</div>
+          <div className="tabs" role="group" aria-label="HTML 미리보기 확대"><button onClick={()=>setZoom(z=>Math.max(50,z-25))}>축소</button><button onClick={()=>setZoom(z=>Math.min(250,z+25))}>확대 · {zoom}%</button></div><div className="editor-frame-wrap"><iframe ref={frame} style={{zoom:zoom/100}} className="website-frame" title={page + " 미리보기"} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={preview.html} /></div>
+        </> : <section className="empty panel website-preview-controls"><FolderOpen size={28} /><p>{inspection.limitation}</p>
+          <Link className="button secondary" href={"/projects/" + work.projectId + "?scan=image"}>이미지 검사로 이동</Link>
+        </section>}
+      </section>
+      <aside className="evidence" aria-label="선택한 요소, 속성, 관련 개선안" data-tab={tab}>
+        <div className="stitch-selected-element"><small>선택한 요소</small><strong>{target?.name ?? finding?.label ?? page}</strong></div>
+        <StudioTabs value={tab} select={setTab} />
+        <div className="stitch-panel-review">
+        <div className="editor-actions">
+          <button className="button secondary" disabled={design.busy||!design.canUndo} onClick={design.undo}>되돌리기</button>
+          <button className="button secondary" disabled={design.busy||!design.canRedo} onClick={design.redo}>다시 실행</button>
+          {canEdit&&design.awaitingApproval&&<button className="button secondary" disabled={design.busy||view==="original"} onClick={design.approve}>미리보기 수정 승인</button>}
+          {canEdit&&<button className="button primary" disabled={!design.dirty||design.awaitingApproval||design.busy||!design.ready||Boolean(transient)} onClick={()=>void design.save()}>Lighter 수정본 저장</button>}
+        </div>
+        {(design.status||design.dirty)&&<p role="status">{design.busy?"저장 중…":design.dirty?(design.awaitingApproval?"미리보기 · 승인 전":"승인한 수정 · 저장 전"):design.status}</p>}
+        {transient&&<p role="status">AI 제안 미리보기 · 작업 이력에 반영 전</p>}
+        {target?<ElementPanel key={JSON.stringify([page,target.id,activeEdits?.[target.id]])} name={target.name} text={target.part?(activeEdits?.[target.id]?.text??target.part.value.trim()):undefined} allowColor={target.color} color={activeEdits?.[target.id]?.color} fontSize={activeEdits?.[target.id]?.fontSize} checkbox={target.unchecked&&!activeEdits?.[target.id]?.unchecked} disabled={!canEdit||!design.ready||design.busy||view==="original"} apply={edit=>{design.change(page,target.id,edit);setView("working");}}/>:<p className="muted">캔버스에서 요소를 클릭해 주세요.</p>}
+        {finding ? <>
+          <h2><span className="mark">{finding.severity==="red"?"!":"?"}</span>{rule?.title}</h2>
+          <section><h3>관찰한 사실</h3><p>{finding.typeId==="3"||finding.severity==="red"?finding.reason:finding.label}</p></section>
+          <section><h3>요소 위치</h3><p className="mono">{page}:{finding.line}:{finding.column}</p><p className="mono">{finding.location}</p></section>
+          <section><h3>근거 문구</h3><p>{finding.label}{finding.price&&" · "+finding.price}</p>
+            {finding.context && finding.context !== finding.label && <p className="muted evidence-context">주변 문구 · {finding.context}</p>}</section>
+          <section><h3>{finding.severity==="red"?"사용자 영향":"예상 반응"}</h3><p>{ruleImpact(finding.typeId)}</p></section>
+          {finding.severity==="red" && rule && <section><h3>근거 출처</h3><a href={rule.url}>{rule.classification} · {rule.document} {rule.locator}</a></section>}
+          {finding.patch ? <>
+            <section className="change"><h3>개선안</h3><p>이 체크박스의 HTML 기본 선택을 해제해요.</p></section>
+            <section className="change needs-check"><h3><TriangleAlert size={15} aria-hidden="true" />금액 동작 미확인</h3>
+              <p>내보낸 페이지의 새 구매 세션에서 초기 총액과 선택·해제 후 총액을 확인해 주세요. 결제 계산 코드는 보존됩니다.</p></section>
+            {canEdit && (isApplied ? <button className="button secondary" disabled={busy || stale} onClick={() => void update(false)}><Undo2 size={17} />{retryChange ? "되돌리기 다시 시도" : "이 항목 되돌리기"}</button>
+              : <button className="button primary" disabled={busy || stale} onClick={() => void update(true)}>{retryChange ? "저장 다시 시도" : "이 항목 적용하기"}</button>)}
+          </> : finding.severity==="yellow" ? <section><h3>확인 질문</h3><p>{rule?.question}</p></section> :
+            <section className="change"><h3>최소 수정안</h3><p>{finding.typeId==="forced-enrollment"?"광고 가입을 선택 사항으로 바꾸고 미선택 상태에서 결제할 수 있는지 확인해 주세요. 이 양식의 진행 조건은 스튜디오에서 직접 수정할 수 없어요.":"원래 가격과 문구를 유지하고 옵션이 미선택 상태로 시작하도록 바꿔 주세요."}</p></section>}
+          {/^\d+$/.test(finding.typeId) && <Link className="library-link" href={"/library/"+finding.typeId+"?" + query}><BookOpen size={18} />관련 유형 보기</Link>}
+        </> : <><h2><CodeXml size={19} />검사 범위</h2><p>HTML에 표시된 유료 옵션의 선택 상태를 확인합니다. 스크립트가 초기값을 설정하는 경우 실제 구매 화면에서 확인해 주세요.</p></>}
+        {error && <p className="error" role="alert">{error}</p>}
+        {busy && <p role="status">저장소에서 작업 중…</p>}
+        {stale && <button className="button secondary" disabled={busy} onClick={() => void refreshVersion()}>최신 버전 불러오기</button>}
+        {message && <p role="status">{message}</p>}
+        {online && <p className="muted">계정 저장 버전 {revision + 1}{!canEdit && " · 보기 권한"}</p>}
+        {online && finding && <Discussion key={page + "/" + finding.id} project={work.projectId} file={work.id} page={page} finding={finding.id} canEdit={canEdit} />}
+        {changeCount > 0 && <p className="muted">ZIP에 반영할 변경 {changeCount}개</p>}
+        </div>
+        <div className="stitch-panel-ai">
+          {online?<StudioAI key={JSON.stringify([page,element,activeEdits?.[element??""]?.text])} project={work.projectId} target={work.id} kind="html" page={page} frame={page} node={target?.id} name={target?.name} current={target?.part?(activeEdits?.[target.id]?.text??target.part.value.trim()):undefined} canEdit={canEdit&&view!=="original"&&design.ready&&!design.busy} preview={text=>setAiPreview(text!==undefined&&target?{id:target.id,text}:undefined)} apply={edit=>{if(target){design.change(page,target.id,edit);setView("working");}}}/>
+            : <p>AI 상담은 계정 프로젝트에서 사용할 수 있어요.</p>}
+        </div>
+      </aside>
+    </main>
+  </div>;
+}
+
+
+
+
+
+

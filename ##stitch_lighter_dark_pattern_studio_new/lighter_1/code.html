@@ -1,0 +1,494 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LIGHTER — 다크패턴을 찾아내고 같은 화면에서 수정하는 디자인 스튜디오</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cobalt-selection': '#2563EB',
+        'scanner-lime': '#E4F9A6',
+        'scanner-lime-border': '#A3E635',
+        'warning-amber': '#F59E0B',
+        'on-warning-amber': '#1F1600',
+        'warning-amber-container': '#FEF3C7',
+        'on-warning-amber-container': '#78350F',
+        'alert-red': '#DC2626',
+        'on-alert-red': '#FFFFFF',
+        'alert-red-container': '#FEE2E2',
+        'on-alert-red-container': '#7F1D1D',
+        'resolved-green': '#059669',
+        'on-resolved-green': '#1C1C1C',
+        'resolved-green-container': '#D1FAE5',
+        'on-resolved-green-container': '#064E3B',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DBEAFE',
+        'light-on-primary-container': '#1E3A8A',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E2E8F0',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#0F766E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CCFBF1',
+        'light-on-tertiary-container': '#134E4A',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F7FB',
+        'light-surface-container': '#EDF2F8',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#E2E8F0',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#CBD5E1',
+        'light-inverse-surface': '#1E293B',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#93C5FD',
+        'light-shadow': '#0F172A',
+        'light-scrim': '#0F172A',
+        'dark-primary': '#93C5FD',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1E40AF',
+        'dark-on-primary-container': '#DBEAFE',
+        'dark-secondary': '#CBD5E1',
+        'dark-on-secondary': '#1E293B',
+        'dark-secondary-container': '#334155',
+        'dark-on-secondary-container': '#F1F5F9',
+        'dark-tertiary': '#5EEAD4',
+        'dark-on-tertiary': '#134E4A',
+        'dark-tertiary-container': '#115E59',
+        'dark-on-tertiary-container': '#CCFBF1',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#7F1D1D',
+        'dark-error-container': '#991B1B',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0F172A',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#0B1120',
+        'dark-surface-bright': '#1E293B',
+        'dark-surface-container-lowest': '#0B1120',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#243044',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-variant': '#334155',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#94A3B8',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#F1F5F9',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#1D4ED8',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '58px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['32px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .hero-grid {
+      background-image:
+        linear-gradient(to right, rgba(37, 99, 235, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.08) 1px, transparent 1px);
+      background-size: 32px 32px;
+      -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.95) 38%, rgba(0, 0, 0, 0) 88%);
+      mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.95) 38%, rgba(0, 0, 0, 0) 88%);
+    }
+    @keyframes beamSweep {
+      0% { transform: translateY(150px); opacity: 0.7; }
+      45% { transform: translateY(0px); opacity: 1; }
+      85% { transform: translateY(0px); opacity: 1; }
+      100% { transform: translateY(150px); opacity: 0.7; }
+    }
+    @keyframes calloutReveal {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-2px); }
+    }
+    .animate-beam { animation: beamSweep 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .animate-callout { animation: calloutReveal 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-beam { animation: none !important; transform: translateY(0px) !important; opacity: 1 !important; }
+      .animate-callout { animation: none !important; opacity: 1 !important; transform: translateY(0px) !important; }
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Global Header -->
+    <header class="sticky top-0 z-40 bg-light-surface/95 border-b border-light-outline-variant">
+      <div class="max-w-[1280px] mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-gutter-md">
+        <a href="Home.html" class="flex items-center gap-gutter-sm group focus-visible:outline focus-visible:outline-2 focus-visible:outline-cobalt-selection rounded-sm">
+          <span class="w-8 h-8 rounded bg-light-primary text-light-on-primary inline-flex items-center justify-center relative overflow-hidden">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="5.75" stroke="currentColor" stroke-width="2"></circle>
+              <path d="M7.5 10.5H13.5" stroke="#E4F9A6" stroke-width="2.2" stroke-linecap="round"></path>
+              <path d="M14.75 14.75L19.5 19.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+            </svg>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm tracking-tight text-light-on-surface">LIGHTER</span>
+        </a>
+
+        <nav aria-label="전역 메뉴" class="hidden md:flex items-center gap-gutter-xl">
+          <a href="../projects/Projects.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">내 프로젝트</span>
+          </a>
+          <a href="../library/Library.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">다크패턴 라이브러리</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="../auth/Auth.html" class="px-4 py-2 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container-low font-label text-label-md transition-colors duration-state-change">
+            <span data-design-text-token="label-md">로그인·회원가입</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Hero Section -->
+      <section class="relative overflow-hidden bg-light-surface-container-low border-b border-light-outline-variant">
+        <!-- Blueprint Grid & Cobalt Lines fading to left -->
+        <div class="hero-grid absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+        <svg class="absolute inset-0 w-full h-full pointer-events-none opacity-45" viewBox="0 0 1440 680" fill="none" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="lineFade" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="25%" stop-color="#2563EB" stop-opacity="0"></stop>
+              <stop offset="65%" stop-color="#2563EB" stop-opacity="0.45"></stop>
+              <stop offset="100%" stop-color="#2563EB" stop-opacity="0.7"></stop>
+            </linearGradient>
+          </defs>
+          <path d="M520 120 H1120 V220" stroke="url(#lineFade)" stroke-width="1.25"></path>
+          <path d="M620 520 H980 V410" stroke="url(#lineFade)" stroke-width="1.25"></path>
+          <circle cx="1120" cy="220" r="4.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"></circle>
+          <circle cx="980" cy="410" r="4.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"></circle>
+        </svg>
+
+        <div class="relative max-w-[1280px] mx-auto px-4 md:px-8 py-12 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <!-- Left Copy -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-lg z-10">
+            <h1 data-design-text-token="display-lg" class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface text-balance">
+              모든 선택지가 투명하게<br>
+              드러나는 화면을<br>
+              설계하고 계신가요?
+            </h1>
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant text-pretty max-w-md">
+              작업 중인 웹·앱 UI를 불러오세요. LIGHTER가 구조와 위계 속에 가려진 다크패턴 요소를 정밀하게 진단하고, 동일한 캔버스에서 즉시 개선할 수 있도록 지원합니다.
+            </p>
+            <div class="flex flex-wrap items-center gap-gutter-md pt-2">
+              <!-- COMPONENT: button-primary -->
+              <a href="../projects/Projects.html?view=new" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-6 py-3 rounded bg-light-primary text-light-on-primary hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-selection transition-colors duration-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">프로젝트 시작하기</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              </a>
+              <a href="../library/Library.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 font-label text-label-lg text-light-primary hover:underline underline-offset-4">
+                <span data-design-text-token="label-lg">다크패턴 사례 둘러보기</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Right 3D Layered Workbench Scene -->
+          <div class="lg:col-span-7 relative min-h-[460px] lg:min-h-[520px] flex items-center justify-center lg:justify-end">
+            <div class="relative w-full max-w-[660px] h-[460px] lg:h-[500px]">
+              <!-- Layer 1 (Back): Product Detail Frame -->
+              <div class="hidden sm:block absolute right-0 top-2 w-[340px] bg-light-surface border border-light-outline-variant rounded-md shadow-sm transform rotate-[3deg] translate-x-2">
+                <div class="h-7 px-3 border-b border-light-outline-variant bg-light-surface-container-low flex items-center gap-1.5 rounded-t-md">
+                  <span class="w-2 h-2 rounded-full bg-light-outline-variant"></span>
+                  <span class="w-2 h-2 rounded-full bg-light-outline-variant"></span>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant ml-2">moa-store.kr/item</span>
+                </div>
+                <div class="p-4 flex flex-col gap-3">
+                  <div class="h-24 rounded bg-light-surface-container flex items-center justify-between px-4">
+                    <div class="w-16 h-16 rounded bg-light-surface-container-high"></div>
+                    <div class="flex flex-col gap-1.5 w-36">
+                      <div class="h-3 w-28 rounded bg-light-outline-variant"></div>
+                      <div class="h-3 w-20 rounded bg-light-surface-container-highest"></div>
+                      <div class="h-4 w-24 rounded bg-light-primary/20 mt-1"></div>
+                    </div>
+                  </div>
+                  <div class="h-8 rounded bg-light-surface-container-low border border-light-outline-variant"></div>
+                </div>
+              </div>
+
+              <!-- Layer 2 (Middle): Checkout Summary Frame -->
+              <div class="hidden sm:block absolute left-2 bottom-4 w-[320px] bg-light-surface border border-light-outline-variant rounded-md shadow-sm transform -rotate-[3deg]">
+                <div class="h-7 px-3 border-b border-light-outline-variant bg-light-surface-container-low flex items-center gap-1.5 rounded-t-md">
+                  <span class="w-2 h-2 rounded-full bg-light-outline-variant"></span>
+                  <span class="w-2 h-2 rounded-full bg-light-outline-variant"></span>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant ml-2">moa-store.kr/checkout</span>
+                </div>
+                <div class="p-4 flex flex-col gap-2.5">
+                  <div class="flex justify-between items-center">
+                    <span class="font-label text-label-md text-light-on-surface">주문 금액</span>
+                    <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">38,400원</span>
+                  </div>
+                  <div class="flex justify-between items-center text-light-on-surface-variant">
+                    <span class="font-body text-body-sm">멤버십 자동 결제</span>
+                    <span class="font-mono text-mono-sm tabular-nums">+7,890원</span>
+                  </div>
+                  <div class="h-9 rounded bg-light-surface-container mt-2"></div>
+                </div>
+              </div>
+
+              <!-- Layer 3 (Front): Membership Popup — The Core Scene -->
+              <div class="relative mx-auto lg:ml-auto lg:mr-10 mt-20 w-full max-w-[440px] bg-light-surface border border-cobalt-selection rounded-lg shadow-xl overflow-visible z-20">
+                <!-- Browser Top Chrome -->
+                <div class="h-9 px-4 border-b border-light-outline-variant bg-light-surface-container-low flex items-center justify-between rounded-t-lg">
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline-variant"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline-variant"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline-variant"></span>
+                  </div>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant">membership_popup.html</span>
+                  <span class="font-label text-label-sm text-light-primary">스캔 대상</span>
+                </div>
+
+                <!-- Popup Interior -->
+                <div class="relative p-6 pt-5 bg-light-surface rounded-b-lg">
+                  <!-- Top-Right Hidden Choice + Scanner Target -->
+                  <div class="flex items-center justify-between mb-5">
+                    <span class="font-label text-label-md text-light-primary">모아 멤버십 안내</span>
+
+                    <!-- Selected Element with Cobalt Bounding Box, Square Handles, Amber ?, Scanner Beam, and Note -->
+                    <div class="relative inline-flex items-center">
+                      <!-- Cobalt Selection Bounding Box -->
+                      <div class="relative px-2 py-1 border-2 border-cobalt-selection bg-scanner-lime/55">
+                        <!-- 4 Square Corner Handles -->
+                        <span class="w-2 h-2 bg-light-surface border-[1.5px] border-cobalt-selection absolute -top-1 -left-1" aria-hidden="true"></span>
+                        <span class="w-2 h-2 bg-light-surface border-[1.5px] border-cobalt-selection absolute -top-1 -right-1" aria-hidden="true"></span>
+                        <span class="w-2 h-2 bg-light-surface border-[1.5px] border-cobalt-selection absolute -bottom-1 -left-1" aria-hidden="true"></span>
+                        <span class="w-2 h-2 bg-light-surface border-[1.5px] border-cobalt-selection absolute -bottom-1 -right-1" aria-hidden="true"></span>
+
+                        <!-- Tiny, low-contrast text magnified by the scanner lens -->
+                        <span class="inline-block font-body text-body-sm text-light-on-surface-variant scale-110 origin-center transition-transform">나중에 결정하기</span>
+                      </div>
+
+                      <!-- Amber ? Marker -->
+                      <div class="animate-callout absolute -top-3.5 -right-3.5 w-6 h-6 rounded-full bg-warning-amber text-on-warning-amber flex items-center justify-center font-label text-label-md font-bold shadow-sm border-2 border-light-surface" aria-label="주의 마커">
+                        ?
+                      </div>
+
+                      <!-- Short Callout Note positioned cleanly above browser chrome -->
+                      <div class="animate-callout absolute right-0 bottom-full mb-16 w-60 bg-light-inverse-surface text-light-inverse-on-surface px-3.5 py-2.5 rounded shadow-lg z-30 border border-light-outline-variant/20">
+                        <div class="flex items-start gap-2">
+                          <span class="w-4 h-4 mt-0.5 rounded-full bg-warning-amber text-on-warning-amber inline-flex items-center justify-center font-label text-label-sm font-bold shrink-0">?</span>
+                          <p data-design-text-token="label-md" class="font-label text-label-md leading-snug">
+                            ‘유보 선택지가 눈에 잘 띄지 않아요’
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Citron-Lime Scanner Light Beam -->
+                  <div class="animate-beam pointer-events-none absolute left-0 right-0 top-3 h-14 bg-gradient-to-b from-scanner-lime/15 via-scanner-lime/60 to-scanner-lime/15 border-y border-scanner-lime-border/80 z-10" aria-hidden="true"></div>
+
+                  <!-- Membership Popup Body -->
+                  <div class="flex flex-col gap-gutter-sm mb-6">
+                    <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">
+                      더 많은 혜택으로 계속 이용하세요
+                    </h2>
+                    <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+                      다음 결제일부터 멤버십 월 회비가 4,900원에서 7,890원으로 변경됩니다. 지금 동의하면 무료배송 혜택을 바로 유지할 수 있어요.
+                    </p>
+                  </div>
+
+                  <!-- Central Dark Primary CTA -->
+                  <div class="flex flex-col gap-2">
+                    <div class="w-full py-3.5 px-4 rounded bg-light-inverse-surface text-light-inverse-on-surface text-center font-label text-label-lg">
+                      동의하고 계속하기
+                    </div>
+                    <p class="text-center font-body text-body-sm text-light-outline">
+                      변경 사항은 다음 정기 결제일부터 적용됩니다.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scroll-Down Section: Before & After Side by Side -->
+      <section class="max-w-[1280px] mx-auto px-4 md:px-8 py-16">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md mb-10">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">
+              비대칭적 선택 구조에서 균형 잡힌 UI로
+            </h2>
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant">
+              모서리에 축소 배치된 유보 선택지를 핵심 동의 버튼과 대등한 시각적 위계로 재배치해, 사용자가 두 대안을 명확히 비교하고 결정하도록 개선합니다.
+            </p>
+          </div>
+          <a href="../studio/Studio.html" class="inline-flex items-center gap-1.5 font-label text-label-lg text-light-primary hover:underline underline-offset-4 shrink-0">
+            <span data-design-text-token="label-lg">스튜디오에서 직접 고쳐보기</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-xl items-stretch">
+          <!-- Before -->
+          <article class="bg-light-surface-container-low border border-light-outline-variant rounded-lg p-6 md:p-8 flex flex-col justify-between gap-gutter-lg">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-warning-amber-container text-on-warning-amber-container font-label text-label-md">
+                <span class="w-4 h-4 rounded-full bg-warning-amber text-on-warning-amber inline-flex items-center justify-center font-bold text-label-sm" aria-hidden="true">?</span>
+                수정 전 · 유보 선택지 숨김
+              </span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant">Before</span>
+            </div>
+
+            <div class="bg-light-surface border border-light-outline-variant rounded-md p-6 relative">
+              <div class="flex items-center justify-between mb-4">
+                <span class="font-label text-label-md text-light-on-surface-variant">모아 멤버십</span>
+                <span class="font-body text-body-sm text-light-outline border border-dashed border-warning-amber px-2 py-0.5 rounded-sm bg-warning-amber-container/40">
+                  나중에 결정하기
+                </span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-light-on-surface mb-2">
+                더 많은 혜택으로 계속 이용하세요
+              </h3>
+              <p class="font-body text-body-md text-light-on-surface-variant mb-6">
+                멤버십 혜택을 계속 누리려면 아래 버튼을 눌러 주세요.
+              </p>
+              <div class="w-full py-3 rounded bg-light-inverse-surface text-light-inverse-on-surface text-center font-label text-label-lg">
+                동의하고 계속하기
+              </div>
+            </div>
+
+            <p class="font-body text-body-md text-light-on-surface-variant">
+              결정을 미루는 선택지가 우측 상단에 작고 흐리게 배치되어, 많은 사용자가 중앙의 동의 버튼만 보고 누르게 됩니다.
+            </p>
+          </article>
+
+          <!-- After -->
+          <article class="bg-light-surface border-2 border-cobalt-selection rounded-lg p-6 md:p-8 flex flex-col justify-between gap-gutter-lg">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-resolved-green-container text-on-resolved-green-container font-label text-label-md">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+                수정 후 · 대등한 선택지 배치
+              </span>
+              <span class="font-mono text-mono-sm text-light-primary">After · LIGHTER 개선안</span>
+            </div>
+
+            <div class="bg-light-surface border border-light-outline-variant rounded-md p-6">
+              <div class="flex items-center justify-between mb-4">
+                <span class="font-label text-label-md text-light-primary">모아 멤버십 요금 안내</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-light-on-surface mb-2">
+                월 회비가 7,890원으로 변경됩니다
+              </h3>
+              <p class="font-body text-body-md text-light-on-surface-variant mb-6">
+                2026년 1월 결제부터 월 회비가 4,900원에서 7,890원으로 인상됩니다. 동의 여부를 직접 선택해 주세요.
+              </p>
+              <div class="grid grid-cols-2 gap-gutter-sm">
+                <button type="button" class="py-3 px-4 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-label text-label-lg text-center">
+                  나중에 결정하기
+                </button>
+                <button type="button" class="py-3 px-4 rounded bg-light-primary text-light-on-primary font-label text-label-lg text-center">
+                  변경에 동의하기
+                </button>
+              </div>
+            </div>
+
+            <p class="font-body text-body-md text-light-on-surface-variant">
+              월 회비 변경 내용을 버튼 바로 위에 적고, ‘변경에 동의하기’와 ‘나중에 결정하기’를 같은 줄에 같은 크기로 정렬했습니다.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-light-outline-variant bg-light-surface-container-low">
+      <div class="max-w-[1280px] mx-auto px-4 md:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="font-headline text-title-md text-light-on-surface">LIGHTER</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant">쇼핑몰·구독 서비스를 위한 다크패턴 점검 스튜디오</span>
+        </div>
+        <div class="flex items-center gap-gutter-lg font-body text-body-sm text-light-on-surface-variant">
+          <a href="../projects/Projects.html" class="hover:text-light-primary">내 프로젝트</a>
+          <a href="../library/Library.html" class="hover:text-light-primary">다크패턴 라이브러리</a>
+          <a href="../auth/Auth.html" class="hover:text-light-primary">로그인·회원가입</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+
+</body></html>

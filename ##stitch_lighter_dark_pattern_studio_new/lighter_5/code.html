@@ -1,0 +1,476 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>다크패턴 라이브러리 — LIGHTER</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cobalt-selection': '#2563EB',
+        'scanner-lime': '#E4F9A6',
+        'scanner-lime-border': '#A3E635',
+        'warning-amber': '#F59E0B',
+        'on-warning-amber': '#1F1600',
+        'warning-amber-container': '#FEF3C7',
+        'on-warning-amber-container': '#78350F',
+        'alert-red': '#DC2626',
+        'on-alert-red': '#FFFFFF',
+        'alert-red-container': '#FEE2E2',
+        'on-alert-red-container': '#7F1D1D',
+        'resolved-green': '#059669',
+        'on-resolved-green': '#1C1C1C',
+        'resolved-green-container': '#D1FAE5',
+        'on-resolved-green-container': '#064E3B',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DBEAFE',
+        'light-on-primary-container': '#1E3A8A',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E2E8F0',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#0F766E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CCFBF1',
+        'light-on-tertiary-container': '#134E4A',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F7FB',
+        'light-surface-container': '#EDF2F8',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#E2E8F0',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#CBD5E1',
+        'light-inverse-surface': '#1E293B',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#93C5FD',
+        'light-shadow': '#0F172A',
+        'light-scrim': '#0F172A',
+        'dark-primary': '#93C5FD',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1E40AF',
+        'dark-on-primary-container': '#DBEAFE',
+        'dark-secondary': '#CBD5E1',
+        'dark-on-secondary': '#1E293B',
+        'dark-secondary-container': '#334155',
+        'dark-on-secondary-container': '#F1F5F9',
+        'dark-tertiary': '#5EEAD4',
+        'dark-on-tertiary': '#134E4A',
+        'dark-tertiary-container': '#115E59',
+        'dark-on-tertiary-container': '#CCFBF1',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#7F1D1D',
+        'dark-error-container': '#991B1B',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0F172A',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#0B1120',
+        'dark-surface-bright': '#1E293B',
+        'dark-surface-container-lowest': '#0B1120',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#243044',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-variant': '#334155',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#94A3B8',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#F1F5F9',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#1D4ED8',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '58px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['32px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Global Header -->
+    <header class="sticky top-0 z-40 bg-light-surface/95 border-b border-light-outline-variant">
+      <div class="max-w-[1280px] mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-gutter-md">
+        <a href="../home/Home.html" class="flex items-center gap-gutter-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-cobalt-selection rounded-sm">
+          <span class="w-8 h-8 rounded bg-light-primary text-light-on-primary inline-flex items-center justify-center">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="5.75" stroke="currentColor" stroke-width="2"></circle>
+              <path d="M7.5 10.5H13.5" stroke="#E4F9A6" stroke-width="2.2" stroke-linecap="round"></path>
+              <path d="M14.75 14.75L19.5 19.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+            </svg>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm tracking-tight text-light-on-surface">LIGHTER</span>
+        </a>
+
+        <nav aria-label="전역 메뉴" class="hidden md:flex items-center gap-gutter-xl">
+          <a href="../projects/Projects.html" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">내 프로젝트</span>
+          </a>
+          <a href="Library.html" class="font-label text-label-lg text-light-primary">
+            <span data-design-text-token="label-lg">다크패턴 라이브러리</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="../auth/Auth.html" class="px-4 py-2 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container-low font-label text-label-md transition-colors duration-state-change">
+            <span data-design-text-token="label-md">로그인·회원가입</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Return to Studio Banner (shown when navigated from Studio) -->
+      <div id="return-studio-bar" class="hidden bg-light-primary-container/60 border-b border-cobalt-selection/30">
+        <div class="max-w-[1280px] mx-auto px-4 md:px-8 py-2.5 flex items-center justify-between">
+          <span class="font-label text-label-md text-light-on-primary-container">스튜디오에서 관련 사례를 확인하고 있습니다.</span>
+          <a href="../studio/Studio.html" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-light-primary text-light-on-primary font-label text-label-sm hover:opacity-90">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+            <span>검토하던 화면으로 돌아가기</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Library Shelf Hero: 4 Overlapping File Folders -->
+      <section class="bg-light-surface-container-low border-b border-light-outline-variant py-10 md:py-12">
+        <div class="max-w-[1280px] mx-auto px-4 md:px-8">
+          <div class="mb-8">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface mb-1">다크패턴 라이브러리</h1>
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant">
+              프로젝트를 시작하지 않아도 누구나 유형별 사례와 개선 기준을 찾아볼 수 있는 자료실입니다.
+            </p>
+          </div>
+
+          <!-- Overlapping 4-Folder Shelf -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-end mb-6" id="folder-shelf">
+            <!-- Folder 1: 편취형 -->
+            <button type="button" onclick="selectFolder(&#39;deceptive&#39;)" id="folder-deceptive" class="text-left group focus-visible:outline focus-visible:outline-2 focus-visible:outline-cobalt-selection">
+              <div class="inline-block px-3.5 py-1 rounded-t-md bg-light-surface border border-b-0 border-light-outline-variant font-label text-label-sm text-light-on-surface-variant">
+                01 · 편취형
+              </div>
+              <div class="bg-light-surface border border-light-outline-variant rounded-b-md rounded-tr-md p-4 h-44 flex flex-col justify-between transition-transform duration-state-change group-hover:-translate-y-1">
+                <!-- Illustration: Overlapping Price Tables -->
+                <div class="h-24 bg-light-surface-container-low rounded border border-light-outline-variant p-2.5 flex items-center justify-center gap-2 relative">
+                  <div class="w-24 bg-light-surface border border-light-outline-variant rounded-sm p-1.5 text-[10px]">
+                    <span class="text-light-outline block">상품 선택</span>
+                    <span class="font-mono font-bold text-light-on-surface">19,000원</span>
+                  </div>
+                  <div class="w-24 bg-light-surface border border-alert-red/60 rounded-sm p-1.5 text-[10px] shadow-sm -ml-4 mt-4">
+                    <span class="text-alert-red block">결제 직전</span>
+                    <span class="font-mono font-bold text-light-on-surface">27,500원</span>
+                  </div>
+                </div>
+                <span class="font-headline text-title-md text-light-on-surface">편취형 다크패턴</span>
+              </div>
+            </button>
+
+            <!-- Folder 2: 오도형 (Active Default) -->
+            <button type="button" onclick="selectFolder(&#39;misleading&#39;)" id="folder-misleading" class="text-left group focus-visible:outline focus-visible:outline-2 focus-visible:outline-cobalt-selection">
+              <div class="inline-block px-3.5 py-1 rounded-t-md bg-light-primary text-light-on-primary font-label text-label-sm">
+                02 · 오도형
+              </div>
+              <div class="bg-light-surface border-2 border-cobalt-selection rounded-b-md rounded-tr-md p-4 h-48 flex flex-col justify-between shadow-lg">
+                <!-- Illustration: Dark Center Agree + Tiny Corner Defer -->
+                <div class="h-28 bg-light-surface-container-low rounded border border-light-outline-variant p-2.5 flex flex-col justify-between">
+                  <div class="flex justify-end">
+                    <span class="text-[9px] text-light-on-surface-variant border border-warning-amber px-1 rounded-sm">나중에 하기</span>
+                  </div>
+                  <div class="h-6 rounded bg-light-inverse-surface text-light-inverse-on-surface text-[10px] flex items-center justify-center font-label">
+                    동의하고 계속하기
+                  </div>
+                </div>
+                <span class="font-headline text-title-md text-light-primary">오도형 다크패턴</span>
+              </div>
+            </button>
+
+            <!-- Folder 3: 방해형 -->
+            <button type="button" onclick="selectFolder(&#39;obstruction&#39;)" id="folder-obstruction" class="text-left group focus-visible:outline focus-visible:outline-2 focus-visible:outline-cobalt-selection">
+              <div class="inline-block px-3.5 py-1 rounded-t-md bg-light-surface border border-b-0 border-light-outline-variant font-label text-label-sm text-light-on-surface-variant">
+                03 · 방해형
+              </div>
+              <div class="bg-light-surface border border-light-outline-variant rounded-b-md rounded-tr-md p-4 h-44 flex flex-col justify-between transition-transform duration-state-change group-hover:-translate-y-1">
+                <!-- Illustration: Two Paths (One Faded) -->
+                <div class="h-24 bg-light-surface-container-low rounded border border-light-outline-variant p-2.5 flex items-center justify-around">
+                  <div class="px-2 py-1.5 rounded bg-light-surface border border-light-outline-variant text-[10px] font-label text-light-on-surface">일반해지</div>
+                  <div class="px-2 py-1.5 rounded bg-light-surface/60 border border-dashed border-light-outline text-[10px] text-light-on-surface-variant">중도해지</div>
+                </div>
+                <span class="font-headline text-title-md text-light-on-surface">방해형 다크패턴</span>
+              </div>
+            </button>
+
+            <!-- Folder 4: 압박형 -->
+            <button type="button" onclick="selectFolder(&#39;pressure&#39;)" id="folder-pressure" class="text-left group focus-visible:outline focus-visible:outline-2 focus-visible:outline-cobalt-selection">
+              <div class="inline-block px-3.5 py-1 rounded-t-md bg-light-surface border border-b-0 border-light-outline-variant font-label text-label-sm text-light-on-surface-variant">
+                04 · 압박형
+              </div>
+              <div class="bg-light-surface border border-light-outline-variant rounded-b-md rounded-tr-md p-4 h-44 flex flex-col justify-between transition-transform duration-state-change group-hover:-translate-y-1">
+                <!-- Illustration: Calendar Repeated Popup -->
+                <div class="h-24 bg-light-surface-container-low rounded border border-light-outline-variant p-2.5 flex items-center justify-center gap-2">
+                  <span class="px-2 py-1 rounded bg-light-surface border border-light-outline-variant font-mono text-[10px]">D+0</span>
+                  <span class="text-light-on-surface-variant">→</span>
+                  <span class="px-2 py-1 rounded bg-warning-amber-container border border-warning-amber font-mono text-[10px] font-bold">120h</span>
+                </div>
+                <span class="font-headline text-title-md text-light-on-surface">압박형 다크패턴</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Single-Row Quick Jump Bar for All 4 Folders -->
+          <div class="flex flex-wrap items-center gap-gutter-sm pt-2">
+            <span class="font-label text-label-sm text-light-on-surface-variant mr-2">유형 바로가기:</span>
+            <button type="button" onclick="selectFolder(&#39;deceptive&#39;)" class="px-3 py-1.5 rounded-full border border-light-outline-variant bg-light-surface font-label text-label-sm text-light-on-surface hover:border-cobalt-selection">편취형 다크패턴</button>
+            <button type="button" onclick="selectFolder(&#39;misleading&#39;)" class="px-3 py-1.5 rounded-full border border-light-outline-variant bg-light-surface font-label text-label-sm text-light-on-surface hover:border-cobalt-selection">오도형 다크패턴</button>
+            <button type="button" onclick="selectFolder(&#39;obstruction&#39;)" class="px-3 py-1.5 rounded-full border border-light-outline-variant bg-light-surface font-label text-label-sm text-light-on-surface hover:border-cobalt-selection">방해형 다크패턴</button>
+            <button type="button" onclick="selectFolder(&#39;pressure&#39;)" class="px-3 py-1.5 rounded-full border border-light-outline-variant bg-light-surface font-label text-label-sm text-light-on-surface hover:border-cobalt-selection">압박형 다크패턴</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Editorial Article Detail View -->
+      <article id="library-article" class="max-w-4xl mx-auto px-4 md:px-8 py-12 flex flex-col gap-gutter-xl">
+        <!-- Populated by JS -->
+      </article>
+    </main>
+  </div>
+
+  <script>
+    const CASES = {
+      deceptive: {
+        title: '편취형 다크패턴',
+        subtitle: '상품을 고를 때 보였던 금액과 결제 직전의 최종 금액이 달라지는 유형입니다.',
+        badge: '디자인 예시',
+        diagramTitle: '‘가격이 언제 달라졌을까?’ — 순차공개 가격책정 비교',
+        diagramHtml: `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-light-surface border border-light-outline-variant rounded-md p-5">
+              <span class="inline-block px-2 py-0.5 rounded bg-warning-amber-container text-on-warning-amber-container font-label text-label-sm mb-3">문제 화면 (디자인 예시)</span>
+              <div class="flex justify-between text-body-md mb-2"><span>첫 화면 표시 가격</span><span class="font-mono font-bold">19,000원</span></div>
+              <div class="flex justify-between text-body-sm text-light-on-surface-variant mb-2"><span>필수 설치비 (결제 단계에서 추가)</span><span class="font-mono">+8,500원</span></div>
+              <div class="pt-2 border-t border-light-outline-variant flex justify-between font-label text-label-lg text-alert-red"><span>최종 결제 금액</span><span class="font-mono">27,500원</span></div>
+            </div>
+            <div class="bg-light-surface border-2 border-cobalt-selection rounded-md p-5">
+              <span class="inline-block px-2 py-0.5 rounded bg-resolved-green-container text-on-resolved-green-container font-label text-label-sm mb-3">개선 예시</span>
+              <div class="flex justify-between text-body-md mb-2"><span>상품 기본 금액</span><span class="font-mono">19,000원</span></div>
+              <div class="flex justify-between text-body-md mb-2"><span>필수 비용 (처음부터 함께 표기)</span><span class="font-mono">+8,500원</span></div>
+              <div class="pt-2 border-t border-light-outline-variant flex justify-between font-label text-label-lg text-light-primary"><span>총 결제 예정 금액</span><span class="font-mono">27,500원</span></div>
+            </div>
+          </div>`,
+        whatScreen: '상품 목록과 상세 화면에서는 19,000원만 크게 안내하고, 결제 직전 단계에 이르러서야 필수 부가 비용이 더해진 최종 금액을 보여주는 화면입니다.',
+        userPerspective: '사용자는 “처음 본 19,000원으로 살 수 있다고 생각했는데, 결제를 누르기 직전에야 실제 내야 할 금액을 알게 된다면 선택을 다시 비교하기 어렵지 않을까요?”라고 느낄 수 있습니다.',
+        howToFix: '상품을 고르는 첫 화면부터 필수 비용을 포함한 총액을 함께 표기해 사용자가 여러 상품을 같은 기준으로 비교할 수 있게 합니다.',
+        source: 'LIGHTER 디자인 예시 · 순차공개 가격책정 점검 기준'
+      },
+      misleading: {
+        title: '오도형 다크패턴',
+        subtitle: '특정 선택지는 크고 진하게, 반대 선택지는 작고 흐리게 배치해 판단을 유도하는 유형입니다.',
+        badge: '공정위 제재 사례 · 사례를 바탕으로 재구성한 화면',
+        diagramTitle: '와우멤버십 회비 인상 동의 팝업 및 결제 버튼 결합 장면',
+        diagramHtml: `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-light-surface border border-light-outline-variant rounded-md p-5 flex flex-col justify-between gap-4">
+              <span class="inline-block self-start px-2 py-0.5 rounded bg-alert-red-container text-on-alert-red-container font-label text-label-sm">사례를 바탕으로 재구성한 화면 (1)</span>
+              <div class="border border-light-outline-variant rounded p-4 bg-light-surface-container-low">
+                <div class="flex justify-end mb-3"><span class="text-body-sm text-light-on-surface-variant">나중에 결정하기</span></div>
+                <p class="font-label text-label-md text-light-on-surface mb-4">와우멤버십 회비 변경 안내</p>
+                <div class="py-2.5 rounded bg-light-inverse-surface text-light-inverse-on-surface text-center font-label text-label-md">회비 변경에 즉시 동의</div>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant">즉시 동의 버튼은 중앙에 크게, 동의를 미루는 선택지는 모서리에 작게 표시한 구조입니다.</p>
+            </div>
+            <div class="bg-light-surface border border-light-outline-variant rounded-md p-5 flex flex-col justify-between gap-4">
+              <span class="inline-block self-start px-2 py-0.5 rounded bg-alert-red-container text-on-alert-red-container font-label text-label-sm">사례를 바탕으로 재구성한 화면 (2)</span>
+              <div class="border border-light-outline-variant rounded p-4 bg-light-surface-container-low">
+                <p class="font-label text-label-md text-light-on-surface mb-2">일반 상품 결제 화면</p>
+                <div class="py-2.5 px-3 rounded bg-light-primary text-light-on-primary text-center font-label text-label-sm">상품 구매 및 월 회비 변경 동의하기</div>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant">일반 상품 결제 버튼 문구에 멤버십 회비 변경 동의가 함께 결합된 장면입니다.</p>
+            </div>
+          </div>`,
+        whatScreen: '쿠팡 사례에서 와우멤버십 회비 인상에 즉시 동의하는 선택지는 중앙에 크게 배치하고 동의를 미루는 선택지는 구석에 작게 둔 팝업과, 상품 구매 버튼에 회비 변경 동의를 함께 넣은 결제 화면입니다.',
+        userPerspective: '“상품만 결제하려던 사람이 회비 변경까지 동의하는 버튼으로 이해할 수 있을까?” 혹은 “결정을 미루고 싶어도 그 선택지가 화면 구석에 있어 지나치지 않을까?” 하는 점을 점검해야 합니다.',
+        howToFix: '상품 구매와 멤버십 요금 변경 동의를 분리하고, 동의와 유보 선택지를 같은 영역에 대등한 크기와 대비로 배치합니다.',
+        source: '공정거래위원회, 「4개 통신판매사업자의 전자상거래법 위반 행위 제재」, 2025. 10. 15.'
+      },
+      obstruction: {
+        title: '방해형 다크패턴',
+        subtitle: '해지 경로가 여러 개일 때 소비자에게 유리한 선택지의 안내를 흐리거나 감추는 유형입니다.',
+        badge: '공정위 제재 사례 · 사례를 바탕으로 재구성한 화면',
+        diagramTitle: '일반해지와 중도해지 두 갈래 경로 비교',
+        diagramHtml: `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-light-surface border border-light-outline-variant rounded-md p-5">
+              <span class="inline-block px-2 py-0.5 rounded bg-light-surface-container text-light-on-surface font-label text-label-sm mb-3">일반해지 (기간 만료 시 종료)</span>
+              <p class="font-body text-body-md text-light-on-surface-variant">다음 결제일까지 이용을 유지한 뒤 이용 기간이 끝나면 자동 결제가 멈추는 방식입니다.</p>
+            </div>
+            <div class="bg-light-surface border-2 border-cobalt-selection rounded-md p-5">
+              <span class="inline-block px-2 py-0.5 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm mb-3">중도해지 (즉시 종료 및 조건에 따른 잔액 환급)</span>
+              <p class="font-body text-body-md text-light-on-surface">즉시 이용을 멈추고 남은 기간이나 이용 내역 조건에 따라 잔액을 돌려받을 수 있는 방식입니다. 가능 여부와 방법·효과를 함께 안내해야 합니다.</p>
+            </div>
+          </div>`,
+        whatScreen: '콘텐츠웨이브·엔에이치엔벅스 사례에서 일반해지와 중도해지를 모두 운영하면서도, 중도해지 가능 여부와 신청 방법·환급 효과를 제대로 안내하지 않아 일반해지만 보이도록 구성된 화면입니다.',
+        userPerspective: '즉시 해지하고 남은 금액을 돌려받고 싶은 사용자가 일반해지 외에 중도해지 방법이 있는지 화면만으로 알기 어렵습니다.',
+        howToFix: '해지 안내 화면에서 ‘기간 만료 시 종료(일반해지)’와 ‘즉시 종료 및 조건에 따른 잔액 환급(중도해지)’ 두 선택지를 나란히 설명합니다.',
+        source: '공정거래위원회, 「4개 통신판매사업자의 전자상거래법 위반 행위 제재」, 2025. 10. 15.'
+      },
+      pressure: {
+        title: '압박형 다크패턴',
+        subtitle: '사용자가 이미 거절하거나 미룬 선택지를 짧은 주기로 반복 노출해 동의를 압박하는 유형입니다.',
+        badge: '공정위 제재 사례 · 사례를 바탕으로 재구성한 화면',
+        diagramTitle: '‘나중에 하기’ 선택 후 120시간(5일)마다 반복 제시되는 흐름',
+        diagramHtml: `
+          <div class="bg-light-surface border border-light-outline-variant rounded-md p-5 flex flex-wrap items-center justify-between gap-4">
+            <div class="px-4 py-3 rounded bg-light-surface-container-low border border-light-outline-variant">
+              <span class="font-mono text-mono-sm text-light-on-surface-variant block">1차 노출</span>
+              <span class="font-label text-label-md text-light-on-surface">‘나중에 하기’ 선택</span>
+            </div>
+            <span class="font-mono text-mono-sm text-light-primary">120시간(5일) 경과 →</span>
+            <div class="px-4 py-3 rounded bg-warning-amber-container border border-warning-amber">
+              <span class="font-mono text-mono-sm text-on-warning-amber-container block">반복 노출</span>
+              <span class="font-label text-label-md text-on-warning-amber-container">동일한 동의 팝업 재등장</span>
+            </div>
+          </div>`,
+        whatScreen: '쿠팡 사례에서 사용자가 ‘나중에 하기’를 선택해 팝업을 닫았는데도 120시간(5일)이 지날 때마다 같은 회비 변경 동의 팝업을 다시 띄운 흐름입니다. 오도형 폴더와 같은 사건이지만, 여기서는 반복 노출이 주는 선택 부담에 초점을 둡니다.',
+        userPerspective: '이미 보류 의사를 밝혔는데도 며칠 간격으로 계속 같은 창을 마주하면 피로감 때문에 어쩔 수 없이 동의를 누르게 될 수 있습니다.',
+        howToFix: '사용자가 유보 또는 거절을 선택했다면 일정 기간 이상 재노출을 멈추고, 필요 시 알림함이나 설정 메뉴에서 스스로 다시 결정할 수 있게 둡니다.',
+        source: '공정거래위원회, 「4개 통신판매사업자의 전자상거래법 위반 행위 제재」, 2025. 10. 15.'
+      }
+    };
+
+    function selectFolder(key) {
+      ['deceptive', 'misleading', 'obstruction', 'pressure'].forEach(k => {
+        const el = document.getElementById('folder-' + k);
+        const tab = el.children[0];
+        const card = el.children[1];
+        if (k === key) {
+          tab.className = 'inline-block px-3.5 py-1 rounded-t-md bg-light-primary text-light-on-primary font-label text-label-sm';
+          card.className = 'bg-light-surface border-2 border-cobalt-selection rounded-b-md rounded-tr-md p-4 h-48 flex flex-col justify-between shadow-lg';
+        } else {
+          tab.className = 'inline-block px-3.5 py-1 rounded-t-md bg-light-surface border border-b-0 border-light-outline-variant font-label text-label-sm text-light-on-surface-variant';
+          card.className = 'bg-light-surface border border-light-outline-variant rounded-b-md rounded-tr-md p-4 h-44 flex flex-col justify-between transition-transform duration-state-change group-hover:-translate-y-1';
+        }
+      });
+
+      const c = CASES[key];
+      document.getElementById('library-article').innerHTML = `
+        <header class="flex flex-col gap-gutter-sm border-b border-light-outline-variant pb-6">
+          <span class="self-start px-3 py-1 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm border border-light-outline-variant">${c.badge}</span>
+          <h2 class="font-headline text-headline-lg text-light-on-surface">${c.title}</h2>
+          <p class="font-body text-body-lg text-light-on-surface-variant">${c.subtitle}</p>
+        </header>
+
+        <section class="bg-light-surface-container-low border border-light-outline-variant rounded-lg p-6 flex flex-col gap-gutter-md">
+          <h3 class="font-headline text-headline-sm text-light-on-surface">${c.diagramTitle}</h3>
+          ${c.diagramHtml}
+        </section>
+
+        <section class="grid grid-cols-1 gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-xs">
+            <h3 class="font-headline text-headline-sm text-light-on-surface">어떤 화면이었나요?</h3>
+            <p class="font-body text-body-lg text-light-on-surface-variant">${c.whatScreen}</p>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <h3 class="font-headline text-headline-sm text-light-on-surface">사용자는 어디에서 어려움을 겪나요?</h3>
+            <p class="font-body text-body-lg text-light-on-surface-variant">${c.userPerspective}</p>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <h3 class="font-headline text-headline-sm text-light-on-surface">어떻게 바꿀 수 있나요?</h3>
+            <p class="font-body text-body-lg text-light-on-surface-variant">${c.howToFix}</p>
+          </div>
+        </section>
+
+        <footer class="pt-6 border-t border-light-outline-variant font-body text-body-sm text-light-on-surface-variant">
+          출처: ${c.source}
+        </footer>
+      `;
+    }
+
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const caseKey = params.get('case');
+      const from = params.get('from');
+      if (from === 'studio') {
+        document.getElementById('return-studio-bar').classList.remove('hidden');
+      }
+      selectFolder(CASES[caseKey] ? caseKey : 'misleading');
+    })();
+  </script>
+
+
+</body></html>

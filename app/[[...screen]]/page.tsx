@@ -1,0 +1,115 @@
+﻿import { libraryContent } from "../../server/library";
+import { notFound } from "next/navigation";
+import { reviewCriteria } from "../../server/review-criteria";
+import { Library } from "../library";
+import { Home, NewProject, Project, Studio, Workspace } from "../screens";
+import { workHref } from "../website/archive";
+import { WebsiteStudio } from "../website/studio";
+import { AcceptInvite } from "../account";
+import { ProjectStudio } from "../editor/workspace";
+import { FigmaStudio } from "../figma/studio";
+import { ImageResult } from "../images/screens";
+import { imageHref } from "../images/types";
+import { AuthScreen } from "../auth-screen";
+import { DemoStudio } from "../demo-studio";
+
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+function single(value: string | string[] | undefined) {
+  return typeof value === "string" ? value : undefined;
+}
+
+function websiteView(value: string | string[] | undefined) {
+  return value === "original" || value === "proposed" || value === "working" ? value : undefined;
+}
+
+export default async function Page({ params, searchParams }: {
+  params: Promise<{ screen?: string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { screen = [] } = await params;
+  const [area, id, view, workId] = screen;
+  if (screen.length === 0) return <Home />;
+  if (area === "demo" && screen.length === 1) {
+    const query = await searchParams;
+    return <DemoStudio comparison={query.preview === "before" || query.preview === "after" ? query.preview : undefined} />;
+  }
+  if (area === "auth" && screen.length === 1) {
+    const query = await searchParams;
+    return <AuthScreen redirectTo={query.redirect === "new-project" ? "/projects/new" : "/projects"} />;
+  }
+  if (area === "invite" && screen.length === 2 && /^[A-Za-z0-9_-]{43}$/.test(id)) return <AcceptInvite token={id} />;
+  if (area === "projects") {
+    if (screen.length === 1) return <Workspace />;
+    if (screen.length === 2) {
+      const query = await searchParams;
+      return id === "new" ? <NewProject /> : <Project key={id + String(query.scan)} id={id} scanImage={query.scan === "image"} scanFigma={query.scan === "figma"} scanWebsite={query.scan === "website"} saved={query.saved === "1"} />;
+    }
+    if(screen.length===3&&view==="design"&&uuid.test(id)){
+      const query=await searchParams;
+      const target=single(query.screen), index=Number(single(query.item));
+      const {categories}=await libraryContent();
+      const titles=Object.fromEntries(categories.flatMap(({patterns})=>patterns.map(({id,title})=>[id,title])));
+      return <ProjectStudio project={id} target={target&&uuid.test(target)?target:undefined} item={Number.isInteger(index)&&index>=0?index:undefined} titles={titles}/>;
+    }
+    if (screen.length === 4 && view === "website" && uuid.test(id) && uuid.test(workId)) {
+      const query = await searchParams;
+      return <WebsiteStudio projectId={id} workId={workId} online={query.account === "1"} saved={query.saved === "1"} context={{ page: single(query.page), finding: single(query.finding), view: websiteView(query.view) }} />;
+    }
+    if (screen.length === 4 && view === "figma" && uuid.test(id) && uuid.test(workId)) return <FigmaStudio key={workId} project={id} scan={workId} />;
+    if (screen.length === 4 && view === "image" && uuid.test(id) && uuid.test(workId)) {
+      const query = await searchParams;
+      const { categories } = await libraryContent();
+      const titles = Object.fromEntries(categories.flatMap(({ patterns }) => patterns.map(({ id, title }) => [id,title])));
+      return <ImageResult key={workId} project={id} scan={workId} initialItem={Number(single(query.item) ?? 0)} initialZoom={Number(single(query.zoom) ?? 100)} titles={titles} />;
+    }
+    if (screen.length === 3 && id === "example" && view === "studio") {
+      const query = await searchParams;
+      return <Studio initial={query.preview === "after" || query.preview === "before" ? query.preview : "initial"} gift={query.gift !== "0"} />;
+    }
+  }
+  if (area === "library" && screen.length <= 2) {
+    const [content, criteria] = await Promise.all([libraryContent(), reviewCriteria()]);
+    if (id && !content.categories.some(({ patterns }) => patterns.some((pattern) => pattern.id === id))) notFound();
+    const query = await searchParams;
+    const context = new URLSearchParams();
+    let back: string | undefined;
+    if (query.from === "demo") {
+      context.set("from","demo");
+      back = "/demo";
+    }
+    if (query.from === "studio") {
+      context.set("from", "studio");
+      context.set("preview", query.preview === "after" || query.preview === "before" ? query.preview : "initial");
+      context.set("gift", query.gift === "0" ? "0" : "1");
+      back = "/projects/example/studio?" + context;
+    }
+    const project = single(query.project);
+    const work = single(query.work);
+    if (query.from === "website" && project && work && uuid.test(project) && uuid.test(work)) {
+      context.set("from", "website");
+      context.set("project", project);
+      context.set("work", work);
+      if (query.account === "1") context.set("account","1");
+      for (const [key, value] of Object.entries({ page: single(query.page), finding: single(query.finding), view: websiteView(query.view) })) {
+        if (value) context.set(key, value);
+      }
+      back = workHref(project, work) + "?" + context;
+    }
+    if (query.from === "image" && project && work && uuid.test(project) && uuid.test(work)) {
+      const settings = new URLSearchParams();
+      for (const key of ["item","zoom"]) {
+        const value = single(query[key]);
+        if (value && /^\d{1,3}$/.test(value)) settings.set(key,value);
+      }
+      back = imageHref(project,work) + "?" + settings;
+      context.set("from","image"); context.set("project",project); context.set("work",work);
+      settings.forEach((value,key) => context.set(key,value));
+    }
+    return <Library {...content} criteria={criteria} selected={id} back={back} context={context.toString()} />;
+  }
+  notFound();
+}
+
+
+
+

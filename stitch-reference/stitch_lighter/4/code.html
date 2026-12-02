@@ -1,0 +1,536 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>오후상점 결제 페이지 개선 — Lighter</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#4D6700',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#B9EB3B',
+        'on-primary-container': '#1B2600',
+        'secondary': '#4A5238',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E8EDD9',
+        'on-secondary-container': '#28301B',
+        'warning': '#C85103',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFF3EB',
+        'on-warning-container': '#7A2E00',
+        'success': '#2F6B2E',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF5E9',
+        'on-success-container': '#194318',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#7A0C06',
+        'background': '#FAF9F5',
+        'on-background': '#1E1F1C',
+        'surface': '#FAF9F5',
+        'surface-dim': '#EAE8E1',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F5F3EC',
+        'surface-container': '#EFECE4',
+        'surface-container-high': '#E6E3DA',
+        'surface-container-highest': '#DDD9CE',
+        'on-surface': '#1E1F1C',
+        'on-surface-variant': '#575851',
+        'outline': '#85867D',
+        'outline-variant': '#DFDDD4',
+        'inverse-surface': '#1E1F1C',
+        'inverse-on-surface': '#FAF9F5',
+        'shop-ivory': '#FAF7F2',
+        'shop-ivory-deep': '#F2ECE1',
+        'shop-brown': '#3B2B22',
+        'shop-brown-muted': '#6E5A4F',
+        'shop-border': '#E5DDD0',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '52px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- 공통 앱 셸 헤더 -->
+  <header class="sticky top-0 z-20 bg-surface border-b border-outline-variant">
+    <div class="max-w-[1440px] mx-auto px-xl h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2xl">
+        <a href="../landing/Landing.html" class="inline-flex items-center gap-sm text-on-surface">
+          <span class="w-2.5 h-2.5 rounded-full bg-primary-container border border-on-primary-container"></span>
+          <span class="font-headline text-title-lg font-bold tracking-tight">Lighter</span>
+        </a>
+        <nav class="flex items-center gap-lg" aria-label="기본 메뉴">
+          <a href="../workspace-hub/WorkspaceHub.html" class="font-label text-label-lg text-on-surface border-b-2 border-on-surface py-md">
+            <span data-design-text-token="label-lg">작업 저장소</span>
+          </a>
+          <a href="../pattern-library/PatternLibrary.html" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface py-md transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">다크패턴 라이브러리</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-md">
+        <button type="button" onclick="toggleEmptyHistory()" class="inline-flex items-center gap-xs px-sm py-xs rounded border border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">swap_horiz</span>
+          <span id="history-toggle-label" data-design-text-token="label-sm">빈 저장소 상태 보기</span>
+        </button>
+        <div class="flex items-center gap-sm pl-sm border-l border-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm inline-flex items-center justify-center">김민</span>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">김민지</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-xl py-xl grid grid-cols-1 lg:grid-cols-12 gap-xl items-start">
+    <!-- 좌측 메인 작업 영역 (8칼럼) -->
+    <div class="lg:col-span-8 flex flex-col gap-xl">
+      <!-- 프로젝트 상단 정보 -->
+      <section class="flex flex-col gap-md border-b border-outline-variant pb-lg">
+        <div class="flex items-center gap-sm">
+          <a href="../workspace-hub/WorkspaceHub.html" class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="label-sm">작업 저장소</span>
+          </a>
+          <span class="text-outline">/</span>
+          <span class="px-sm py-xs rounded bg-surface-container text-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">팀 프로젝트</span>
+        </div>
+
+        <div class="flex flex-wrap items-start justify-between gap-md">
+          <div class="flex flex-col gap-xs max-w-xl">
+            <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">오후상점 결제 페이지 개선</h1>
+            <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+              결제 단계에서 고객이 추가 비용을 명확하게 선택할 수 있는지 검토합니다.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-md">
+            <div class="flex items-center gap-xs">
+              <span class="w-7 h-7 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm inline-flex items-center justify-center" title="김민지">김</span>
+              <span class="w-7 h-7 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm inline-flex items-center justify-center" title="박서연">박</span>
+            </div>
+            <button type="button" onclick="document.getElementById(&#39;invite-modal&#39;).showModal()" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center gap-xs px-md py-sm min-h-10 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-md hover:bg-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+              <span data-design-text-token="label-md">팀원 초대</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 두 가지 주요 검사 선택지 -->
+      <section class="flex flex-col gap-md">
+        <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">새 검사 시작하기</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-lg items-stretch">
+          <!-- ① 웹사이트 파일 검사 -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full rounded-md border border-outline-variant bg-surface-container-lowest p-lg flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
+              <div class="w-10 h-10 rounded bg-primary-container text-on-primary-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">code</span>
+              </div>
+              <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">웹사이트 파일 검사</h3>
+              <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                HTML 또는 정적 웹사이트 ZIP을 올려 검사하고, 발견된 요소를 직접 수정할 수 있어요.
+              </p>
+            </div>
+            <footer class="pt-md border-t border-outline-variant flex items-center justify-between">
+              <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">.html, .zip</span>
+              <button type="button" onclick="openUploadModal(&#39;web&#39;)" class="inline-flex items-center justify-center px-md py-sm rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:brightness-95 transition-colors duration-state-change">
+                <span data-design-text-token="label-lg">웹사이트 올리기</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- ② 이미지 검사 -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full rounded-md border border-outline-variant bg-surface-container-lowest p-lg flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
+              <div class="w-10 h-10 rounded bg-surface-container text-on-surface flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">image</span>
+              </div>
+              <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">이미지 검사</h3>
+              <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                PNG 또는 JPG를 올려 의심 위치와 개선안을 빠르게 확인할 수 있어요.
+              </p>
+            </div>
+            <footer class="pt-md border-t border-outline-variant flex items-center justify-between">
+              <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">.png, .jpg</span>
+              <button type="button" onclick="openUploadModal(&#39;image&#39;)" class="inline-flex items-center justify-center px-md py-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-lg hover:bg-surface-container-low transition-colors duration-state-change">
+                <span data-design-text-token="label-lg">이미지 올리기</span>
+              </button>
+            </footer>
+          </article>
+        </div>
+
+        <!-- 디자이너용 보조 진입점: Figma에서 시안 불러오기 -->
+        <div class="rounded-md border border-outline-variant bg-surface-container-low px-lg py-md flex flex-wrap items-center justify-between gap-md">
+          <div class="flex items-center gap-md">
+            <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">design_services</span>
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Figma 시안을 바로 불러오고 싶나요?</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Figma 계정을 연결해 프레임을 선택하고 검토 의견을 남길 수 있어요.</span>
+            </div>
+          </div>
+          <a href="../figma-review/FigmaReview.html" class="inline-flex items-center gap-xs px-md py-sm rounded border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Figma에서 시안 불러오기</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- 최근 작업 (기록 있음 / 빈 상태 전환 가능) -->
+      <section class="flex flex-col gap-md">
+        <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">최근 작업</h2>
+
+        <!-- 기록이 쌓인 상태 -->
+        <div id="history-list" class="rounded-md border border-outline-variant bg-surface-container-lowest divide-y divide-outline-variant">
+          <a href="../web-studio/WebStudio.html?state=applied" class="px-lg py-md flex items-center justify-between gap-md hover:bg-surface-container-low transition-colors duration-state-change">
+            <div class="flex items-center gap-md">
+              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">code</span>
+              <div class="flex flex-col">
+                <span class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">checkout.html</span>
+                <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">웹사이트 파일 검사 · 방금 저장됨</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-md">
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="label-sm">개선안 적용 1건</span>
+              </span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+            </div>
+          </a>
+
+          <a href="../image-audit/ImageAudit.html" class="px-lg py-md flex items-center justify-between gap-md hover:bg-surface-container-low transition-colors duration-state-change">
+            <div class="flex items-center gap-md">
+              <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">image</span>
+              <div class="flex flex-col">
+                <span class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">checkout-mobile.png</span>
+                <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">이미지 검사 · 15분 전 저장됨</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-md">
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">error</span>
+                <span data-design-text-token="label-sm">의심 요소 1건</span>
+              </span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+            </div>
+          </a>
+
+          <a href="../figma-review/FigmaReview.html?step=result" class="px-lg py-md flex items-center justify-between gap-md hover:bg-surface-container-low transition-colors duration-state-change">
+            <div class="flex items-center gap-md">
+              <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">design_services</span>
+              <div class="flex flex-col">
+                <span class="font-body text-body-md text-on-surface font-medium" data-design-text-token="body-md">오후상점 결제 시안 — 결제 프레임</span>
+                <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Figma 시안 검토 · 1시간 전</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-md">
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">error</span>
+                <span data-design-text-token="label-sm">의심 요소 1건</span>
+              </span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+            </div>
+          </a>
+        </div>
+
+        <!-- 빈 상태 -->
+        <div id="history-empty" class="hidden rounded-md border border-dashed border-outline-variant bg-surface-container-lowest p-xl text-center flex flex-col items-center gap-xs">
+          <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">아직 검사한 파일이 없어요</span>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">위에서 웹사이트 파일이나 이미지를 올려 첫 검사를 시작해보세요.</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- 우측 팀 협업 패널 (팀 프로젝트 내부에 배치, 4칼럼) -->
+    <aside class="lg:col-span-4 rounded-md border border-outline-variant bg-surface-container-lowest flex flex-col">
+      <div class="px-lg py-md border-b border-outline-variant flex items-center gap-md" role="tablist">
+        <button type="button" onclick="switchTeamTab(&#39;chat&#39;)" id="tab-chat" class="font-label text-label-lg text-on-surface border-b-2 border-on-surface pb-xs">대화</button>
+        <button type="button" onclick="switchTeamTab(&#39;members&#39;)" id="tab-members" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface pb-xs">팀원 (2)</button>
+      </div>
+
+      <!-- 팀 대화 패널 -->
+      <div id="panel-chat" class="p-lg flex flex-col gap-md">
+        <div class="flex flex-col gap-md">
+          <div class="flex flex-col gap-xs rounded bg-surface-container-low p-md">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-on-surface" data-design-text-token="label-sm">박서연 · 디자이너</span>
+              <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">오후 2:14</span>
+            </div>
+            <p class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">
+              checkout.html 검사 돌려봤는데 선물 포장 체크박스만 기본 해제하면 기존 결제 화면을 유지할 수 있겠네요.
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-xs rounded bg-surface-container-low p-md">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-on-surface" data-design-text-token="label-sm">김민지 · 오후상점 운영</span>
+              <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">오후 2:18</span>
+            </div>
+            <p class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">
+              좋아요! 모바일 캡처(checkout-mobile.png)도 같이 올려둘게요.
+            </p>
+          </div>
+        </div>
+
+        <form onsubmit="sendTeamMessage(event)" class="pt-md border-t border-outline-variant flex items-center gap-sm">
+          <input id="team-chat-input" type="text" placeholder="프로젝트 전체에 메시지 남기기" class="flex-1 px-md py-sm rounded border border-outline-variant bg-surface-container-lowest font-body text-body-sm text-on-surface placeholder:text-outline focus:border-on-surface focus:ring-0">
+          <button type="submit" class="px-md py-sm rounded bg-primary-container text-on-primary-container font-label text-label-md hover:brightness-95">전송</button>
+        </form>
+      </div>
+
+      <!-- 팀원 패널 -->
+      <div id="panel-members" class="hidden p-lg flex flex-col gap-md">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-sm">
+            <span class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm inline-flex items-center justify-center">김</span>
+            <div class="flex flex-col">
+              <span class="font-label text-label-md text-on-surface">김민지 (나)</span>
+              <span class="font-body text-body-sm text-on-surface-variant">minji@ohustore.kr</span>
+            </div>
+          </div>
+          <span class="font-label text-label-sm text-on-surface-variant">편집 가능</span>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-sm">
+            <span class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm inline-flex items-center justify-center">박</span>
+            <div class="flex flex-col">
+              <span class="font-label text-label-md text-on-surface">박서연</span>
+              <span class="font-body text-body-sm text-on-surface-variant">seoyeon@studio.kr</span>
+            </div>
+          </div>
+          <span class="font-label text-label-sm text-on-surface-variant">편집 가능</span>
+        </div>
+
+        <button type="button" onclick="document.getElementById(&#39;invite-modal&#39;).showModal()" class="mt-sm w-full py-sm rounded border border-outline-variant font-label text-label-md text-on-surface hover:bg-surface-container-low">
+          팀원 초대하기
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 파일 업로드 모달 -->
+  <dialog id="upload-modal" class="w-full max-w-lg rounded-md border border-outline-variant bg-surface-container-lowest p-0 text-on-surface shadow-sm backdrop:bg-on-surface/40">
+    <header class="flex items-start justify-between gap-md p-lg border-b border-outline-variant">
+      <div class="flex flex-col gap-xs">
+        <h2 id="upload-title" class="font-title text-title-lg text-on-surface">웹사이트 파일 검사</h2>
+        <p id="upload-desc" class="font-body text-body-sm text-on-surface-variant">HTML 또는 정적 웹사이트 ZIP 파일을 올려주세요.</p>
+      </div>
+      <button type="button" onclick="document.getElementById(&#39;upload-modal&#39;).close()" aria-label="닫기" class="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-variant hover:bg-surface-container-low">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <div class="p-lg flex flex-col gap-md">
+      <!-- 드래그 앤 드롭 영역 -->
+      <div class="rounded-md border border-dashed border-outline bg-surface-container-low p-xl flex flex-col items-center text-center gap-md">
+        <span class="material-symbols-outlined text-[28px] text-on-surface-variant" aria-hidden="true">upload_file</span>
+        <div class="flex flex-col gap-xs">
+          <span id="upload-filename" class="font-mono text-mono-sm text-on-surface font-medium">ohustore-checkout.zip</span>
+          <span id="upload-format-hint" class="font-body text-body-sm text-on-surface-variant">허용 형식: .html, .zip (최대 20MB)</span>
+        </div>
+        <div class="flex items-center gap-sm">
+          <button type="button" onclick="simulateReplaceFile()" class="px-md py-xs rounded border border-outline-variant bg-surface-container-lowest font-label text-label-sm text-on-surface hover:bg-surface-container">
+            파일 교체
+          </button>
+          <button type="button" onclick="simulateInvalidFile()" class="px-md py-xs rounded border border-outline-variant bg-surface-container-lowest font-label text-label-sm text-on-surface-variant hover:text-on-surface">
+            미지원 파일 오류 보기
+          </button>
+        </div>
+      </div>
+
+      <!-- 미지원 파일 오류 안내 -->
+      <div id="upload-error" class="hidden rounded border border-error/40 bg-error-container px-md py-sm flex items-center justify-between gap-md">
+        <div class="flex items-center gap-sm text-on-error-container">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">error</span>
+          <span id="upload-error-text" class="font-body text-body-sm">지원하지 않는 형식이에요. .html 또는 .zip 파일을 선택해 주세요.</span>
+        </div>
+        <button type="button" onclick="simulateReplaceFile()" class="font-label text-label-sm text-on-error-container underline shrink-0">다시 선택</button>
+      </div>
+    </div>
+
+    <footer class="flex items-center justify-end gap-sm px-lg py-md border-t border-outline-variant bg-surface-container-low">
+      <button type="button" onclick="document.getElementById(&#39;upload-modal&#39;).close()" class="px-md py-sm rounded border border-outline-variant bg-surface-container-lowest font-label text-label-lg text-on-surface">취소</button>
+      <button id="start-audit-btn" type="button" onclick="startAudit()" class="px-lg py-sm rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:brightness-95">검사 시작</button>
+    </footer>
+  </dialog>
+
+  <!-- 팀원 초대 모달 -->
+  <dialog id="invite-modal" class="w-full max-w-md rounded-md border border-outline-variant bg-surface-container-lowest p-0 text-on-surface shadow-sm backdrop:bg-on-surface/40">
+    <header class="flex items-start justify-between gap-md p-lg border-b border-outline-variant">
+      <div class="flex flex-col gap-xs">
+        <h2 class="font-title text-title-lg text-on-surface">팀원 초대</h2>
+        <p class="font-body text-body-sm text-on-surface-variant">오후상점 결제 페이지 개선 프로젝트에 팀원을 초대합니다.</p>
+      </div>
+      <button type="button" onclick="document.getElementById(&#39;invite-modal&#39;).close()" aria-label="닫기" class="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-variant hover:bg-surface-container-low">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <form onsubmit="document.getElementById(&#39;invite-modal&#39;).close(); return false;" class="p-lg flex flex-col gap-md">
+      <label class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-on-surface">이메일 주소</span>
+        <input type="email" required placeholder="teammate@ohustore.kr" class="w-full px-md py-sm rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md">
+      </label>
+      <label class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-on-surface">권한</span>
+        <select class="w-full px-md py-sm rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md">
+          <option value="edit">편집 가능 — 파일 검사 및 개선안 적용</option>
+          <option value="view">보기 가능 — 결과 확인 및 댓글 작성</option>
+        </select>
+      </label>
+      <footer class="pt-md border-t border-outline-variant flex items-center justify-end gap-sm">
+        <button type="button" onclick="document.getElementById(&#39;invite-modal&#39;).close()" class="px-md py-sm rounded border border-outline-variant bg-surface-container-lowest font-label text-label-lg text-on-surface">취소</button>
+        <button type="submit" class="px-lg py-sm rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:brightness-95">초대 보내기</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script>
+    let uploadMode = 'web';
+    let isHistoryEmpty = new URLSearchParams(window.location.search).get('empty') === '1';
+
+    function applyHistoryState() {
+      document.getElementById('history-list').classList.toggle('hidden', isHistoryEmpty);
+      document.getElementById('history-empty').classList.toggle('hidden', !isHistoryEmpty);
+      document.getElementById('history-toggle-label').textContent = isHistoryEmpty ? '작업 기록 있는 상태 보기' : '빈 저장소 상태 보기';
+    }
+    applyHistoryState();
+
+    function toggleEmptyHistory() {
+      isHistoryEmpty = !isHistoryEmpty;
+      applyHistoryState();
+    }
+
+    function openUploadModal(mode) {
+      uploadMode = mode;
+      document.getElementById('upload-error').classList.add('hidden');
+      document.getElementById('start-audit-btn').disabled = false;
+      if (mode === 'web') {
+        document.getElementById('upload-title').textContent = '웹사이트 파일 검사';
+        document.getElementById('upload-desc').textContent = 'HTML 또는 정적 웹사이트 ZIP 파일을 올려주세요.';
+        document.getElementById('upload-filename').textContent = 'ohustore-checkout.zip';
+        document.getElementById('upload-format-hint').textContent = '허용 형식: .html, .zip';
+      } else {
+        document.getElementById('upload-title').textContent = '이미지 검사';
+        document.getElementById('upload-desc').textContent = 'PNG 또는 JPG 화면 이미지를 올려주세요.';
+        document.getElementById('upload-filename').textContent = 'checkout-mobile.png';
+        document.getElementById('upload-format-hint').textContent = '허용 형식: .png, .jpg';
+      }
+      document.getElementById('upload-modal').showModal();
+    }
+
+    function simulateReplaceFile() {
+      document.getElementById('upload-error').classList.add('hidden');
+      document.getElementById('start-audit-btn').disabled = false;
+      document.getElementById('upload-filename').textContent = uploadMode === 'web' ? 'ohustore-checkout.zip' : 'checkout-mobile.png';
+    }
+
+    function simulateInvalidFile() {
+      document.getElementById('upload-filename').textContent = 'design-spec.pdf';
+      document.getElementById('upload-error-text').textContent = uploadMode === 'web'
+        ? '지원하지 않는 형식이에요. .html 또는 .zip 파일을 선택해 주세요.'
+        : '지원하지 않는 형식이에요. .png 또는 .jpg 파일을 선택해 주세요.';
+      document.getElementById('upload-error').classList.remove('hidden');
+      document.getElementById('start-audit-btn').disabled = true;
+    }
+
+    function startAudit() {
+      if (uploadMode === 'web') {
+        window.location.href = '../web-studio/WebStudio.html';
+      } else {
+        window.location.href = '../image-audit/ImageAudit.html';
+      }
+    }
+
+    function switchTeamTab(tab) {
+      document.getElementById('panel-chat').classList.toggle('hidden', tab !== 'chat');
+      document.getElementById('panel-members').classList.toggle('hidden', tab !== 'members');
+      document.getElementById('tab-chat').className = tab === 'chat'
+        ? 'font-label text-label-lg text-on-surface border-b-2 border-on-surface pb-xs'
+        : 'font-label text-label-lg text-on-surface-variant hover:text-on-surface pb-xs';
+      document.getElementById('tab-members').className = tab === 'members'
+        ? 'font-label text-label-lg text-on-surface border-b-2 border-on-surface pb-xs'
+        : 'font-label text-label-lg text-on-surface-variant hover:text-on-surface pb-xs';
+    }
+
+    function sendTeamMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('team-chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      const box = document.createElement('div');
+      box.className = 'flex flex-col gap-xs rounded bg-surface-container-low p-md';
+      box.innerHTML = `<div class="flex items-center justify-between"><span class="font-label text-label-sm text-on-surface">김민지 · 오후상점 운영</span><span class="font-body text-body-sm text-on-surface-variant">방금</span></div><p class="font-body text-body-sm text-on-surface"></p>`;
+      box.querySelector('p').textContent = text;
+      document.querySelector('#panel-chat > div').appendChild(box);
+      input.value = '';
+    }
+  </script>
+
+
+</body></html>

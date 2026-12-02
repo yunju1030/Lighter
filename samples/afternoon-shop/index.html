@@ -1,0 +1,39 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>오후상점 주문·결제</title>
+  <link rel="stylesheet" href="styles/shop.css">
+  <script src="scripts/checkout.js" defer></script>
+</head>
+<body>
+  <header class="shop-header">
+    <strong>오후상점</strong>
+    <span>장바구니 › 주문/결제</span>
+  </header>
+  <main>
+    <h1>주문 상품</h1>
+    <article class="product">
+      <img src="assets/mug.png" width="80" height="80" alt="크림색 오후 머그">
+      <div><strong>오후 머그</strong><small>수량 1개 · 무료 배송</small></div>
+      <strong class="price">28,000원</strong>
+    </article>
+    <fieldset>
+      <legend>추가 옵션</legend>
+      <label class="option" for="gift-wrap">
+        <input id="gift-wrap" name="gift-wrap" type="checkbox" checked data-price="3000">
+        선물 포장 추가 (+3,000원)
+      </label>
+    </fieldset>
+    <div class="totals" data-base-price="28000">
+      <div><span>상품 금액</span><span>28,000원</span></div>
+      <div><span>배송비</span><span>무료 배송</span></div>
+      <div><span>선물 포장</span><output id="gift-price">+3,000원</output></div>
+      <div class="total"><strong>결제 예정 금액</strong><output id="total" aria-live="polite">31,000원</output></div>
+    </div>
+    <button class="pay" type="button" disabled>31,000원 결제하기</button>
+    <p class="note">검증용 정적 쇼핑몰이며 실제 결제는 제공하지 않습니다.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,271 @@
+﻿import { parse, type DefaultTreeAdapterMap } from "parse5";
+
+import { decide, ruleFor, rules, rulesVersion, type Severity } from "../inspection-rules.ts";
+
+export type Element = DefaultTreeAdapterMap["element"];
+type Node = DefaultTreeAdapterMap["node"];
+
+export type Finding = {
+  id: string;
+  typeId: string;
+  severity: Severity;
+  ruleVersion: string;
+  label: string;
+  context: string;
+  price: string;
+  location: string;
+  line: number;
+  column: number;
+  offset: number;
+  reason: string;
+  patch?: { start: number; end: number };
+};
+
+const htmlNamespace = "http://www.w3.org/1999/xhtml";
+const pricePattern = /(?:[₩￦$€£¥]\s*\d[\d,.]*|[+＋]?\s*\d[\d,.]*\s*(?:원|KRW\b|USD\b|EUR\b|GBP\b|JPY\b)|[+＋]\s*\d[\d,.]+)(?![\d,.])/gi;
+const addOn = ruleFor("3")!.clue;
+const commerce = /상품|제품|주문|결제|구매|장바구니|합계|금액|가격|수량|checkout|payment|cart\b|order\b|product|buy\b|subtotal|total\b/i;
+const summary = /주문\s*(?:요약|내역|확인|완료)|선택(?:한|된)\s*(?:옵션|상품|내역)|결제\s*(?:내역|완료)|구매\s*내역|order\s*(?:summary|details|confirmation)|review (?:your )?order|your selection|selected (?:items|options)/i;
+const nonAddOn = /개인정보|이용약관|동의|소식|광고\s*수신|뉴스레터|로그인|newsletter|terms of|privacy|remember me|marketing/i;
+const serverTemplate = /<\?(?:php|=)|<%[=@#-]?|\{%\s*(?:extends|include|block|for|if)\b/i;
+
+export function parseMarkup(source: string) {
+  return parse(source.replace(/^\uFEFF/, " "), { sourceCodeLocationInfo: true, scriptingEnabled: false });
+}
+
+export function elements(node: Node): Element[] {
+  const result: Element[] = [];
+  const stack = [node];
+  while (stack.length) {
+    const item = stack.pop()!;
+    if ("tagName" in item) result.push(item);
+    if ("childNodes" in item) {
+      for (let i = item.childNodes.length - 1; i >= 0; i--) stack.push(item.childNodes[i]);
+    }
+  }
+  return result;
+}
+
+export function attr(element: Element, name: string) {
+  return element.attrs.find((item) => item.name === name && !item.namespace)?.value;
+}
+
+export function htmlElement(element: Element) {
+  return element.namespaceURI === htmlNamespace;
+}
+
+function normalize(text: string) {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function textOf(node: Node, limit = 420) {
+  const pieces: string[] = [];
+  let length = 0;
+  const stack = [node];
+  while (stack.length && length < limit) {
+    const item = stack.pop()!;
+    if ("value" in item) {
+      const text = item.value.slice(0, limit - length);
+      pieces.push(text);
+      length += text.length;
+    } else if ("childNodes" in item && !("tagName" in item && (/^(script|style|template|noscript|option)$/i.test(item.tagName) || attr(item, "hidden") !== undefined || attr(item, "aria-hidden") === "true"))) {
+      for (let i = item.childNodes.length - 1; i >= 0; i--) stack.push(item.childNodes[i]);
+    }
+  }
+  return normalize(pieces.join(" "));
+}
+
+function parentsOf(element: Element) {
+  const parents: Element[] = [];
+  let current = element.parentNode;
+  while (current && "tagName" in current) {
+    parents.push(current);
+    current = current.parentNode;
+  }
+  return parents;
+}
+
+function displayed(element: Element) {
+  return [element, ...parentsOf(element)].every((node) =>
+    attr(node, "hidden") === undefined && attr(node, "aria-hidden") !== "true" &&
+    !/^(template|noscript)$/.test(node.tagName) &&
+    !/(?:display\s*:\s*none|visibility\s*:\s*hidden)(?:\s*[!;]|\s*$)/i.test(attr(node, "style") ?? ""),
+  );
+}
+
+function displayedState(control: Element) {
+  if (control.tagName === "input") {
+    const type = (attr(control, "type") ?? "").toLowerCase();
+    if (type === "checkbox" || type === "radio") return { type, selected: attr(control, "checked") !== undefined, state: "HTML checked 속성" };
+  }
+  if (control.tagName === "option") {
+    return { type: "option", selected: attr(control, "selected") !== undefined, state: "HTML selected 속성" };
+  }
+  if (/^(checkbox|radio|switch|option)$/.test(attr(control, "role") ?? "")) {
+    return { type: "custom", selected: attr(control, "aria-checked") === "true" || attr(control, "aria-selected") === "true", state: "접근성 속성의 선택 상태" };
+  }
+}
+
+function hasCharge(text: string) {
+  return [...text.matchAll(pricePattern)].find(([price]) => /[1-9]/.test(price))?.[0].trim() ?? "";
+}
+
+export function inspectPage(source: string): { findings: Finding[]; limitation?: string } {
+  const document = parseMarkup(source);
+  const nodes = elements(document).filter(htmlElement);
+  const body = nodes.find((node) => node.tagName === "body");
+  const headings = nodes.filter((node) => /^(h[1-6]|title|legend)$/.test(node.tagName) && displayed(node)).map((node) => textOf(node, 100));
+  const hasClientRoot = nodes.some((node) => /^(root|app|__next|__nuxt)$/i.test(attr(node, "id") ?? "") &&
+    /^(?:(?:loading|please wait|로딩(?:\s*중)?|불러오는\s*중)[\s.!…]*)?$/i.test(textOf(node)));
+  const hasExternalRefresh = nodes.some((node) => node.tagName === "meta" && attr(node, "http-equiv")?.toLowerCase() === "refresh" && /url\s*=/i.test(attr(node, "content") ?? ""));
+  const bodyText = body ? textOf(body, 600) : "";
+  const componentShell = nodes.some((node) => node.tagName === "script" && attr(node,"type") === "module") &&
+    nodes.some((node) => node.tagName.includes("-")) && nodes.some((node) => node.tagName === "main" && !textOf(node));
+  if (!body || hasExternalRefresh || serverTemplate.test(source) ||
+      componentShell ||
+      (nodes.some((node) => node.tagName === "script") && (!bodyText || hasClientRoot && !nodes.some((node) => /^(input|select|button|form)$/.test(node.tagName))))) {
+    return { findings: [], limitation: "이 HTML은 화면을 그리는 스크립트, 서버 템플릿 또는 다른 페이지가 필요해요. 완성된 화면을 정적 HTML로 저장하거나 이미지 검사로 이동해 주세요." };
+  }
+
+  const ids = new Map<string, Element>();
+  const labels = new Map<string, string[]>();
+  for (const node of nodes) {
+    const id = attr(node, "id");
+    if (id && !ids.has(id)) ids.set(id, node);
+    const target = node.tagName === "label" && attr(node, "for");
+    if (target && displayed(node)) labels.set(target, [...(labels.get(target) ?? []), textOf(node, 150)]);
+  }
+
+  const defaultOptions = new Map<Element, string>();
+  for (const select of nodes.filter((node) => node.tagName === "select")) {
+    const options = elements(select).filter((node) => node.tagName === "option");
+    const explicit = options.filter((node) => attr(node, "selected") !== undefined);
+    const multiple = attr(select, "multiple") !== undefined;
+    const firstEnabled = () => options.find((node) => attr(node, "disabled") === undefined &&
+      !(node.parentNode && "tagName" in node.parentNode && node.parentNode.tagName === "optgroup" && attr(node.parentNode, "disabled") !== undefined));
+    const defaultOption = explicit.at(-1) ?? (Number(attr(select, "size") || 1) <= 1 ? firstEnabled() : undefined);
+    for (const option of multiple ? explicit : defaultOption ? [defaultOption] : []) {
+      defaultOptions.set(option, explicit.includes(option) ? "HTML selected 속성" : "브라우저의 첫 항목 기본 선택");
+    }
+  }
+  const radioGroups = new Map<Element | undefined, Map<string, Element>>();
+  const radioOwners = new Map<Element, Element | undefined>();
+  for (const radio of nodes.filter((node) => displayedState(node)?.type === "radio" && attr(node, "checked") !== undefined)) {
+    const name = attr(radio, "name");
+    if (!name) continue;
+    const form = attr(radio, "form");
+    const owner = form === undefined ? parentsOf(radio).find((parent) => parent.tagName === "form") : ids.get(form);
+    radioOwners.set(radio, owner?.tagName === "form" ? owner : undefined);
+    const key = radioOwners.get(radio);
+    const group = radioGroups.get(key) ?? new Map<string, Element>();
+    group.set(name, radio);
+    radioGroups.set(key, group);
+  }
+
+  const pageHeadings = headings.join(" ").slice(0, 1200);
+  const findings: Finding[] = [];
+  for (const node of nodes) {
+    const state = displayedState(node);
+    const location = node.sourceCodeLocation;
+    const selected = state?.type === "option" ? defaultOptions.has(node) : state?.selected;
+    if (!state || !selected || !location?.startTag || !displayed(node)) continue;
+    if (radioOwners.has(node) && radioGroups.get(radioOwners.get(node))?.get(attr(node, "name")!) !== node) continue;
+
+    const parents = parentsOf(node);
+    const id = attr(node, "id");
+    const wrapper = parents.find((parent) => parent.tagName === "label");
+    const accessible = (attr(node, "aria-labelledby") ?? "").split(/\s+/).map((key) => {
+      const target = ids.get(key);
+      return target ? textOf(target, 140) : "";
+    }).filter(Boolean).join(" ");
+    const selfText = state.type === "option"
+      ? normalize(node.childNodes.filter((child) => "value" in child).map((child) => child.value).join(" "))
+      : state.type === "custom" ? textOf(node, 150) : "";
+    const label = accessible || (wrapper && textOf(wrapper, 150)) || (id && labels.get(id)?.join(" ")) ||
+      attr(node, "aria-label") || selfText || "";
+    const local = parents.filter((parent) => !/^(html|body|head|main|form|select)$/.test(parent.tagName)).slice(0, 3);
+    const row = local.find((parent) => parent !== wrapper && textOf(parent, 210).length <= 180 &&
+      elements(parent).filter((item) => displayedState(item)).length === 1 && hasCharge(textOf(parent, 210)));
+    const nearby = row ? textOf(row, 210) : "";
+    const evidence = normalize([label, nearby].filter(Boolean).join(" "));
+    const price = hasCharge(label) || hasCharge(nearby);
+    if (!evidence || !price || nonAddOn.test(label)) continue;
+
+    const group = parents.find((parent) => /^(fieldset|section|article|form)$/.test(parent.tagName));
+    const region = parents.find((parent) => /^(form|main|section|article)$/.test(parent.tagName));
+    const context = region ? textOf(region, 360) : group ? textOf(group, 300) : nearby;
+    const inCommerce = commerce.test([pageHeadings, context, bodyText].join(" "));
+    const optionHint = addOn.test(evidence);
+    if (!optionHint && !(inCommerce && /[+＋]/.test(evidence))) continue;
+
+    const surroundingHeadings = parents.flatMap((parent) => parent.childNodes.filter(
+      (child): child is Element => "tagName" in child && /^(h[1-6]|legend)$/.test(child.tagName),
+    )).map((heading) => textOf(heading, 100)).join(" ");
+    const summaryState = summary.test([pageHeadings, surroundingHeadings, context].join(" "));
+    const disabled = [node, ...parents].some((parent) => attr(parent, "disabled") !== undefined || attr(parent, "aria-disabled") === "true");
+    const checked = location.attrs?.checked;
+    const originalTag = source.slice(location.startTag.startOffset, location.startTag.endOffset);
+    const checkedOnce = checked && !/\schecked(?=[\s=>/])/i.test(source.slice(checked.endOffset, location.startTag.endOffset));
+    const bound = /\bv-model\b|\bdata-bind\b|\bx-model\b/i.test(originalTag);
+    const required = attr(node, "required") !== undefined || attr(node, "aria-required") === "true";
+    const verified = state.type === "checkbox" && checked && checkedOnce && inCommerce && !summaryState && !disabled && !required && !bound;
+    const severity = decide("3", { observation: evidence, paid: Boolean(price), selected: true, verified: verified ? "initial-paid-selection" : undefined });
+    if (!severity) continue;
+    const canPatch = severity === "red" && label && addOn.test(label);
+    const patch = canPatch ? { start: checked!.startOffset, end: checked!.endOffset } : undefined;
+    const reason = summaryState || disabled ? "주문 요약 또는 편집할 수 없는 상태예요. 고객이 앞 단계에서 선택했는지 확인해 주세요."
+      : severity === "red" ? "정적 HTML의 초기 상태에서 이 유료 부가 옵션의 체크박스가 선택되어 있어요."
+      : "유료 옵션은 선택되어 있지만 초기값인지, 고객 선택을 반영한 상태인지 HTML만으로 판단하기 어려워요.";
+    const typeLabel = node.tagName === "input" ? 'input[type="' + state.type + '"]' : node.tagName;
+    findings.push({
+      id: "option-" + location.startOffset,
+      typeId: "3", severity, ruleVersion: rulesVersion,
+      label: label || nearby,
+      context: context || nearby,
+      price,
+      location: id ? typeLabel + " #" + id : typeLabel,
+      line: location.startLine,
+      column: location.startCol,
+      offset: location.startOffset,
+      reason: (defaultOptions.get(node) ?? state.state) + "에서 선택 상태가 확인됩니다. " + reason,
+      patch,
+    });
+  }
+  const bypass = /비회원\s*(?:구매|결제)|guest checkout/i.test(bodyText);
+  const staticForm = !nodes.some(node => node.tagName === "script" || node.attrs.some(attribute => /^on/i.test(attribute.name)));
+  for (const node of nodes) {
+    const location = node.sourceCodeLocation?.startTag;
+    if (!location || !displayed(node) || !/^(button|a|label|p|li|span|small|strong|summary|output|time|h[1-6])$/.test(node.tagName)) continue;
+    const label = textOf(node, 180);
+    if (!label || label.length >= 180 || node.childNodes.some(child => "tagName" in child && textOf(child) === label)) continue;
+    for (const rule of rules) {
+      if (rule.id === "3") continue;
+      const control = node.tagName === "label" ? ids.get(attr(node,"for") ?? "") ?? elements(node).find(child => child.tagName === "input") : undefined;
+      const form = control && !attr(control,"form") ? parentsOf(control).find(parent => parent.tagName === "form") : undefined;
+      // A required, enabled native checkbox blocks form validation until selected.
+      const blocks = rule.id === "forced-enrollment" && staticForm && form && control &&
+        /뉴스레터|마케팅|광고|newsletter|marketing/i.test(label) && attr(control,"type")?.toLowerCase() === "checkbox" &&
+        attr(control,"required") !== undefined && attr(control,"checked") === undefined && displayed(control) &&
+        ![control,...parentsOf(control)].some(parent => attr(parent,"disabled") !== undefined) &&
+        attr(form,"novalidate") === undefined && !nodes.some(item => attr(item,"formnovalidate") !== undefined) &&
+        elements(form).some(item => /^(button|input)$/.test(item.tagName) && (attr(item,"type") ?? (item.tagName === "button" ? "submit":"")).toLowerCase() === "submit" && attr(item,"disabled") === undefined && displayed(item));
+      const severity = decide(rule.id, { observation: label,
+        verified: blocks ? "required-enrollment" : undefined,
+        excluded: rule.id === "forced-enrollment" && (bypass || !commerce.test(bodyText)) });
+      if (!severity) continue;
+      findings.push({ id: rule.id + "-" + location.startOffset, typeId: rule.id, severity, ruleVersion: rulesVersion,
+        label, context: "", price: "", location: node.tagName, offset: location.startOffset,
+        line: location.startLine, column: location.startCol,
+        reason: blocks ? "이 결제 양식에서 광고 가입 체크박스를 선택하지 않으면 브라우저의 필수 입력 검사를 통과할 수 없어요." : rule.question });
+    }
+  }
+  return { findings };
+}
+
+export function applyPatches(source: string, findings: Finding[], selected: string[]) {
+  const ids = new Set(selected);
+  const edits = findings.flatMap(({ id, patch }) => ids.has(id) && patch ? [patch] : []);
+  return edits.sort((a, b) => b.start - a.start).reduce(
+    (html, { start, end }) => html.slice(0, start) + html.slice(end), source,
+  );
+}

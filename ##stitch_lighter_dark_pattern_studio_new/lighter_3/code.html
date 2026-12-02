@@ -1,0 +1,351 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>분석 중 — LIGHTER</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cobalt-selection': '#2563EB',
+        'scanner-lime': '#E4F9A6',
+        'scanner-lime-border': '#A3E635',
+        'warning-amber': '#F59E0B',
+        'on-warning-amber': '#1F1600',
+        'warning-amber-container': '#FEF3C7',
+        'on-warning-amber-container': '#78350F',
+        'alert-red': '#DC2626',
+        'on-alert-red': '#FFFFFF',
+        'alert-red-container': '#FEE2E2',
+        'on-alert-red-container': '#7F1D1D',
+        'resolved-green': '#059669',
+        'on-resolved-green': '#1C1C1C',
+        'resolved-green-container': '#D1FAE5',
+        'on-resolved-green-container': '#064E3B',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DBEAFE',
+        'light-on-primary-container': '#1E3A8A',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E2E8F0',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#0F766E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CCFBF1',
+        'light-on-tertiary-container': '#134E4A',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F7FB',
+        'light-surface-container': '#EDF2F8',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#E2E8F0',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#CBD5E1',
+        'light-inverse-surface': '#1E293B',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#93C5FD',
+        'light-shadow': '#0F172A',
+        'light-scrim': '#0F172A',
+        'dark-primary': '#93C5FD',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1E40AF',
+        'dark-on-primary-container': '#DBEAFE',
+        'dark-secondary': '#CBD5E1',
+        'dark-on-secondary': '#1E293B',
+        'dark-secondary-container': '#334155',
+        'dark-on-secondary-container': '#F1F5F9',
+        'dark-tertiary': '#5EEAD4',
+        'dark-on-tertiary': '#134E4A',
+        'dark-tertiary-container': '#115E59',
+        'dark-on-tertiary-container': '#CCFBF1',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#7F1D1D',
+        'dark-error-container': '#991B1B',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0F172A',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#0B1120',
+        'dark-surface-bright': '#1E293B',
+        'dark-surface-container-lowest': '#0B1120',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#243044',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-variant': '#334155',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#94A3B8',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#F1F5F9',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#1D4ED8',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '58px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['32px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .dot-canvas {
+      background-image: radial-gradient(rgba(100, 116, 139, 0.25) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    @keyframes lensMove {
+      0% { transform: translate(-110px, 125px); }
+      45% { transform: translate(115px, -110px); }
+      85% { transform: translate(115px, -110px); }
+      100% { transform: translate(-110px, 125px); }
+    }
+    .animate-lens { animation: lensMove 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-lens { animation: none !important; transform: translate(115px, -110px) !important; }
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Compact Header -->
+    <header class="h-14 bg-light-surface border-b border-light-outline-variant px-4 md:px-8 flex items-center justify-between">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../projects/Projects.html?view=repo" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+          <span>저장소로 돌아가기</span>
+        </a>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-label text-label-sm text-light-on-surface-variant">분석 방식 미리보기:</span>
+        <button type="button" onclick="setMode(&#39;web&#39;)" id="mode-web" class="px-2.5 py-1 rounded font-label text-label-sm bg-light-primary text-light-on-primary">웹 프로젝트</button>
+        <button type="button" onclick="setMode(&#39;image&#39;)" id="mode-image" class="px-2.5 py-1 rounded font-label text-label-sm bg-light-surface-container text-light-on-surface-variant">이미지 한 장</button>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-[1280px] w-full mx-auto px-4 md:px-8 py-10 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+      <!-- Left: Imported Screen Being Inspected by Moving Magnifier Lens -->
+      <section class="lg:col-span-7 bg-light-surface-container-low dot-canvas border border-light-outline-variant rounded-lg p-6 md:p-10 flex flex-col items-center justify-center relative min-h-[480px]">
+        <!-- Target Screen Card -->
+        <div class="w-full max-w-[420px] bg-light-surface border border-light-outline-variant rounded-lg shadow-lg p-6 relative">
+          <div class="flex items-center justify-between mb-5">
+            <span class="font-label text-label-md text-light-primary">모아 멤버십 안내</span>
+            <!-- Target Corner Element -->
+            <div class="relative px-2 py-1 border-2 border-cobalt-selection bg-scanner-lime/55">
+              <span class="font-body text-body-sm text-light-on-surface-variant">나중에 결정하기</span>
+              <span class="absolute -top-3 -right-3 w-5 h-5 rounded-full bg-warning-amber text-on-warning-amber flex items-center justify-center font-label text-label-sm font-bold border-2 border-light-surface">?</span>
+            </div>
+          </div>
+
+          <h2 class="font-headline text-headline-md text-light-on-surface mb-2">더 많은 혜택으로 계속 이용하세요</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant mb-6">
+            다음 결제일부터 월 회비가 7,890원으로 변경됩니다. 지금 동의하면 무료배송 혜택을 유지할 수 있어요.
+          </p>
+          <div class="w-full py-3.5 rounded bg-light-inverse-surface text-light-inverse-on-surface text-center font-label text-label-lg">
+            동의하고 계속하기
+          </div>
+
+          <!-- Moving Magnifier Lens -->
+          <div class="animate-lens pointer-events-none absolute left-1/2 top-1/2 -ml-14 -mt-14 w-28 h-28 rounded-full border-4 border-cobalt-selection bg-scanner-lime/35 shadow-xl flex items-center justify-center z-20" aria-hidden="true">
+            <div class="w-24 h-24 rounded-full border border-light-surface/80 flex items-center justify-center">
+              <span class="font-label text-label-sm text-light-on-surface bg-light-surface/90 px-2 py-0.5 rounded shadow-sm">선택지 확인</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3-Frame Sequence Indicator for Clarity -->
+        <div class="mt-8 grid grid-cols-3 gap-gutter-md w-full max-w-[420px]">
+          <div class="bg-light-surface border border-light-outline-variant rounded px-3 py-2 text-center">
+            <span class="font-label text-label-sm text-light-on-surface-variant block">1. 화면 탐색</span>
+          </div>
+          <div class="bg-light-surface border border-cobalt-selection rounded px-3 py-2 text-center">
+            <span class="font-label text-label-sm text-light-primary block">2. 선택지 확대</span>
+          </div>
+          <div class="bg-light-surface border border-light-outline-variant rounded px-3 py-2 text-center">
+            <span class="font-label text-label-sm text-light-on-surface-variant block">3. 마커 표시</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Project Info, Step Progress, Progress Bar -->
+      <section class="lg:col-span-5 flex flex-col gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-sm text-light-primary" id="analyzing-file">모아 멤버십 개편 · membership_popup.html</span>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">
+            화면의 선택지를 살피고 있어요
+          </h1>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between font-label text-label-md">
+            <span class="text-light-on-surface">진행 상태</span>
+            <span class="font-mono text-mono-sm text-light-primary tabular-nums" id="progress-pct">65%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
+            <div id="progress-bar" class="h-full bg-light-primary rounded-full transition-all duration-surface-enter" style="width: 65%;"></div>
+          </div>
+        </div>
+
+        <!-- Step List -->
+        <ol id="step-list" class="flex flex-col gap-gutter-sm">
+          <!-- Populated by JS -->
+        </ol>
+
+        <div class="pt-4 border-t border-light-outline-variant flex items-center justify-between gap-gutter-md">
+          <span class="font-body text-body-sm text-light-on-surface-variant">완료되면 스튜디오로 바로 이어집니다.</span>
+          <a id="studio-link" href="../studio/Studio.html" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-90 shrink-0">
+            <span>스튜디오 열기</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const STEPS = {
+      web: [
+        '페이지 구조 읽기',
+        '버튼과 문구 확인',
+        '연결된 화면 비교',
+        '개선안 준비'
+      ],
+      image: [
+        '분석 영역 확인',
+        '문구와 배치 읽기',
+        '주의 요소 표시',
+        '개선안 준비'
+      ]
+    };
+
+    function setMode(mode) {
+      const webBtn = document.getElementById('mode-web');
+      const imgBtn = document.getElementById('mode-image');
+      const fileLabel = document.getElementById('analyzing-file');
+      const studioLink = document.getElementById('studio-link');
+
+      if (mode === 'image') {
+        imgBtn.className = 'px-2.5 py-1 rounded font-label text-label-sm bg-light-primary text-light-on-primary';
+        webBtn.className = 'px-2.5 py-1 rounded font-label text-label-sm bg-light-surface-container text-light-on-surface-variant';
+        fileLabel.textContent = '모아 멤버십 개편 · membership_capture.png';
+        studioLink.href = '../studio/Studio.html?mode=image';
+      } else {
+        webBtn.className = 'px-2.5 py-1 rounded font-label text-label-sm bg-light-primary text-light-on-primary';
+        imgBtn.className = 'px-2.5 py-1 rounded font-label text-label-sm bg-light-surface-container text-light-on-surface-variant';
+        fileLabel.textContent = '모아 멤버십 개편 · membership_popup.html';
+        studioLink.href = '../studio/Studio.html';
+      }
+
+      const list = document.getElementById('step-list');
+      list.innerHTML = STEPS[mode].map((label, idx) => {
+        const isDone = idx < 2;
+        const isCurrent = idx === 2;
+        if (isDone) {
+          return `<li class="flex items-center justify-between px-4 py-3 rounded-md bg-light-surface border border-light-outline-variant">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-[18px] text-resolved-green" aria-hidden="true">check_circle</span>
+              <span class="font-label text-label-md text-light-on-surface">${label}</span>
+            </div>
+            <span class="font-label text-label-sm text-on-resolved-green-container">완료</span>
+          </li>`;
+        } else if (isCurrent) {
+          return `<li class="flex items-center justify-between px-4 py-3 rounded-md bg-light-primary-container/50 border border-cobalt-selection">
+            <div class="flex items-center gap-2.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-light-primary" aria-hidden="true"></span>
+              <span class="font-label text-label-md text-light-primary">${label}</span>
+            </div>
+            <span class="font-label text-label-sm text-light-primary">진행 중</span>
+          </li>`;
+        }
+        return `<li class="flex items-center justify-between px-4 py-3 rounded-md bg-light-surface-container-low border border-light-outline-variant">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full border border-light-outline" aria-hidden="true"></span>
+            <span class="font-body text-body-md text-light-on-surface-variant">${label}</span>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface-variant">대기</span>
+        </li>`;
+      }).join('');
+    }
+
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const type = params.get('type') === 'image' ? 'image' : 'web';
+      setMode(type);
+    })();
+  </script>
+
+
+</body></html>
