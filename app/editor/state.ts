@@ -34,6 +34,15 @@ export function useDesignState(project:string,target:string,kind:"html"|"figma",
   }
   return {edits:state.present,stored,ready,busy,status,save,awaitingApproval,approve:()=>{if(ready&&!busy){setApproved(state.present);setStatus("");}},
     change:(page:string,id:string,edit:ElementEdit)=>{if(ready&&!busy)dispatch({edits:mergeEdit(state.present,page,id,edit)});},
+    // 한 요소의 여러 속성을 한 번에 되돌림 (적용한 수정안 하나를 정확히 취소할 때)
+    removeMany:(page:string,id:string,properties:(keyof ElementEdit)[])=>{
+      const entry=state.present[page]?.[id];
+      if(!ready||busy||!entry)return;
+      const next={...entry};for(const property of properties)delete next[property];
+      const entries={...state.present[page]};
+      if(Object.keys(next).length)entries[id]=next;else delete entries[id];
+      dispatch({edits:{...state.present,[page]:entries}});
+    },
     remove:(page:string,id:string,property:keyof ElementEdit)=>{
       const entry=state.present[page]?.[id];
       if(!ready||busy||!entry)return;

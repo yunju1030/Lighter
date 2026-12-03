@@ -13,7 +13,8 @@
     "test:images": "node --test samples/images.test.mts",
     "test:figma": "node --test samples/figma.test.mts",
     "figma:relay": "node scripts/figma-callback-relay.mjs",
-    "test:design": "node --test samples/design.test.mts"
+    "test:design": "node --test samples/design.test.mts",
+    "test:ai": "node --test samples/ai-targets.test.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
