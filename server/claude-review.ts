@@ -18,10 +18,13 @@ const extraTypes = [
 // 거짓 표시 자체인 유형: 합법 대안을 만들지 않고 제거만 제안
 export const removeOnly = new Set(["2", "5", "6", "7", "time-limit", "scarcity"]);
 
+// 스튜디오에서 바로 적용할 수 있는 요소 하나의 최소 수정
+export type AiFix = { text?: string; fontSize?: number; color?: string; uncheck?: boolean };
 export type AiFinding = {
   typeId: string; severity: "red" | "yellow"; title: string;
   file: string; quote: string; line: number; column: number; located: boolean;
-  observation: string; purpose: string; remedy: "alternative" | "remove"; proposal: string; after: string;
+  observation: string; impact: string; purpose: string; remedy: "alternative" | "remove"; proposal: string; after: string;
+  fix: AiFix | null;
 };
 export type AiReview = { model: string | null; summary: string; findings: AiFinding[]; usage: { input: number; output: number; cacheRead: number; cacheWrite: number } };
 
@@ -60,9 +63,11 @@ ${criteria.calibration.map((c) => c.title + "\n" + c.text).join("\n\n")}
 [출력] JSON 하나만 출력합니다. 설명이나 코드블록 표시는 쓰지 않습니다.
 {"summary":"검토 범위와 결과 한두 문장",
  "findings":[{"typeId":"유형 id","severity":"red|yellow","title":"짧은 제목",
-   "file":"근거가 있는 파일 경로(입력에 있는 경로 그대로)","quote":"그 파일에서 그대로 복사한 짧은 코드·문구 조각(한 줄, 120자 이하)",
-   "observation":"관찰한 사실","purpose":"이 UI의 원래 상업적 목적","remedy":"alternative|remove",
-   "proposal":"수정안(대안이면 목적을 지키는 방법, 제거면 무엇을 빼는지)","after":"수정 후 코드 예시(짧게, 없으면 빈 문자열)"}]}
+   "file":"근거가 있는 파일 경로(입력에 있는 경로 그대로)","quote":"문제 요소를 가리키는, 그 파일에서 그대로 복사한 짧은 조각(한 줄, 120자 이하). 가능하면 문제 버튼·링크·문구의 여는 태그와 보이는 문구를 포함",
+   "observation":"관찰한 사실","impact":"소비자에게 생기는 영향 한 문장","purpose":"이 UI의 원래 상업적 목적","remedy":"alternative|remove",
+   "proposal":"수정안(대안이면 목적을 지키는 방법, 제거면 무엇을 빼는지)","after":"수정 후 코드 예시(짧게, 없으면 빈 문자열)",
+   "fix":{"text":"quote 요소의 보이는 문구를 바꿀 새 문구(바꾸지 않으면 생략)","fontSize":"글자 크기 px 숫자(생략 가능)","color":"글자색 #rrggbb(생략 가능)","uncheck":"미리 체크된 선택 항목의 기본 체크를 해제하면 true(생략 가능)"}}]}
+fix는 quote가 가리키는 요소 하나에 바로 적용할 수 있는 최소 수정입니다. 예: 작고 흐린 해지 링크 → fontSize 16, color "#1f2937"; 감정적 거절 문구 → text "괜찮아요, 해지할게요"; 미리 체크된 유료 옵션 → uncheck true. 요소 하나로 고칠 수 없거나 제거해야 하는 유형이면 fix는 null입니다.
 문제가 없으면 findings는 빈 배열입니다.`;
 }
 
@@ -78,11 +83,24 @@ function locate(files: ReviewFile[], path: string, quote: string) {
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
+function readFix(value: unknown): AiFix | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const fix: AiFix = {};
+  const words = text(raw.text, 120);
+  if (words && !/[<>\r\n]/.test(words)) fix.text = words;
+  const size = Number(raw.fontSize);
+  if (raw.fontSize !== undefined && raw.fontSize !== null && Number.isFinite(size) && size >= 10 && size <= 48) fix.fontSize = Math.round(size);
+  if (typeof raw.color === "string" && /^#[0-9a-f]{6}$/i.test(raw.color.trim())) fix.color = raw.color.trim();
+  if (raw.uncheck === true || raw.uncheck === "true") fix.uncheck = true;
+  return Object.keys(fix).length ? fix : null;
+}
+
 export async function reviewWebsite(input: { name: string; entry: string; files: ReviewFile[]; skipped?: number }): Promise<AiReview> {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) throw new ReviewError("서버에 ANTHROPIC_API_KEY를 설정해 주세요.");
   const allowed = new Set([...(await reviewCriteria()).entries.map((e) => e.id), ...extraTypes.map((t) => t.id)]);
-  const client = new Anthropic({ apiKey: key, maxRetries: 1, timeout: 120_000 });
+  const client = new Anthropic({ apiKey: key, maxRetries: 1, timeout: 240_000 });
   const system = await (cachedPrompt ??= systemPrompt());
   const body = `프로젝트: ${input.name}\n진입 페이지: ${input.entry}\n보낸 파일 ${input.files.length}개${input.skipped ? ` (한도로 ${input.skipped}개 제외)` : ""}\n\n` +
     input.files.map((f) => `===== ${f.path} =====\n${f.text}`).join("\n\n");
@@ -91,11 +109,12 @@ export async function reviewWebsite(input: { name: string; entry: string; files:
   let lastProblem = "";
   for (let attempt = 0; attempt < 2 && !response; attempt++) {
     try {
-      const message = await client.messages.create({
-        model: claudeModel(), max_tokens: 16000,
+      // 수정안까지 쓰면 응답이 길어서 스트리밍으로 받는다(긴 응답의 연결 시간 초과 방지)
+      const message = await client.messages.stream({
+        model: claudeModel(), max_tokens: 32000,
         system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: body }],
-      });
+      }).finalMessage();
       if (message.stop_reason === "refusal") { lastProblem = "AI가 이 요청의 분석을 거절했어요."; continue; }
       if (message.stop_reason === "max_tokens") { lastProblem = "AI 응답이 길이 한도에서 잘렸어요."; continue; }
       response = message;
@@ -123,8 +142,8 @@ export async function reviewWebsite(input: { name: string; entry: string; files:
     return [{
       typeId, severity: item.severity === "red" ? "red" : "yellow", title: text(item.title, 80) || typeId,
       quote, ...where,
-      observation: text(item.observation, 600), purpose: text(item.purpose, 300), remedy,
-      proposal: text(item.proposal, 600), after: text(item.after, 800),
+      observation: text(item.observation, 600), impact: text(item.impact, 300), purpose: text(item.purpose, 300), remedy,
+      proposal: text(item.proposal, 600), after: text(item.after, 800), fix: remedy === "remove" ? null : readFix(item.fix),
     } satisfies AiFinding];
   });
   const u = response.usage;

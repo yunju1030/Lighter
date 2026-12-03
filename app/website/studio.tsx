@@ -17,7 +17,14 @@ import { projectStudioHref } from "../editor/routes";
 import { ruleFor, ruleImpact } from "../inspection-rules";
 import { changeFinding, loadWork } from "./storage";
 import { accountCall, AccountError, cloudWork, Discussion, type Role } from "../account";
-import { AiFindingDetail, AiFindingList, useAiReview } from "./ai-review";
+import { AiFindingDetail, AiFindingList, aiTypeTitles, matchesRule, useAiReview } from "./ai-review";
+import { placeAiFindings } from "./ai-targets";
+import { CompareDialog, FindingPopover, type PopoverInfo } from "./finding-popover";
+import type { ElementEdit } from "../editor/edits";
+
+const lawLink = { label: "전자상거래법 제21조의2", url: "https://www.law.go.kr/법령/전자상거래등에서의소비자보호에관한법률" };
+const describeEdit = (edit: ElementEdit) => [edit.text !== undefined && `문구를 "${edit.text}"(으)로`, edit.fontSize && `글자 크기를 ${edit.fontSize}px로`,
+  edit.color && `글자색을 ${edit.color}로`, edit.unchecked && "기본 체크를 해제"].filter(Boolean).join(", ") + " 바꿔요.";
 
 export type WebsiteView = "original" | "proposed" | "working";
 
@@ -81,12 +88,19 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
   const ai = useAiReview(work, Boolean(online));
   const [aiIndex,setAiIndex] = useState<number>();
   const aiItem = aiIndex===undefined ? undefined : ai.review?.findings[aiIndex];
+  const [popover,setPopover] = useState<{kind:"rule";id:string}|{kind:"ai";index:number}>();
+  const [compare,setCompare] = useState(false);
   useEffect(()=>{
     const onMessage=(event:MessageEvent)=>{
       if(event.source!==frame.current?.contentWindow||event.data?.channel!==channel)return;
       if(Array.isArray(event.data.scroll)&&event.data.scroll.length===2&&event.data.scroll.every(Number.isFinite)){scroll.current=event.data.scroll;return;}
-      if(typeof event.data.finding==="string"){setSelected(event.data.finding);setElement(undefined);setAiIndex(undefined);return;}
-      if(event.data.id===null||typeof event.data.id==="string"){setElement(event.data.id??undefined);setSelected(undefined);setAiIndex(undefined);}
+      if(typeof event.data.finding==="string"){
+        const id:string=event.data.finding;setElement(undefined);setCompare(false);
+        if(id.startsWith("ai-")){const index=Number(id.slice(3));setAiIndex(index);setSelected(undefined);setPopover({kind:"ai",index});}
+        else{setSelected(id);setAiIndex(undefined);setPopover({kind:"rule",id});}
+        return;
+      }
+      if(event.data.id===null||typeof event.data.id==="string"){setElement(event.data.id??undefined);setSelected(undefined);setAiIndex(undefined);setPopover(undefined);}
     };
     window.addEventListener("message",onMessage);
     return()=>window.removeEventListener("message",onMessage);
@@ -111,6 +125,12 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
   useEffect(()=>{setAiPreview(undefined);},[element,page,view,design.edits]);
   const transient=aiPreview&&aiPreview.id===element?aiPreview:undefined;
   const activeEdits=Object.hasOwn(design.edits,page)?design.edits[page]:undefined;
+  const aiFindings = ai.review?.findings;
+  const placements = useMemo(()=>inspection.limitation?[]:placeAiFindings(inspection.source,page,aiFindings??[]),[inspection,page,aiFindings]);
+  const editApplied = (fix:{target:string;edit:ElementEdit}) => {
+    const current = activeEdits?.[fix.target];
+    return Boolean(current) && Object.entries(fix.edit).every(([key,value]) => current![key as keyof ElementEdit] === value);
+  };
   const preview = useMemo(() => {
     if (inspection.limitation) return;
     const nextChanges = view === "original" ? [] : view === "proposed" && finding?.patch ? [...pageChanges, finding.id] : pageChanges;
@@ -120,12 +140,74 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
     const active = new Set(checked.findings.map(item=>item.typeId+":"+(view==="original"?item.offset:edited.offsets.get(item.offset))));
     const visible = inspection.findings.filter(item=>active.has(item.typeId+":"+item.offset)&&(item.severity==="red"?markers.red:markers.yellow))
       .map(item=>({id:item.id,target:String(item.offset),summary:item.label+" · "+item.reason,severity:item.severity}));
-    return {...createPreview(edited.html,work,page,undefined,[],{offsets:edited.offsets,selected,channel,scroll:scroll.current,markers:visible}),
+    // AI 검토 결과도 정확한 요소에 마커로 (규칙 마커와 같은 요소면 규칙 마커 하나만, 이미 적용한 수정안은 숨김)
+    const taken = new Set(visible.map(item=>item.target));
+    const aiMarkers = view==="original" ? [] : placements.flatMap(place=>{
+      const item = aiFindings?.[place.index];
+      if(!item||taken.has(place.target)||!(item.severity==="red"?markers.red:markers.yellow))return [];
+      const current = activeEdits?.[place.target];
+      if(place.edit&&current&&Object.entries(place.edit).every(([key,value])=>current[key as keyof ElementEdit]===value))return [];
+      taken.add(place.target);
+      return [{id:"ai-"+place.index,target:place.target,summary:(aiTypeTitles[item.typeId]??item.typeId)+" · "+item.title,severity:item.severity}];
+    });
+    return {...createPreview(edited.html,work,page,undefined,[],{offsets:edited.offsets,selected,channel,scroll:scroll.current,markers:[...visible,...aiMarkers]}),
       recheck: checked.limitation ? undefined : checked.findings.length};
-  }, [inspection, work, page, finding, view, pageChanges, activeEdits,element,channel,transient,markers.red,markers.yellow]);
+  }, [inspection, work, page, finding, view, pageChanges, activeEdits,element,channel,transient,markers.red,markers.yellow,placements,aiFindings]);
   const query = new URLSearchParams({ from: "website", project: work.projectId, work: work.id, page, view });
   if (finding) query.set("finding", finding.id);
   if (online) query.set("account","1");
+
+  // 마커 팝업에 보여 줄 근거와, 이 항목에 바로 적용할 수 있는 수정
+  type PopoverData = { info: PopoverInfo; fix?: { target: string; edit: ElementEdit }; change: string; codeBefore?: string; codeAfter?: string };
+  let pop: PopoverData | undefined;
+  if (popover?.kind === "rule") {
+    const item = inspection.findings.find((entry) => entry.id === popover.id);
+    const itemRule = item && ruleFor(item.typeId);
+    if (item) {
+      const fix = item.patch ? { target: String(item.offset), edit: { unchecked: true } as ElementEdit } : undefined;
+      pop = { fix, change: "이 체크박스의 HTML 기본 선택을 해제해요.", info: {
+        key: item.id, severity: item.severity, source: "규칙 검사", title: itemRule?.title ?? item.label, reason: item.reason, impact: ruleImpact(item.typeId),
+        links: itemRule ? [{ label: itemRule.classification + " · " + itemRule.locator, url: itemRule.url }] : [],
+        canFix: Boolean(fix) && canEdit, applied: Boolean(fix && (pageChanges.includes(item.id) || editApplied(fix))) } };
+    }
+  } else if (popover?.kind === "ai") {
+    const item = aiFindings?.[popover.index];
+    const place = placements.find((entry) => entry.index === popover.index);
+    if (item) {
+      const fix = place?.edit ? { target: place.target, edit: place.edit } : undefined;
+      const links = [lawLink, { label: "공정위 다크패턴 가이드라인", url: ruleFor("10")!.url }];
+      if (/^\d+$/.test(item.typeId)) links.push({ label: "라이브러리에서 유형 보기", url: "/library/" + item.typeId + "?" + query });
+      pop = { fix, codeBefore: item.quote, codeAfter: item.after,
+        change: (fix ? describeEdit(fix.edit) + " " : "") + (item.proposal ? "제안: " + item.proposal : ""),
+        info: { key: "ai-" + popover.index, severity: item.severity, source: matchesRule(item, page, inspection.findings) ? "규칙·AI 일치" : "AI 검토 (Claude)",
+          title: aiTypeTitles[item.typeId] ?? item.title, reason: item.observation || item.title, impact: item.impact, links,
+          note: item.remedy === "remove" ? "거짓 표시 자체인 유형이라 다듬는 대신 제거를 권장해요. " + item.proposal : place ? undefined : "이 항목은 원본 화면의 위치를 특정하지 못했어요.",
+          canFix: Boolean(fix) && canEdit, applied: Boolean(fix && editApplied(fix)) } };
+    }
+  }
+  let compareView: { before: string; after: string } | undefined;
+  if (compare && pop?.fix && !inspection.limitation) {
+    try {
+      const checks = inspection.findings.filter((item) => item.patch && pageChanges.includes(item.id)).map((item) => String(item.offset));
+      const base = activeEdits ?? {};
+      const before = editHtml(inspection.source, base, checks).html;
+      const after = editHtml(inspection.source, { ...base, [pop.fix.target]: { ...base[pop.fix.target], ...pop.fix.edit } }, checks).html;
+      compareView = { before: createPreview(before, work, page, undefined, []).html, after: createPreview(after, work, page, undefined, []).html };
+    } catch { compareView = undefined; }
+  }
+  function applyFix() {
+    if (!pop?.fix || !canEdit) return;
+    if (popover?.kind === "rule") void update(true);
+    else design.change(page, pop.fix.target, pop.fix.edit);
+    setCompare(false); setView("working");
+    setMessage("수정안을 적용했어요. 팝업의 실행 취소로 되돌릴 수 있어요.");
+  }
+  function undoFix() {
+    if (!pop?.fix || !canEdit) return;
+    if (popover?.kind === "rule") void update(false);
+    else design.removeMany(page, pop.fix.target, Object.keys(pop.fix.edit) as (keyof ElementEdit)[]);
+    setMessage("수정안 적용을 취소했어요.");
+  }
 
   async function update(apply: boolean) {
     if (!finding?.patch || busy || stale || !canEdit) return;
@@ -192,20 +274,20 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
       <aside className="findings">{navigation}
         <div className="website-entry"><label htmlFor="studio-entry">검사 페이지</label>
           <select id="studio-entry" value={page} disabled={busy} onChange={(event) => {
-            setPage(event.target.value); setSelected(undefined); setElement(undefined); setAiIndex(undefined);scroll.current=[0,0]; setView("working"); setMessage(""); setError(""); setRetryChange(false);
+            setPage(event.target.value); setSelected(undefined); setElement(undefined); setAiIndex(undefined); setPopover(undefined); setCompare(false);scroll.current=[0,0]; setView("working"); setMessage(""); setError(""); setRetryChange(false);
           }}>{work.pages.map((path) => <option key={path}>{path}</option>)}</select></div>
-        <h2>선택 화면의 레이어</h2><div className="studio-layer-list">{layers.map(layer=><button key={layer.id} className="finding" aria-pressed={element===layer.id} onClick={()=>{setElement(layer.id);setSelected(undefined);setAiIndex(undefined);}}>{layer.part?.value.trim().slice(0,60)??layer.name}</button>)}</div>
+        <h2>선택 화면의 레이어</h2><div className="studio-layer-list">{layers.map(layer=><button key={layer.id} className="finding" aria-pressed={element===layer.id} onClick={()=>{setElement(layer.id);setSelected(undefined);setAiIndex(undefined);setPopover(undefined);}}>{layer.part?.value.trim().slice(0,60)??layer.name}</button>)}</div>
         <div className="section-head"><h2>발견 항목</h2><span className={finding ? "badge warning" : "badge"}>{inspection.findings.length}개</span></div>
         <div className="finding-list">
           {inspection.findings.map((item) => <button key={item.id} className="finding" aria-pressed={finding?.id === item.id}
-            onClick={() => { setSelected(item.id);setElement(String(item.offset)); setAiIndex(undefined); setView("working"); setMessage(""); setError(""); setRetryChange(false); setTab("review"); panels.openRight(); }} disabled={busy}>
+            onClick={() => { setSelected(item.id);setElement(String(item.offset)); setAiIndex(undefined); setPopover({kind:"rule",id:item.id}); setCompare(false); setView("working"); setMessage(""); setError(""); setRetryChange(false); setTab("review"); panels.openRight(); }} disabled={busy}>
             <strong>{item.severity==="red"?"!":"?"} {item.label}</strong>
             <small>{pageChanges.includes(item.id) ? "적용됨 · 금액 동작 미확인" : ruleFor(item.typeId)?.title}</small>
           </button>)}
           {!inspection.findings.length && <p className="muted">{inspection.limitation ? "이 페이지는 정적 검사 범위를 벗어나요." : "발견 0건"}</p>}
         </div>
         <AiFindingList ai={ai} page={page} rules={inspection.findings} selected={aiIndex} disabled={busy}
-          select={(index)=>{setAiIndex(index);setSelected(undefined);setElement(undefined);setTab("review");panels.openRight();}} />
+          select={(index)=>{setAiIndex(index);setSelected(undefined);setElement(undefined);setPopover({kind:"ai",index});setCompare(false);setTab("review");panels.openRight();}} />
       </aside>
       <section className="canvas website-canvas" aria-label="격리된 웹사이트 미리보기">
         <div className="preview-controls website-preview-controls">
@@ -217,6 +299,11 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
           </div>
           {markers.controls}
         </div>
+        {pop && !compare && <FindingPopover key={pop.info.key} info={pop.info} showFix={() => setCompare(true)} undo={undoFix}
+          undoDisabled={busy || stale || design.busy} close={() => { setPopover(undefined); setCompare(false); }} />}
+        {pop?.fix && compare && compareView && <CompareDialog title={pop.info.title} before={compareView.before} after={compareView.after}
+          codeBefore={pop.codeBefore} codeAfter={pop.codeAfter} change={pop.change} apply={applyFix} close={() => setCompare(false)}
+          applyDisabled={!canEdit || busy || stale || !design.ready || design.busy} />}
         {preview ? <>
           <div className="website-frame-note"><small>업로드된 스크립트와 외부 요청을 차단한 정적 화면이에요. 결제는 실행되지 않아요.</small>
             {view!=="original" && preview.recheck!==undefined && <small role="status">현재 미리보기 재검사 · {preview.recheck}건</small>}
