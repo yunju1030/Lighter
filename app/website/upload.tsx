@@ -51,7 +51,8 @@ export function WebsiteUpload({ projectId, online, storageReady, onImage }: { pr
     try {
       const page = readPage(bundle, entry);
       const inspection = inspectPage(page);
-      if (inspection.limitation) throw new Error(inspection.limitation);
+      // 규칙 검사 범위 밖(스크립트·템플릿)이어도 계정 프로젝트에서는 AI 검토로 계속 진행
+      if (inspection.limitation && !online) throw new Error(inspection.limitation + " 로그인한 계정 프로젝트에서는 AI 검토로 확인할 수 있어요.");
       setAnalysisPreview(createPreview(page,bundle,entry,undefined,[]).html);
       requestKey.current ||= crypto.randomUUID();
       const id = requestKey.current;
