@@ -17,6 +17,7 @@ import { projectStudioHref } from "../editor/routes";
 import { ruleFor, ruleImpact } from "../inspection-rules";
 import { changeFinding, loadWork } from "./storage";
 import { accountCall, AccountError, cloudWork, Discussion, type Role } from "../account";
+import { AiFindingDetail, AiFindingList, useAiReview } from "./ai-review";
 
 export type WebsiteView = "original" | "proposed" | "working";
 
@@ -77,12 +78,15 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
   const scroll=useRef<[number,number]>([0,0]);
   const [channel]=useState(()=>crypto.randomUUID());
   const markers = useInspectionMarkers();
+  const ai = useAiReview(work, Boolean(online));
+  const [aiIndex,setAiIndex] = useState<number>();
+  const aiItem = aiIndex===undefined ? undefined : ai.review?.findings[aiIndex];
   useEffect(()=>{
     const onMessage=(event:MessageEvent)=>{
       if(event.source!==frame.current?.contentWindow||event.data?.channel!==channel)return;
       if(Array.isArray(event.data.scroll)&&event.data.scroll.length===2&&event.data.scroll.every(Number.isFinite)){scroll.current=event.data.scroll;return;}
-      if(typeof event.data.finding==="string"){setSelected(event.data.finding);setElement(undefined);return;}
-      if(event.data.id===null||typeof event.data.id==="string"){setElement(event.data.id??undefined);setSelected(undefined);}
+      if(typeof event.data.finding==="string"){setSelected(event.data.finding);setElement(undefined);setAiIndex(undefined);return;}
+      if(event.data.id===null||typeof event.data.id==="string"){setElement(event.data.id??undefined);setSelected(undefined);setAiIndex(undefined);}
     };
     window.addEventListener("message",onMessage);
     return()=>window.removeEventListener("message",onMessage);
@@ -188,18 +192,20 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
       <aside className="findings">{navigation}
         <div className="website-entry"><label htmlFor="studio-entry">검사 페이지</label>
           <select id="studio-entry" value={page} disabled={busy} onChange={(event) => {
-            setPage(event.target.value); setSelected(undefined); setElement(undefined);scroll.current=[0,0]; setView("working"); setMessage(""); setError(""); setRetryChange(false);
+            setPage(event.target.value); setSelected(undefined); setElement(undefined); setAiIndex(undefined);scroll.current=[0,0]; setView("working"); setMessage(""); setError(""); setRetryChange(false);
           }}>{work.pages.map((path) => <option key={path}>{path}</option>)}</select></div>
-        <h2>선택 화면의 레이어</h2><div className="studio-layer-list">{layers.map(layer=><button key={layer.id} className="finding" aria-pressed={element===layer.id} onClick={()=>{setElement(layer.id);setSelected(undefined);}}>{layer.part?.value.trim().slice(0,60)??layer.name}</button>)}</div>
+        <h2>선택 화면의 레이어</h2><div className="studio-layer-list">{layers.map(layer=><button key={layer.id} className="finding" aria-pressed={element===layer.id} onClick={()=>{setElement(layer.id);setSelected(undefined);setAiIndex(undefined);}}>{layer.part?.value.trim().slice(0,60)??layer.name}</button>)}</div>
         <div className="section-head"><h2>발견 항목</h2><span className={finding ? "badge warning" : "badge"}>{inspection.findings.length}개</span></div>
         <div className="finding-list">
           {inspection.findings.map((item) => <button key={item.id} className="finding" aria-pressed={finding?.id === item.id}
-            onClick={() => { setSelected(item.id);setElement(String(item.offset)); setView("working"); setMessage(""); setError(""); setRetryChange(false); setTab("review"); panels.openRight(); }} disabled={busy}>
+            onClick={() => { setSelected(item.id);setElement(String(item.offset)); setAiIndex(undefined); setView("working"); setMessage(""); setError(""); setRetryChange(false); setTab("review"); panels.openRight(); }} disabled={busy}>
             <strong>{item.severity==="red"?"!":"?"} {item.label}</strong>
             <small>{pageChanges.includes(item.id) ? "적용됨 · 금액 동작 미확인" : ruleFor(item.typeId)?.title}</small>
           </button>)}
           {!inspection.findings.length && <p className="muted">{inspection.limitation ? "이 페이지는 정적 검사 범위를 벗어나요." : "발견 0건"}</p>}
         </div>
+        <AiFindingList ai={ai} page={page} rules={inspection.findings} selected={aiIndex} disabled={busy}
+          select={(index)=>{setAiIndex(index);setSelected(undefined);setElement(undefined);setTab("review");panels.openRight();}} />
       </aside>
       <section className="canvas website-canvas" aria-label="격리된 웹사이트 미리보기">
         <div className="preview-controls website-preview-controls">
@@ -233,7 +239,7 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
         {(design.status||design.dirty)&&<p role="status">{design.busy?"저장 중…":design.dirty?(design.awaitingApproval?"미리보기 · 승인 전":"승인한 수정 · 저장 전"):design.status}</p>}
         {transient&&<p role="status">AI 제안 미리보기 · 작업 이력에 반영 전</p>}
         {target?<ElementPanel key={JSON.stringify([page,target.id,activeEdits?.[target.id]])} name={target.name} text={target.part?(activeEdits?.[target.id]?.text??target.part.value.trim()):undefined} allowColor={target.color} color={activeEdits?.[target.id]?.color} fontSize={activeEdits?.[target.id]?.fontSize} checkbox={target.unchecked&&!activeEdits?.[target.id]?.unchecked} disabled={!canEdit||!design.ready||design.busy||view==="original"} apply={edit=>{design.change(page,target.id,edit);setView("working");}}/>:<p className="muted">캔버스에서 요소를 클릭해 주세요.</p>}
-        {finding ? <>
+        {aiItem ? <AiFindingDetail item={aiItem} libraryQuery={query.toString()} /> : finding ? <>
           <h2><span className="mark">{finding.severity==="red"?"!":"?"}</span>{rule?.title}</h2>
           <section><h3>관찰한 사실</h3><p>{finding.typeId==="3"||finding.severity==="red"?finding.reason:finding.label}</p></section>
           <section><h3>요소 위치</h3><p className="mono">{page}:{finding.line}:{finding.column}</p><p className="mono">{finding.location}</p></section>
