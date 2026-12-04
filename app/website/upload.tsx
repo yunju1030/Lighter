@@ -91,6 +91,7 @@ export function WebsiteUpload({ projectId, online, storageReady, onImage }: { pr
     <div className="upload-actions">
       <button type="submit" className="button primary" disabled={!bundle || busy || online && !storageReady}>{saved ? "검사 및 저장 완료" : saving ? "검사 결과 저장 중…" : busy ? "파일 확인 중…" : error && bundle ? "다시 시도" : "검사 시작하기"}</button>
       <a className="button secondary" href="/samples/afternoon-shop.zip" download><Download size={17} />샘플 ZIP 다운로드</a>
+      <a className="button secondary" href="/samples/moon-stationery.zip" download><Download size={17} />달빛문구 샘플 ZIP</a>
     </div>
     <div className="upload-alternative"><small>서버에서 화면이 생성되거나 프레임워크 빌드가 필요한 경우</small>
       <button type="button" className="text-button" onClick={onImage}>이미지 검사로 이동</button></div>
