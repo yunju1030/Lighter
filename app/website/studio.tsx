@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { BookOpen, CodeXml, Download, Eye, FolderOpen, TriangleAlert, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState,type ReactNode } from "react";
-import { downloadZip, readPage, type WebsiteWork } from "./archive";
+import { downloadZip, openSite, readPage, type WebsiteWork } from "./archive";
 import { editedSiteFiles, exportSite } from "./export";
 import { StudioTabs, StudioToolbar, useExportDialog, useStudioPanels } from "../editor/stitch-studio";
-import { inspectPage } from "./inspection";
+import { EvidenceSearch } from "../editor/evidence-search";
+import { JourneyPanel } from "./journey-panel";
+import { inspectPage, type Finding } from "./inspection";
 import { createPreview } from "./preview";
 import { editHtml,htmlTargets } from "./edit";
 import { useDesignState } from "../editor/state";
@@ -30,18 +32,25 @@ const describeEdit = (edit: ElementEdit) => [edit.text !== undefined && `문구�
 export type WebsiteView = "original" | "proposed" | "working";
 
 export type ReviewContext = { page?: string; finding?: string; view?: WebsiteView };
-type ReviewProps = { projectId: string; workId: string; context: ReviewContext; online?: boolean; saved?: boolean; navigation?:ReactNode };
+type ReviewProps = { projectId: string; workId: string; context: ReviewContext; online?: boolean; saved?: boolean; navigation?:ReactNode; sample?: boolean };
 type Work = WebsiteWork & { revision?: number; role?: Role };
 const noChanges: string[] = [];
 
-export function WebsiteStudio({ projectId, workId, context, online, saved,navigation }: ReviewProps) {
+export function WebsiteStudio({ projectId, workId, context, online, saved,navigation,sample }: ReviewProps) {
   const [work, setWork] = useState<Work>();
   const [status, setStatus] = useState("검사 작업 불러오는 중…");
   const [failed,setFailed] = useState(false);
   const [reload,setReload] = useState(0);
   useEffect(() => {
     let active = true;
-    (online ? cloudWork(projectId,workId) : loadWork(projectId, workId)).then(
+    const load = async () => {
+      if (!sample) return online ? cloudWork(projectId, workId) : loadWork(projectId, workId);
+      const response = await fetch("/samples/studio-pass.zip");
+      if (!response.ok) throw new Error("Sample unavailable");
+      const bundle = await openSite(new File([await response.blob()], "studio-pass.zip"));
+      return { ...bundle, id: workId, projectId, entry: bundle.pages[0], applied: {}, created: "" };
+    };
+    load().then(
       (record) => {
         if (!active) return;
         setWork(record);
@@ -50,9 +59,9 @@ export function WebsiteStudio({ projectId, workId, context, online, saved,naviga
       (error) => { if (active) { setFailed(true); setStatus(error instanceof AccountError ? error.message : "검사 작업을 읽을 수 없어요."); } },
     );
     return () => { active = false; };
-  }, [projectId, workId, online, reload]);
+  }, [projectId, workId, online, reload, sample]);
 
-  if (work?.id === workId && work.projectId === projectId) return <Review key={workId} work={work} context={context} online={online} saved={saved} navigation={navigation} />;
+  if (work?.id === workId && work.projectId === projectId) return <Review key={workId} work={work} context={context} online={online} saved={saved} navigation={navigation} sample={sample} />;
   return <><WebsiteHeader projectId={projectId} /><main className="wrap page"><div className="panel empty" role="status">{status}{failed && <button className="button secondary" onClick={() => { setFailed(false); setStatus("검사 작업 불러오는 중…"); setReload((value) => value + 1); }}>다시 시도</button>}</div></main></>;
 }
 
@@ -65,7 +74,7 @@ function WebsiteHeader({ projectId, name, exportWork, disabled }: {
   </header>;
 }
 
-function Review({ work, context, online, saved,navigation }: { work: Work; context: ReviewContext; online?: boolean; saved?: boolean;navigation?:ReactNode }) {
+function Review({ work, context, online, saved,navigation,sample }: { work: Work; context: ReviewContext; online?: boolean; saved?: boolean;navigation?:ReactNode;sample?:boolean }) {
   const panels = useStudioPanels();
   const search = useSearchParams();
   // Browser Back can restore a cached page payload after the review URL was updated.
@@ -76,6 +85,8 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
   const initialView = requestedView === "original" || requestedView === "proposed" || requestedView === "working"
     ? requestedView : context.view ?? "working";
   const [tab,setTab] = useState<"review"|"ai">("review");
+  const [interact, setInteract] = useState(false);
+  const [shareStatus, setShareStatus] = useState("");
   const [page, setPage] = useState(initialPage && work.pages.includes(initialPage) ? initialPage : work.entry);
   const [selected, setSelected] = useState(initialFinding);
   const [view, setView] = useState<WebsiteView>(initialView);
@@ -88,7 +99,32 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
   const [retryChange,setRetryChange] = useState(false);
   const canEdit = work.role !== "viewer";
   const design=useDesignState(work.projectId,work.id,"html",Boolean(online));
+  const [showHistory, setShowHistory] = useState(false);
+  const [history, setHistory] = useState<{ revision: number; created: string; author: string | null }[]>([]);
+  const [historyError, setHistoryError] = useState(false);
+  useEffect(() => {
+    if (!online || !showHistory) return;
+    let active = true;
+    accountCall<typeof history>("design:history", { project: work.projectId, target: work.id, kind: "html" })
+      .then(items => { if (active) { setHistory(items); setHistoryError(false); } },
+        () => { if (active) setHistoryError(true); });
+    return () => { active = false; };
+  }, [online, showHistory, work.projectId, work.id, design.stored.revision]);
   const [element,setElement]=useState<string>();
+  const [anchors, setAnchors] = useState<{ page: string; ids: string[] }>();
+  useEffect(() => {
+    if (!online) return;
+    let active = true;
+    async function loadAnchors() {
+      try {
+        const ids = await accountCall<string[]>("message:anchors", { project: work.projectId, file: work.id, page });
+        if (active) setAnchors(previous => previous?.page === page && previous.ids.join(",") === ids.join(",") ? previous : { page, ids });
+      } catch { /* Keep existing pins during a transient error. */ }
+    }
+    void loadAnchors();
+    const timer = window.setInterval(loadAnchors, 6000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [online, work.projectId, work.id, page]);
   const [zoom,setZoom]=useState(100);
   const frame=useRef<HTMLIFrameElement>(null);
   const scroll=useRef<[number,number]>([0,0]);
@@ -106,9 +142,13 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
     const onMessage=(event:MessageEvent)=>{
       if(event.source!==frame.current?.contentWindow||event.data?.channel!==channel)return;
       if(Array.isArray(event.data.scroll)&&event.data.scroll.length===2&&event.data.scroll.every(Number.isFinite)){scroll.current=event.data.scroll;return;}
+      if (typeof event.data.page === "string" && work.pages.includes(event.data.page)) { openPage(event.data.page); return; }
       if(typeof event.data.finding==="string"){
         const id:string=event.data.finding;setElement(undefined);setCompare(false);
-        if(id.startsWith("ai-")){const index=Number(id.slice(3));setAiIndex(index);setSelected(undefined);setPopover({kind:"ai",index});}
+        if (id.startsWith("comment-")) {
+          setElement(id.slice("comment-".length)); setSelected(undefined); setAiIndex(undefined);
+          setPopover(undefined); setTab("review"); panels.openRight();
+        } else if(id.startsWith("ai-")){const index=Number(id.slice(3));setAiIndex(index);setSelected(undefined);setPopover({kind:"ai",index});}
         else{setSelected(id);setAiIndex(undefined);setPopover({kind:"rule",id});}
         return;
       }
@@ -116,16 +156,29 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
     };
     window.addEventListener("message",onMessage);
     return()=>window.removeEventListener("message",onMessage);
-  },[channel]);
+  },[channel, work.pages]);
 
   const inspection = useMemo(() => {
     try {
       const source = readPage(work, page);
-      return { source, ...inspectPage(source) };
+      const result = inspectPage(source);
+      if (!sample || page !== "manage.html") return { source, ...result };
+      const targets = htmlTargets(source).targets;
+      const sampleMarkers = [
+        ["button #open-cancel", "해지 진입점이 모호해요.", "버튼 문구만으로 멤버십 해지로 이동하는지 예측하기 어려워요."],
+        ["a #confirm-cancel", "해지 선택에 죄책감을 유도해요.", "해지를 혜택 포기로 표현하면 의사결정에 부담을 줄 수 있어요."],
+      ].flatMap(([name, label, reason]): Finding[] => {
+        const target = targets.find(item => item.name === name);
+        if (!target?.part) return [];
+        return [{ id: "sample-" + target.id, typeId: "10", severity: "yellow", ruleVersion: "studio-pass",
+          label, reason, context: target.part.value, price: "", location: name,
+          line: target.loc.startLine, column: target.loc.startCol, offset: Number(target.id) }];
+      });
+      return { source, ...result, findings: [...result.findings, ...sampleMarkers] };
     } catch (problem) {
       return { source: "", findings: [], limitation: problem instanceof Error ? problem.message : "HTML을 읽을 수 없어요." };
     }
-  }, [work, page]);
+  }, [work, page, sample]);
   const finding = inspection.findings.find((item) => item.id === selected) ?? inspection.findings.find(item=>String(item.offset)===element);
   const rule = finding && ruleFor(finding.typeId);
   const pageChanges = Object.hasOwn(applied, page) ? applied[page] : noChanges;
@@ -150,7 +203,7 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
     const selected=element??(finding?String(finding.offset):undefined);
     const checked = view==="original" ? inspection : inspectPage(edited.html);
     const active = new Set(checked.findings.map(item=>item.typeId+":"+(view==="original"?item.offset:edited.offsets.get(item.offset))));
-    const visible = inspection.findings.filter(item=>active.has(item.typeId+":"+item.offset)&&(item.severity==="red"?markers.red:markers.yellow))
+    const visible = inspection.findings.filter(item=>(item.id.startsWith("sample-") || active.has(item.typeId+":"+item.offset))&&(item.severity==="red"?markers.red:markers.yellow))
       .map(item=>({id:item.id,target:String(item.offset),summary:item.label+" · "+item.reason,severity:item.severity}));
     // AI 검토 결과도 정확한 요소에 마커로 (규칙 마커와 같은 요소면 규칙 마커 하나만, 이미 적용한 수정안은 숨김)
     const taken = new Set(visible.map(item=>item.target));
@@ -162,9 +215,9 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
       taken.add(place.target);
       return [{id:"ai-"+place.index,target:place.target,summary:(aiTypeTitles[item.typeId]??item.typeId)+" · "+item.title,severity:item.severity}];
     });
-    return {...createPreview(edited.html,work,page,undefined,[],{offsets:edited.offsets,selected,channel,scroll:scroll.current,markers:[...visible,...aiMarkers]}),
+    return {...createPreview(edited.html,work,page,undefined,[],{offsets:edited.offsets,selected,channel,interact,sample,scroll:scroll.current,markers:[...visible,...aiMarkers, ...(anchors?.page === page ? anchors.ids.map(id => ({ id: "comment-" + id, target: id, summary: "요소 댓글", severity: "comment" })) : [])]}),
       recheck: checked.limitation ? undefined : checked.findings.length};
-  }, [inspection, work, page, finding, view, pageChanges, activeEdits,element,channel,transient,markers.red,markers.yellow,placements,aiFindings]);
+  }, [inspection, work, page, finding, view, pageChanges, activeEdits,element,channel,transient,markers.red,markers.yellow,placements,aiFindings, interact, sample, anchors]);
   const settings = new URLSearchParams({ page, view });
   if (finding) settings.set("finding", finding.id);
   else if (aiIndex !== undefined) settings.set("finding", "ai-" + aiIndex);
@@ -174,7 +227,29 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
   query.set("work", work.id);
   if (navigation) query.set("studio", "1");
   if (online) query.set("account","1");
+  if (sample) {
+    query.set("from", "studio-pass");
+    query.delete("project");
+    query.delete("work");
+  }
   const rememberReview = () => rememberReviewLocation(settings, navigation ? { id: work.id, kind: "html" } : undefined);
+
+  function openPage(next: string) {
+    setPage(next); setSelected(undefined); setElement(undefined); setAiIndex(undefined);
+    setPopover(undefined); setCompare(false); scroll.current = [0,0];
+    setView("working"); setMessage(""); setError(""); setRetryChange(false);
+  }
+
+  async function shareReview() {
+    const url = new URL(projectStudioHref(work.projectId, work.id, "html"), window.location.origin);
+    settings.forEach((value, key) => url.searchParams.set(key, value));
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setShareStatus("프로젝트 권한이 있는 팀원이 열 수 있는 링크를 복사했어요.");
+    } catch {
+      setShareStatus("링크를 복사하지 못했어요.");
+    }
+  }
 
   // 마커 팝업에 보여 줄 근거와, 이 항목에 바로 적용할 수 있는 수정
   type PopoverData = { info: PopoverInfo; fix?: { target: string; edit: ElementEdit }; change: string; codeBefore?: string; codeAfter?: string };
@@ -283,18 +358,23 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
   const exporter = useExportDialog({title:"수정된 디자인 내보내기",format:singleHtml?"단일 HTML":"웹 ZIP",
     children:singleHtml?work.name:<ul>{work.files.map(({path})=><li key={path}>{path}</li>)}</ul>,
     download:()=>void exportWork(),disabled:exportDisabled});
+  const discussionAnchor = selected && finding ? finding.id : element !== undefined ? "element:" + element : finding?.id;
   return <div className="stitch">
-    <StudioToolbar project={work.projectId} name={work.name} status={design.busy?"저장 중…":design.dirty?"저장 전":"저장됨"}
+    <StudioToolbar project={sample ? undefined : work.projectId} name={work.name} status={design.busy?"저장 중…":design.dirty?"저장 전":"저장됨"}
       undo={design.canUndo&&!design.busy?design.undo:undefined} redo={design.canRedo&&!design.busy?design.redo:undefined}
       toggleLeft={panels.toggleLeft} toggleRight={panels.toggleRight} exportWork={exportDisabled?undefined:exporter.open} />
     {exporter.view}
-    {!navigation && <div className="website-frame-note"><Link className="button secondary" href={projectStudioHref(work.projectId,work.id,"html")}>디자인 스튜디오로 이동</Link></div>}
+    {sample && <div className="website-frame-note"><strong>Studio Pass 샘플</strong><small>수정은 이 브라우저의 샘플 작업에 저장돼요.</small><Link href="/projects" className="button secondary">내 프로젝트</Link></div>}
+    {!navigation && !sample && <div className="website-frame-note"><Link className="button secondary" href={projectStudioHref(work.projectId,work.id,"html")}>디자인 스튜디오로 이동</Link></div>}
     <main className="studio website-studio stitch-studio-layout" data-left={panels.left} data-right={panels.right}>
       <aside className="findings">{navigation}
         <div className="website-entry"><label htmlFor="studio-entry">검사 페이지</label>
-          <select id="studio-entry" value={page} disabled={busy} onChange={(event) => {
-            setPage(event.target.value); setSelected(undefined); setElement(undefined); setAiIndex(undefined); setPopover(undefined); setCompare(false);scroll.current=[0,0]; setView("working"); setMessage(""); setError(""); setRetryChange(false);
-          }}>{work.pages.map((path) => <option key={path}>{path}</option>)}</select></div>
+          <select id="studio-entry" value={page} disabled={busy} onChange={event => openPage(event.target.value)}>{work.pages.map((path) => <option key={path}>{path}</option>)}</select></div>
+        <JourneyPanel work={work} aiFindings={aiFindings} open={(path, marker) => {
+          openPage(path); setSelected(marker); if (marker) panels.openRight();
+        }} openAi={(path, index) => {
+          openPage(path); setAiIndex(index); setPopover({ kind: "ai", index }); panels.openRight();
+        }} />
         <h2>선택 화면의 레이어</h2><div className="studio-layer-list">{layers.map(layer=><button key={layer.id} className="finding" aria-pressed={element===layer.id} onClick={()=>{setElement(layer.id);setSelected(undefined);setAiIndex(undefined);setPopover(undefined);}}>{layer.part?.value.trim().slice(0,60)??layer.name}</button>)}</div>
         <div className="section-head"><h2>발견 항목</h2><span className={finding ? "badge warning" : "badge"}>{inspection.findings.length}개</span></div>
         <div className="finding-list">
@@ -311,6 +391,10 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
       <section className="canvas website-canvas" aria-label="격리된 웹사이트 미리보기">
         <div className="preview-controls website-preview-controls">
           <span><Eye size={17} />격리된 미리보기</span>
+          <div className="tabs" role="group" aria-label="미리보기 모드">
+            <button aria-pressed={!interact} onClick={() => setInteract(false)}>요소 선택</button>
+            <button aria-pressed={interact} onClick={() => setInteract(true)}>동선 실행</button>
+          </div>
           <div className="tabs" role="group" aria-label="원본과 수정안 비교">
             <button aria-pressed={view === "original"} onClick={() => setView("original")}>원본</button>
             <button aria-pressed={view === "proposed"} onClick={() => setView("proposed")} disabled={!finding?.patch}>수정안</button>
@@ -324,7 +408,7 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
           codeBefore={pop.codeBefore} codeAfter={pop.codeAfter} change={pop.change} apply={applyFix} close={() => setCompare(false)}
           applyDisabled={!canEdit || busy || stale || !design.ready || design.busy} />}
         {preview ? <>
-          <div className="website-frame-note"><small>업로드된 스크립트와 외부 요청을 차단한 정적 화면이에요. 결제는 실행되지 않아요.</small>
+          <div className="website-frame-note"><small>동선 실행 모드에서 문서 내부 링크를 따라갈 수 있어요. 업로드된 스크립트와 외부 요청은 차단돼요.</small>
             {view!=="original" && preview.recheck!==undefined && <small role="status">현재 미리보기 재검사 · {preview.recheck}건</small>}
             {preview.omitted && <small>외부에 있거나 ZIP에 없는 일부 리소스는 표시할 수 없어요.</small>}</div>
           <div className="tabs" role="group" aria-label="HTML 미리보기 확대"><button onClick={()=>setZoom(z=>Math.max(50,z-25))}>축소</button><button onClick={()=>setZoom(z=>Math.min(250,z+25))}>확대 · {zoom}%</button></div><div className="editor-frame-wrap"><iframe ref={frame} style={{zoom:zoom/100}} className="website-frame" title={page + " 미리보기"} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={preview.html} /></div>
@@ -343,6 +427,12 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
           {canEdit&&<button className="button primary" disabled={!design.dirty||design.awaitingApproval||design.busy||!design.ready||Boolean(transient)} onClick={()=>void design.save()}>Lighter 수정본 저장</button>}
         </div>
         {(design.status||design.dirty)&&<p role="status">{design.busy?"저장 중…":design.dirty?(design.awaitingApproval?"미리보기 · 승인 전":"승인한 수정 · 저장 전"):design.status}</p>}
+        {design.remoteRevision && <p role="status">팀이 버전 {design.remoteRevision}을 저장했어요. 편집 중인 내용을 확인하고 최신 버전을 다시 열어 주세요.</p>}
+        {online && <details onToggle={event => setShowHistory(event.currentTarget.open)}>
+          <summary>저장 이력</summary>
+          {historyError ? <p role="alert">저장 이력을 읽지 못했어요.</p> :
+            <ul>{history.map(item => <li key={item.revision}>버전 {item.revision} · {item.author ?? "팀원"} · <time dateTime={item.created}>{new Date(item.created).toLocaleString("ko-KR")}</time></li>)}</ul>}
+        </details>}
         {transient&&<p role="status">AI 제안 미리보기 · 작업 이력에 반영 전</p>}
         {target?<ElementPanel key={JSON.stringify([page,target.id,activeEdits?.[target.id]])} name={target.name} text={target.part?(activeEdits?.[target.id]?.text??target.part.value.trim()):undefined} allowColor={target.color} color={activeEdits?.[target.id]?.color} fontSize={activeEdits?.[target.id]?.fontSize} checkbox={target.unchecked&&!activeEdits?.[target.id]?.unchecked} disabled={!canEdit||!design.ready||design.busy||view==="original"} apply={edit=>{design.change(page,target.id,edit);setView("working");}}/>:<p className="muted">캔버스에서 요소를 클릭해 주세요.</p>}
         {aiItem ? <AiFindingDetail item={aiItem} libraryQuery={query.toString()} onLibraryNavigate={rememberReview} /> : finding ? <>
@@ -368,7 +458,12 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
         {stale && <button className="button secondary" disabled={busy} onClick={() => void refreshVersion()}>최신 버전 불러오기</button>}
         {message && <p role="status">{message}</p>}
         {online && <p className="muted">계정 저장 버전 {revision + 1}{!canEdit && " · 보기 권한"}</p>}
-        {online && finding && <Discussion key={page + "/" + finding.id} project={work.projectId} file={work.id} page={page} finding={finding.id} canEdit={canEdit} />}
+        <EvidenceSearch key={aiItem?.typeId ?? finding?.typeId ?? "all"}
+          initial={(aiItem?.typeId ?? finding?.typeId) === "10" ? "해지" : (aiItem ? aiTypeTitles[aiItem.typeId] : rule?.title) ?? ""}
+          rule={aiItem?.typeId === "10" || finding?.typeId === "10" || sample ? "cancel_friction" : undefined} />
+        {online && <div className="editor-actions"><button type="button" className="button secondary" onClick={() => void shareReview()}>작업물 링크 복사</button>
+          {shareStatus && <small role="status">{shareStatus}</small>}</div>}
+        {online && <Discussion key={page + "/" + (discussionAnchor ?? "")} project={work.projectId} file={work.id} page={page} finding={discussionAnchor} canEdit={canEdit} />}
         {changeCount > 0 && <p className="muted">ZIP에 반영할 변경 {changeCount}개</p>}
         </div>
         <div className="stitch-panel-ai">

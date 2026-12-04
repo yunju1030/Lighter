@@ -1,5 +1,5 @@
 ﻿import { libraryContent } from "../../server/library";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { LibraryDetail, LibraryHome } from "../library";
 import { libraryFolders, libraryPatterns } from "../library-content";
 import { Home, NewProject, Project, Studio, Workspace } from "../screens";
@@ -38,9 +38,30 @@ export default async function Page({ params, searchParams }: {
     const query = await searchParams;
     return <DemoStudio comparison={query.preview === "before" || query.preview === "after" ? query.preview : undefined} />;
   }
+  if (area === "samples" && id === "studio-pass" && screen.length === 2) {
+    return <WebsiteStudio projectId="sample" workId="studio-pass" context={websiteContext(await searchParams)} sample />;
+  }
+  if (area === "personal" && screen.length === 1) redirect("/projects");
+  if (area === "teams" && screen.length === 1) redirect("/projects");
+  if (area === "teams" && screen.length === 2 && id === "join") redirect("/projects");
+  if (area === "teams" && screen.length === 2 && id === "new") redirect("/projects/new");
+  if (area === "teams" && screen.length === 2 && uuid.test(id)) redirect(projectStudioHref(id));
+  if (area === "newdesign" && screen.length === 1) redirect("/");
+  if (area === "newdesign" && (id === "personal" || id === "teams" && (!view || view === "join"))) redirect("/projects");
+  if (area === "newdesign" && id === "teams" && view === "new") redirect("/projects/new");
+  if (area === "newdesign" && id === "projects" && view === "studio-pass") redirect("/samples/studio-pass");
+  if (area === "newdesign" && (id === "projects" || id === "teams") && uuid.test(view ?? "")) {
+    redirect(projectStudioHref(view, workId && uuid.test(workId) ? workId : undefined, "html"));
+  }
+  if (area === "projects" && id === "studio-pass" && screen.length === 2) redirect("/samples/studio-pass");
   if (area === "auth" && screen.length === 1) {
     const query = await searchParams;
-    return <AuthScreen redirectTo={query.redirect === "new-project" ? "/projects/new" : "/projects"} />;
+    const next = single(query.next);
+    const [path] = next?.split("?", 1) ?? [];
+    const projectId = path?.match(/^\/projects\/([^/]+)\/design$/)?.[1];
+    const redirectTo = next && projectId && uuid.test(projectId) && !/[\\\r\n]/.test(next) && next.length <= 2000
+      ? next : query.redirect === "new-project" ? "/projects/new" : "/projects";
+    return <AuthScreen redirectTo={redirectTo} />;
   }
   if (area === "invite" && screen.length === 2 && /^[A-Za-z0-9_-]{43}$/.test(id)) return <AcceptInvite token={id} />;
   if (area === "projects") {
@@ -89,6 +110,13 @@ export default async function Page({ params, searchParams }: {
       context.set("preview", query.preview === "after" || query.preview === "before" ? query.preview : "initial");
       context.set("gift", query.gift === "0" ? "0" : "1");
       back = "/projects/example/studio?" + context;
+    }
+    if (query.from === "studio-pass") {
+      context.set("from", "studio-pass");
+      for (const [key, value] of Object.entries(websiteContext(query))) {
+        if (value) context.set(key, value);
+      }
+      back = "/samples/studio-pass?" + context;
     }
     const project = single(query.project);
     const work = single(query.work);

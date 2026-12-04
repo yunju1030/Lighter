@@ -27,6 +27,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "acorn": "^8.19.0",
     "fflate": "^0.8.3",
     "fontkit": "^3.0.0",
     "lucide-react": "^1.85.0",

@@ -128,13 +128,18 @@ export function ProjectStudio({project,target,item,titles}:{project:string;targe
     workspace.then(({screens:all,canEdit})=>{
       if(!active)return;
       let last="";try{last=localStorage.getItem(key)??"";}catch{}
-      const next=all.find(s=>s.id===target)?.id??all.find(s=>s.id===last)?.id??all[0]?.id??"";
-      setScreens(all);setCanEdit(canEdit);setSelected(next);setVisited(old=>next?[...new Set([...old,next])]:[]);setError("");
+      const requested = target && all.find(s => s.id === target);
+      const next = target ? (requested ? requested.id : "") : (all.find(s => s.id === last)?.id ?? all[0]?.id ?? "");
+      setScreens(all);setCanEdit(canEdit);setSelected(next);setVisited(old=>next?[...new Set([...old,next])]:[]);setError(target && !requested ? "이 프로젝트에서 요청한 작업물을 찾을 수 없어요." : "");
     },problem=>{if(active)setError((problem as Error).message);});
     return()=>{active=false;};
   },[project,status,online,target,key,reload]);
   useEffect(()=>{if(selected)try{localStorage.setItem(key,selected);}catch{}},[key,selected]);
   useEffect(()=>{setImporting(undefined);},[target]);
+  const login = status && !online && target && !selected && <button className="button secondary" onClick={() => {
+    const next = window.location.pathname + window.location.search;
+    window.location.assign("/auth?" + new URLSearchParams({ next }));
+  }}>로그인하고 작업 열기</button>;
   function choose(id:string){
     setSelected(id);setVisited(old=>old.includes(id)?old:[...old,id]);
     const screen=screens?.find(s=>s.id===id);
@@ -142,6 +147,7 @@ export function ProjectStudio({project,target,item,titles}:{project:string;targe
   }
   function nav():ReactNode{return <nav className="studio-screens" aria-label="화면">
     <h2>화면 및 프레임</h2>
+    <Link className="text-button" href="/samples/studio-pass" target="_blank" rel="noopener noreferrer">Studio Pass 샘플 열기</Link>
     {screens?.map(s=><button key={s.id} className="finding" aria-pressed={s.id===selected} onClick={()=>choose(s.id)}><strong>{s.name}</strong><small>{{figma:"Figma",html:"HTML",image:"이미지 검토"}[s.kind]}</small></button>)}
     <details className="studio-board-details"><summary>화면 가져오기 및 배치</summary>
       <div className="editor-actions"><button className="button secondary" disabled={!online||!canEdit} onClick={()=>setImporting("figma")}>Figma</button><button className="button secondary" disabled={!canEdit} onClick={()=>setImporting("html")}>웹사이트</button><Link className="button secondary" href={"/projects/"+project+"?scan=image"}>이미지</Link></div>
@@ -149,6 +155,7 @@ export function ProjectStudio({project,target,item,titles}:{project:string;targe
     </details>
   </nav>;}
   return <div className="project-studio">
+    {login}
     {!selected&&<header className="studio-top"><Link href={"/projects/"+project}>프로젝트로 돌아가기</Link><strong>디자인 스튜디오</strong>
       <div className="editor-actions"><button className="button secondary" disabled={!online||!canEdit} onClick={()=>setImporting("figma")}>Figma 프레임 가져오기</button><button className="button secondary" disabled={!canEdit} onClick={()=>setImporting("html")}>웹사이트 파일 가져오기</button></div>
     </header>}

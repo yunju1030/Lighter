@@ -1,9 +1,9 @@
 import { parse as parseJavaScript, type Node as AcornNode } from "acorn";
 import { parse as parseHTML, type DefaultTreeAdapterTypes as Tree } from "parse5";
 import type { Project } from "./domain";
-import { walk } from "./import-project";
-import { isPrivateSource, linkRole, type CodeGraph, type CodeLink, type CodeScreen, type Evidence } from "./journey-analysis";
-import { resolveDestination, resolveLocal } from "./preview-navigation";
+import { elements as htmlElements } from "../../app/website/inspection.ts";
+import { isPrivateSource, linkRole, type CodeGraph, type CodeLink, type CodeScreen, type Evidence } from "./journey-analysis.ts";
+import { resolveDestination, resolveLocal } from "./preview-navigation.ts";
 
 type Source = { path: string; body: string; offset: number };
 type ScriptUnit = { source: Source; completeText: string; parsed: Node; root: boolean };
@@ -300,7 +300,7 @@ function inNavigation(node: Tree.Element) {
   return false;
 }
 
-export async function extractCodeGraph(project: Project, blobs: Record<string, Blob>): Promise<CodeGraph> {
+export async function extractCodeGraph(project: Pick<Project, "files" | "versions" | "screens" | "pages" | "entryPageId">, blobs: Record<string, Blob>): Promise<CodeGraph> {
   const files = new Map(project.files.filter((file) => !isPrivateSource(file.originalPath ?? file.path)).map((file) => [file.path, file]));
   const versions = new Map(project.versions.map((version) => [version.id, version.bytesRef]));
   const cache = new Map<string, Promise<string>>();
@@ -317,7 +317,7 @@ export async function extractCodeGraph(project: Project, blobs: Record<string, B
     const page = project.pages.find(({ id }) => id === screen.pageId)!;
     const path = project.files.find(({ id }) => id === page.entryFileId)!.path;
     const html = await read(path);
-    const elements = [...walk(parseHTML(html, { sourceCodeLocationInfo: true }))].filter((node): node is Tree.Element => "tagName" in node);
+    const elements = htmlElements(parseHTML(html, { sourceCodeLocationInfo: true }));
     const scripts = elements.flatMap((node) => {
       const src = node.tagName === "script" && attr(node, "src");
       const pathToScript = src ? resolveLocal(path, src)?.path : undefined;

@@ -201,3 +201,22 @@ test("only initial radio and select choices are considered", () => {
   assert.equal(findings[0].label, "Extra warranty $12");
   assert.equal(findings[0].patch, undefined);
 });
+
+test("Studio Pass uses the website source, local transitions and isolated preview", async () => {
+  const { analyzeWebsiteJourney } = await import("../app/website/journey-adapter.ts");
+  const { resolveFlowPage } = await import("../app/website/flow.ts");
+  const sample = await readFile(new URL("../public/samples/studio-pass.zip", import.meta.url));
+  const bundle = await openSite(new File([new Uint8Array(sample)], "studio-pass.zip"));
+  const entry = bundle.pages.find(path => path.endsWith("index.html"))!;
+  const work = { ...bundle, id: "studio-pass", projectId: "sample", entry, applied: {}, created: "" };
+  const { graph } = await analyzeWebsiteJourney(work);
+  const manage = resolveFlowPage(bundle, entry, "manage.html");
+  assert.ok(manage);
+  assert.ok(graph.links.some(edge => edge.from === graph.entry && edge.to === "screen:" + manage));
+  assert.ok(graph.links.some(edge => edge.kind === "script" && edge.evidence.file.endsWith("site.js")));
+  assert.equal(resolveFlowPage(bundle, entry, "https://other.example/manage.html"), undefined);
+  const preview = createPreview(readPage(bundle, entry), bundle, entry, undefined, [],
+    { offsets: new Map(), channel: "fixture", scroll: [0, 0], interact: true, sample: true });
+  assert.ok(preview.html.includes('data-lighter-page="' + manage + '"'));
+  assert.ok(!preview.html.includes('src="assets/site.js"'));
+});
