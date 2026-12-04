@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { BookOpen, CheckCircle, Image as ImageIcon, Minus, Plus, TriangleAlert, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { accountBlob, accountCall, useAccount } from "../account";
@@ -11,7 +11,7 @@ import { cachedImage, cacheImage } from "./memory";
 import { figmaStudioHref } from "../figma/studio";
 import { FigmaFeedback } from "../figma/screens";
 import { InspectionMarker, useInspectionMarkers } from "../editor/inspection-markers";
-import { projectStudioHref } from "../editor/routes";
+import { projectStudioHref, rememberReviewLocation } from "../editor/routes";
 import { ruleFor } from "../inspection-rules";
 import { drawOverlays, useImageOverlays } from "./overlay";
 import { AnalysisScreen } from "../analysis-screen";
@@ -122,8 +122,14 @@ export function ImageResult({ project, scan, initialItem, initialZoom, titles, i
   const [request,setRequest] = useState(0);
   const [imageRequest,setImageRequest] = useState(0);
   const [busy,setBusy] = useState(false);
-  const [selected,setSelected] = useState(initialItem);
-  const [zoom,setZoom] = useState(zoomLevels.includes(initialZoom) ? initialZoom : 100);
+  const search = useSearchParams();
+  const restore = !inStudio || search.get("screen") === scan;
+  const itemParam = restore ? search.get("item") : null;
+  const zoomParam = restore ? search.get("zoom") : null;
+  const restoredItem = itemParam !== null && /^\d{1,3}$/.test(itemParam) ? Number(itemParam) : initialItem;
+  const restoredZoom = zoomParam !== null ? Number(zoomParam) : initialZoom;
+  const [selected,setSelected] = useState(restoredItem);
+  const [zoom,setZoom] = useState(zoomLevels.includes(restoredZoom) ? restoredZoom : 100);
   const viewport = useRef<HTMLDivElement>(null);
   const markers = useRef<Array<HTMLButtonElement | null>>([]);
   const filters = useInspectionMarkers();
@@ -295,7 +301,7 @@ export function ImageResult({ project, scan, initialItem, initialZoom, titles, i
             {findings.map((item,index) => <button className="finding" aria-pressed={index === selectedIndex} key={index} onClick={() => setSelected(index)}>
               <strong><span className="mark">{item.severity==="red"?"!":"?"}</span>{ruleFor(item.typeId)?.title??titles[item.typeId]}</strong></button>)}
           </div>}
-          {active && <FindingCard finding={active} index={selectedIndex} title={titles[active.typeId]} project={project} scan={scan} zoom={zoom} />}
+          {active && <FindingCard finding={active} index={selectedIndex} title={titles[active.typeId]} project={project} scan={scan} zoom={zoom} inStudio={inStudio} />}
           {inStudio && canEdit && !record.figma_source && imageLoaded && <section className="change image-edit-controls" aria-label="이미지 수정">
             <h3>이미지 수정 레이어</h3>
             <p>선택 영역이나 마커 주변에 새 문구를 덧씌울 수 있어요. 사용 흐름은 다시 검토해 주세요.</p>
@@ -329,10 +335,15 @@ export function ImageResult({ project, scan, initialItem, initialZoom, titles, i
   </div>;
 }
 
-function FindingCard({ finding, index, title, project, scan, zoom }: {
-  finding: ImageFinding; index: number; title: string; project: string; scan: string; zoom: number;
+function FindingCard({ finding, index, title, project, scan, zoom, inStudio }: {
+  finding: ImageFinding; index: number; title: string; project: string; scan: string; zoom: number; inStudio?: boolean;
 }) {
-  const context = new URLSearchParams({ from:"image",project,work:scan,item:String(index),zoom:String(zoom) });
+  const settings = new URLSearchParams({ item: String(index), zoom: String(zoom) });
+  const context = new URLSearchParams(settings);
+  context.set("from", "image");
+  context.set("project", project);
+  context.set("work", scan);
+  if (inStudio) context.set("studio", "1");
   const rule = ruleFor(finding.typeId);
   return <article className="image-finding" id="active-image-finding">
     <h3><span className="mark">{finding.severity==="red"?"!":"?"}</span>{rule?.title??title}</h3>
@@ -342,7 +353,8 @@ function FindingCard({ finding, index, title, project, scan, zoom }: {
     <section><h4>소비자가 헷갈릴 수 있는 이유</h4><p>{finding.reason}</p></section>
     <section><h4>이미지만으로 알 수 없는 사실</h4><p>{finding.verification}</p></section>
     <section className="change"><h4>개선안</h4><p>{finding.improvement}</p></section>
-    {/^\d+$/.test(finding.typeId) ? <Link className="library-link" href={"/library/" + finding.typeId + "?" + context}><BookOpen size={17} />왜 문제인가요?</Link>
+    {/^\d+$/.test(finding.typeId) ? <Link className="library-link" href={"/library/" + finding.typeId + "?" + context}
+      onNavigate={() => rememberReviewLocation(settings, inStudio ? { id: scan, kind: "image" } : undefined)}><BookOpen size={17} />왜 문제인가요?</Link>
       : rule && <a className="library-link" href={rule.url}>{rule.classification} · {rule.locator}</a>}
   </article>;
 }

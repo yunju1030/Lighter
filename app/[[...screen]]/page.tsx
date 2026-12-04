@@ -1,10 +1,10 @@
 ﻿import { libraryContent } from "../../server/library";
 import { notFound } from "next/navigation";
-import { reviewCriteria } from "../../server/review-criteria";
-import { Library } from "../library";
+import { LibraryDetail, LibraryHome } from "../library";
+import { libraryFolders, libraryPatterns } from "../library-content";
 import { Home, NewProject, Project, Studio, Workspace } from "../screens";
 import { workHref } from "../website/archive";
-import { WebsiteStudio } from "../website/studio";
+import { WebsiteStudio, type ReviewContext, type WebsiteView } from "../website/studio";
 import { AcceptInvite } from "../account";
 import { ProjectStudio } from "../editor/workspace";
 import { FigmaStudio } from "../figma/studio";
@@ -12,14 +12,19 @@ import { ImageResult } from "../images/screens";
 import { imageHref } from "../images/types";
 import { AuthScreen } from "../auth-screen";
 import { DemoStudio } from "../demo-studio";
+import { projectStudioHref } from "../editor/routes";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function single(value: string | string[] | undefined) {
   return typeof value === "string" ? value : undefined;
 }
 
-function websiteView(value: string | string[] | undefined) {
+function websiteView(value: string | string[] | undefined): WebsiteView | undefined {
   return value === "original" || value === "proposed" || value === "working" ? value : undefined;
+}
+
+function websiteContext(query: Record<string, string | string[] | undefined>): ReviewContext {
+  return { page: single(query.page), finding: single(query.finding), view: websiteView(query.view) };
 }
 
 export default async function Page({ params, searchParams }: {
@@ -53,7 +58,7 @@ export default async function Page({ params, searchParams }: {
     }
     if (screen.length === 4 && view === "website" && uuid.test(id) && uuid.test(workId)) {
       const query = await searchParams;
-      return <WebsiteStudio projectId={id} workId={workId} online={query.account === "1"} saved={query.saved === "1"} context={{ page: single(query.page), finding: single(query.finding), view: websiteView(query.view) }} />;
+      return <WebsiteStudio projectId={id} workId={workId} online={query.account === "1"} saved={query.saved === "1"} context={websiteContext(query)} />;
     }
     if (screen.length === 4 && view === "figma" && uuid.test(id) && uuid.test(workId)) return <FigmaStudio key={workId} project={id} scan={workId} />;
     if (screen.length === 4 && view === "image" && uuid.test(id) && uuid.test(workId)) {
@@ -68,8 +73,10 @@ export default async function Page({ params, searchParams }: {
     }
   }
   if (area === "library" && screen.length <= 2) {
-    const [content, criteria] = await Promise.all([libraryContent(), reviewCriteria()]);
-    if (id && !content.categories.some(({ patterns }) => patterns.some((pattern) => pattern.id === id))) notFound();
+    if (!id) return <LibraryHome />;
+    const folder = libraryFolders.find((folder) => folder.slug === id);
+    const selected = folder ? libraryPatterns.find((pattern) => pattern.group === folder.name) : libraryPatterns.find((pattern) => pattern.routeId === id);
+    if (!selected) notFound();
     const query = await searchParams;
     const context = new URLSearchParams();
     let back: string | undefined;
@@ -90,10 +97,18 @@ export default async function Page({ params, searchParams }: {
       context.set("project", project);
       context.set("work", work);
       if (query.account === "1") context.set("account","1");
-      for (const [key, value] of Object.entries({ page: single(query.page), finding: single(query.finding), view: websiteView(query.view) })) {
-        if (value) context.set(key, value);
+      const settings = new URLSearchParams();
+      for (const [key, value] of Object.entries(websiteContext(query))) {
+        if (value) settings.set(key, value);
       }
-      back = workHref(project, work) + "?" + context;
+      if (query.studio === "1") {
+        context.set("studio", "1");
+        back = projectStudioHref(project, work, "html") + "&" + settings;
+      } else {
+        if (query.account === "1") settings.set("account", "1");
+        back = workHref(project, work) + "?" + settings;
+      }
+      settings.forEach((value, key) => context.set(key, value));
     }
     if (query.from === "image" && project && work && uuid.test(project) && uuid.test(work)) {
       const settings = new URLSearchParams();
@@ -101,11 +116,16 @@ export default async function Page({ params, searchParams }: {
         const value = single(query[key]);
         if (value && /^\d{1,3}$/.test(value)) settings.set(key,value);
       }
-      back = imageHref(project,work) + "?" + settings;
+      if (query.studio === "1") {
+        context.set("studio", "1");
+        back = projectStudioHref(project, work, "image") + "&" + settings;
+      } else {
+        back = imageHref(project, work) + "?" + settings;
+      }
       context.set("from","image"); context.set("project",project); context.set("work",work);
       settings.forEach((value,key) => context.set(key,value));
     }
-    return <Library {...content} criteria={criteria} selected={id} back={back} context={context.toString()} />;
+    return <LibraryDetail selected={selected} back={back} context={context.toString()} />;
   }
   notFound();
 }

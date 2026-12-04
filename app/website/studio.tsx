@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { BookOpen, CodeXml, Download, Eye, FolderOpen, TriangleAlert, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState,type ReactNode } from "react";
 import { downloadZip, readPage, type WebsiteWork } from "./archive";
@@ -13,7 +14,7 @@ import { useDesignState } from "../editor/state";
 import { StudioAI } from "../editor/ai";
 import { ElementPanel } from "../editor/components";
 import { useInspectionMarkers } from "../editor/inspection-markers";
-import { projectStudioHref } from "../editor/routes";
+import { projectStudioHref, rememberReviewLocation } from "../editor/routes";
 import { ruleFor, ruleImpact } from "../inspection-rules";
 import { changeFinding, loadWork } from "./storage";
 import { accountCall, AccountError, cloudWork, Discussion, type Role } from "../account";
@@ -28,7 +29,7 @@ const describeEdit = (edit: ElementEdit) => [edit.text !== undefined && `문구�
 
 export type WebsiteView = "original" | "proposed" | "working";
 
-type ReviewContext = { page?: string; finding?: string; view?: WebsiteView };
+export type ReviewContext = { page?: string; finding?: string; view?: WebsiteView };
 type ReviewProps = { projectId: string; workId: string; context: ReviewContext; online?: boolean; saved?: boolean; navigation?:ReactNode };
 type Work = WebsiteWork & { revision?: number; role?: Role };
 const noChanges: string[] = [];
@@ -66,10 +67,18 @@ function WebsiteHeader({ projectId, name, exportWork, disabled }: {
 
 function Review({ work, context, online, saved,navigation }: { work: Work; context: ReviewContext; online?: boolean; saved?: boolean;navigation?:ReactNode }) {
   const panels = useStudioPanels();
+  const search = useSearchParams();
+  // Browser Back can restore a cached page payload after the review URL was updated.
+  const restore = !navigation || search.get("screen") === work.id;
+  const initialPage = (restore && search.get("page")) || context.page;
+  const initialFinding = (restore && search.get("finding")) || context.finding;
+  const requestedView = restore && search.get("view");
+  const initialView = requestedView === "original" || requestedView === "proposed" || requestedView === "working"
+    ? requestedView : context.view ?? "working";
   const [tab,setTab] = useState<"review"|"ai">("review");
-  const [page, setPage] = useState(context.page && work.pages.includes(context.page) ? context.page : work.entry);
-  const [selected, setSelected] = useState(context.finding);
-  const [view, setView] = useState<WebsiteView>(context.view ?? "working");
+  const [page, setPage] = useState(initialPage && work.pages.includes(initialPage) ? initialPage : work.entry);
+  const [selected, setSelected] = useState(initialFinding);
+  const [view, setView] = useState<WebsiteView>(initialView);
   const [applied, setApplied] = useState(work.applied);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -86,7 +95,10 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
   const [channel]=useState(()=>crypto.randomUUID());
   const markers = useInspectionMarkers();
   const ai = useAiReview(work, Boolean(online));
-  const [aiIndex,setAiIndex] = useState<number>();
+  const [aiIndex,setAiIndex] = useState<number | undefined>(() => {
+    const index = initialFinding?.match(/^ai-(\d+)$/)?.[1];
+    return index === undefined ? undefined : Number(index);
+  });
   const aiItem = aiIndex===undefined ? undefined : ai.review?.findings[aiIndex];
   const [popover,setPopover] = useState<{kind:"rule";id:string}|{kind:"ai";index:number}>();
   const [compare,setCompare] = useState(false);
@@ -153,9 +165,16 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
     return {...createPreview(edited.html,work,page,undefined,[],{offsets:edited.offsets,selected,channel,scroll:scroll.current,markers:[...visible,...aiMarkers]}),
       recheck: checked.limitation ? undefined : checked.findings.length};
   }, [inspection, work, page, finding, view, pageChanges, activeEdits,element,channel,transient,markers.red,markers.yellow,placements,aiFindings]);
-  const query = new URLSearchParams({ from: "website", project: work.projectId, work: work.id, page, view });
-  if (finding) query.set("finding", finding.id);
+  const settings = new URLSearchParams({ page, view });
+  if (finding) settings.set("finding", finding.id);
+  else if (aiIndex !== undefined) settings.set("finding", "ai-" + aiIndex);
+  const query = new URLSearchParams(settings);
+  query.set("from", "website");
+  query.set("project", work.projectId);
+  query.set("work", work.id);
+  if (navigation) query.set("studio", "1");
   if (online) query.set("account","1");
+  const rememberReview = () => rememberReviewLocation(settings, navigation ? { id: work.id, kind: "html" } : undefined);
 
   // 마커 팝업에 보여 줄 근거와, 이 항목에 바로 적용할 수 있는 수정
   type PopoverData = { info: PopoverInfo; fix?: { target: string; edit: ElementEdit }; change: string; codeBefore?: string; codeAfter?: string };
@@ -326,7 +345,7 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
         {(design.status||design.dirty)&&<p role="status">{design.busy?"저장 중…":design.dirty?(design.awaitingApproval?"미리보기 · 승인 전":"승인한 수정 · 저장 전"):design.status}</p>}
         {transient&&<p role="status">AI 제안 미리보기 · 작업 이력에 반영 전</p>}
         {target?<ElementPanel key={JSON.stringify([page,target.id,activeEdits?.[target.id]])} name={target.name} text={target.part?(activeEdits?.[target.id]?.text??target.part.value.trim()):undefined} allowColor={target.color} color={activeEdits?.[target.id]?.color} fontSize={activeEdits?.[target.id]?.fontSize} checkbox={target.unchecked&&!activeEdits?.[target.id]?.unchecked} disabled={!canEdit||!design.ready||design.busy||view==="original"} apply={edit=>{design.change(page,target.id,edit);setView("working");}}/>:<p className="muted">캔버스에서 요소를 클릭해 주세요.</p>}
-        {aiItem ? <AiFindingDetail item={aiItem} libraryQuery={query.toString()} /> : finding ? <>
+        {aiItem ? <AiFindingDetail item={aiItem} libraryQuery={query.toString()} onLibraryNavigate={rememberReview} /> : finding ? <>
           <h2><span className="mark">{finding.severity==="red"?"!":"?"}</span>{rule?.title}</h2>
           <section><h3>관찰한 사실</h3><p>{finding.typeId==="3"||finding.severity==="red"?finding.reason:finding.label}</p></section>
           <section><h3>요소 위치</h3><p className="mono">{page}:{finding.line}:{finding.column}</p><p className="mono">{finding.location}</p></section>
@@ -342,7 +361,7 @@ function Review({ work, context, online, saved,navigation }: { work: Work; conte
               : <button className="button primary" disabled={busy || stale} onClick={() => void update(true)}>{retryChange ? "저장 다시 시도" : "이 항목 적용하기"}</button>)}
           </> : finding.severity==="yellow" ? <section><h3>확인 질문</h3><p>{rule?.question}</p></section> :
             <section className="change"><h3>최소 수정안</h3><p>{finding.typeId==="forced-enrollment"?"광고 가입을 선택 사항으로 바꾸고 미선택 상태에서 결제할 수 있는지 확인해 주세요. 이 양식의 진행 조건은 스튜디오에서 직접 수정할 수 없어요.":"원래 가격과 문구를 유지하고 옵션이 미선택 상태로 시작하도록 바꿔 주세요."}</p></section>}
-          {/^\d+$/.test(finding.typeId) && <Link className="library-link" href={"/library/"+finding.typeId+"?" + query}><BookOpen size={18} />관련 유형 보기</Link>}
+          {/^\d+$/.test(finding.typeId) && <Link className="library-link" href={"/library/"+finding.typeId+"?" + query} onNavigate={rememberReview}><BookOpen size={18} />관련 유형 보기</Link>}
         </> : <><h2><CodeXml size={19} />검사 범위</h2><p>HTML에 표시된 유료 옵션의 선택 상태를 확인합니다. 스크립트가 초기값을 설정하는 경우 실제 구매 화면에서 확인해 주세요.</p></>}
         {error && <p className="error" role="alert">{error}</p>}
         {busy && <p role="status">저장소에서 작업 중…</p>}
