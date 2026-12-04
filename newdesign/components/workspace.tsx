@@ -1,0 +1,765 @@
+"use client";
+
+import {
+  Check, ChevronRight, FileCode2, GitFork, Layers2, PanelLeft, PanelRight, Zap,
+} from "lucide-react";
+import Link from "next/link";
+import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
+import { Fragment, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { Project, Screen, ScreenId, Selection } from "../lib/domain";
+import type { CanvasView, CanvasViewport, SavedProject } from "../lib/import-project";
+import { readProjectRecord, rememberScreen, saveCanvasView, saveLocalProjectView, updateProjectRecord } from "../lib/project-storage";
+import { applyCopyPatch, applyReviewRevision, exportWorkingZip, latestAppliedEdit, previewReviewRevision, ProjectEditError, sendReviewHistory, undoCopyPatch } from "../lib/project-edits";
+import { CanvasHint, frameWidth, JourneyCanvas, type OpenFrame } from "./canvas";
+import type { CodeLink } from "../lib/journey-analysis";
+import { arrangeJourney, journeyEdges } from "../lib/journey-layout";
+import { JourneyEvidence } from "./journey-evidence";
+import { FlowInspection, type FlowInspectionState } from "./flow-inspection";
+import type { ReviewComparison } from "./review-revision-preview";
+import type { ReviewRevision } from "../lib/review-revision";
+import type { FlowInspectionResult } from "../lib/inspection-result";
+import { InspectionSummary } from "./inspection-summary";
+import { TeamCommentMode, useTeamComments } from "./team-comments";
+import { TeamEditingControls, type TeamEditing } from "./team-editing";
+import { TeamProjectAccess } from "./team-project-access";
+import type { TeamProject } from "../lib/team-project";
+import { ElementCard } from "./element-card";
+import type { CopyPatch, CopyTarget } from "../lib/copy-suggestion";
+import type { CanvasElementSelection, PickedPreviewElement, PreviewRect } from "../lib/preview-selection";
+
+type RevisionState = { flow: number; index: number; screenId: ScreenId } & (
+  | { status: "generating" }
+  | { status: "message"; message: string }
+  | { status: "ready"; comparison: ReviewComparison; baseWorkVersion?: string }
+);
+
+type WorkspaceSelection = NonNullable<Selection> & { element?: CanvasElementSelection; patch?: CopyPatch };
+
+const mobileQuery = "(max-width: 950px)";
+function subscribeToMobile(callback: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+const isMobile = () => window.matchMedia(mobileQuery).matches;
+const isDesktop = () => false;
+const frameSpacing = frameWidth + 88;
+
+function Navigation({ project, selection, pick, collapsed = false }: {
+  project: Project; selection: Selection; pick: (selection: NonNullable<Selection>) => void; collapsed?: boolean;
+}) {
+  return (
+    <aside className="rail-content navigation" aria-label="프로젝트 탐색" inert={collapsed}>
+      <div className="rail-heading"><Layers2 size={17} /><h2>프로젝트 탐색</h2></div>
+      <section className="rail-section">
+        <div className="section-label"><h3>페이지</h3><span>{project.pages.length}</span></div>
+        <ul className="nav-list">
+          {project.screens.map((screen) => {
+            const active = selection?.screenId === screen.id;
+            return (
+              <li key={screen.id}>
+                <button type="button" className={`nav-item page-item${screen.state === "modal" ? " nested" : ""}${active ? " active" : ""}`}
+                  aria-pressed={active} onClick={() => pick({ screenId: screen.id })}>
+                  {screen.state === "modal" ? <Layers2 size={15} /> : <FileCode2 size={15} />}
+                  <span>{screen.title}</span>
+                  {screen.state === "modal" && <small>모달</small>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <div className="rail-footer"><FileCode2 size={15} /> 정적 웹 · HTML / CSS / JS</div>
+    </aside>
+  );
+}
+
+function Review({ project, selection, evidence, flowInspection, collapsed = false, team = false }: {
+  project: Project; selection: NonNullable<Selection>; evidence?: React.ReactNode; flowInspection?: React.ReactNode; collapsed?: boolean; team?: boolean;
+}) {
+  const screen = project.screens.find(({ id }) => id === selection.screenId);
+  const page = project.pages.find(({ id }) => id === screen?.pageId);
+  const file = project.files.find(({ id }) => id === page?.entryFileId);
+
+  return (
+    <aside className="rail-content review" aria-label="선택한 페이지 정보" inert={collapsed}>
+      <div className="rail-heading"><FileCode2 size={17} /><h2>페이지 정보</h2></div>
+      <div className="review-body">
+        <h3>{screen?.title}</h3>
+        {file && (
+          <section className="review-section">
+            <h4>소스 위치</h4>
+            <div className="source-box"><FileCode2 size={16} /><code>{file.path}</code></div>
+          </section>
+        )}
+        {flowInspection}
+        {evidence ?? <InspectionSummary />}
+      </div>
+      <div className="rail-footer"><span className="status-dot" /> {team ? "팀 공유 프로젝트" : "이 브라우저에 저장된 프로젝트"}</div>
+    </aside>
+  );
+}
+
+export function Workspace({ record: initialRecord, team, teamEditing }: {
+  record: SavedProject; team?: TeamProject; teamEditing?: TeamEditing;
+}) {
+  const comments = useTeamComments();
+  const [localRecord, setRecord] = useState(initialRecord);
+  const record = teamEditing?.record ?? localRecord;
+  const [teamInspections, setTeamInspections] = useState<Partial<Record<number, FlowInspectionResult>>>({});
+  const [inspectionAttempt, setInspectionAttempt] = useState<FlowInspectionState | null>(null);
+  const [revision, setRevision] = useState<RevisionState | null>(null);
+  const revisionRequest = useRef<AbortController | null>(null);
+  const [reviewFocus, setReviewFocus] = useState<{ screenId: ScreenId } | null>(null);
+  const inspecting = useRef(false);
+  const { project, analysis } = record;
+  const [journeyIndex, setJourneyIndex] = useState<number | null | "summary">(() => {
+    const saved = initialRecord.canvasView?.journeyIndex;
+    if (saved === "summary" || saved === null) return saved;
+    return analysis?.journeys.length ? saved !== undefined && analysis.journeys[saved] ? saved : 0 : null;
+  });
+  const journey = typeof journeyIndex === "number" ? analysis?.journeys[journeyIndex] : undefined;
+  const savedInspection = typeof journeyIndex === "number" ? (team ? teamInspections[journeyIndex] : record.flowInspections?.[journeyIndex]) : undefined;
+  const inspection = useMemo<FlowInspectionState | null>(() => {
+    if (inspectionAttempt && inspectionAttempt.index === journeyIndex) return inspectionAttempt;
+    return savedInspection && typeof journeyIndex === "number"
+      ? { index: journeyIndex, status: "done", result: savedInspection } : null;
+  }, [inspectionAttempt, journeyIndex, savedInspection]);
+  const [manualPositions, setManualPositions] = useState(() => initialRecord.canvasView?.framePositions ?? {});
+  const [evidenceEdge, setEvidenceEdge] = useState<CodeLink | null>(null);
+  const layout = useMemo(() => analysis ? arrangeJourney(analysis.graph, journey) : null, [analysis, journey]);
+  const codeLinks = useMemo(() => analysis ? journeyEdges(analysis.graph, journey) : undefined, [analysis, journey]);
+  const stageLabels = useMemo(() => journey ? Object.fromEntries(journey.steps.map(({ screen, label }, index) =>
+    [screen, String(index + 1).padStart(2, "0") + " " + label])) : undefined, [journey]);
+  const reviewItems = useMemo(() => {
+    if (!journey || inspection?.status !== "done" || !codeLinks) return undefined;
+    const sources = new Map(codeLinks.filter((edge) => edge.to && edge.kind === "script" &&
+      (edge.role === "forward" || edge.role === "branch") &&
+      edge.condition && edge.condition !== "쿼리 또는 앵커 값은 실행 시 결정")
+      .map(({ id, from }) => [id, from]));
+    const items = new Map<ScreenId, { index: number; fact: string }[]>();
+    inspection.result.observations.forEach(({ rules, code, fact }, index) => {
+      if (!rules.length) return;
+      const matches = new Set(code.flatMap(({ connectionId }) => {
+        const screen = sources.get(connectionId);
+        return screen ? [screen] : [];
+      }));
+      const [screen] = matches;
+      if (matches.size !== 1) return;
+      const existing = items.get(screen);
+      if (existing) existing.push({ index, fact });
+      else items.set(screen, [{ index, fact }]);
+    });
+    return items;
+  }, [journey, inspection, codeLinks]);
+  const mobile = useSyncExternalStore(subscribeToMobile, isMobile, isDesktop);
+  const [selection, setSelection] = useState<WorkspaceSelection>({
+    screenId: project.screens.find(({ id }) => id === record.lastScreen)?.id
+      ?? project.screens.find(({ pageId }) => pageId === project.entryPageId)!.id,
+  });
+  const [frames, setFrames] = useState<OpenFrame[]>(() => {
+    const valid = new Set(project.screens.map(({ id }) => id));
+    return [...new Set([...(record.openScreenIds ?? []), selection.screenId])]
+      .filter((id) => valid.has(id))
+      .map((screenId, index) => ({ screenId,
+        position: record.canvasView?.framePositions?.[screenId] ?? { x: index * frameSpacing, y: 0 }, hash: "",
+      }));
+  });
+  const visibleFrames = layout ? Object.entries(layout).map(([id, position]) => {
+    const screenId = id as ScreenId;
+    return { screenId, position: manualPositions[screenId] ?? position,
+      hash: frames.find((frame) => frame.screenId === screenId)?.hash ?? "" };
+  }) : frames;
+  const [initialViewport] = useState(() => initialRecord.canvasView?.viewport);
+  const lastViewport = useRef(initialViewport);
+  const [canvasSaveIssue, setCanvasSaveIssue] = useState(false);
+  const [links, setLinks] = useState<Partial<Record<ScreenId, string[]>>>({});
+  const [focusRequest, setFocusRequest] = useState<{ screenId?: ScreenId } | null>(null);
+  const [saveIssue, setSaveIssue] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [canvasBoundary, setCanvasBoundary] = useState<HTMLDivElement | null>(null);
+  const [comparison, setComparison] = useState<{ patch: CopyPatch; accepted: boolean } | null>(null);
+  const compared = comparison?.patch === selection.patch ? comparison : null;
+  const compareError = compared?.accepted === false
+    ? "현재 화면 상태에서 수정안을 표시할 수 없습니다. 원본 상태에서 요소를 다시 선택해 주세요."
+    : "";
+  const [editing, setEditing] = useState(false);
+  const editLock = useRef(false);
+  const [editStatus, setEditStatus] = useState("");
+  const [appliedCopy, setAppliedCopy] = useState("");
+  const [savedElement, setSavedElement] = useState<{ versionId: CopyTarget["versionId"]; elementId: number } | null>(null);
+  const undoTarget = latestAppliedEdit(project.history);
+  const openedScreens = useRef(new Set(frames.map(({ screenId }) => screenId)));
+  const lastSavedSelection = useRef<ScreenId | null>(selection.screenId);
+  const saveQueue = useRef(Promise.resolve());
+
+  function persistCanvas(change: CanvasView) {
+    void saveCanvasView(project.id, change, !!team).then(
+      () => setCanvasSaveIssue(false),
+      () => setCanvasSaveIssue(true),
+    );
+  }
+
+  function persistViewport(viewport: CanvasViewport) {
+    const previous = lastViewport.current;
+    if (previous?.x === viewport.x && previous.y === viewport.y && previous.zoom === viewport.zoom) return;
+    lastViewport.current = viewport;
+    persistCanvas({ viewport });
+  }
+
+  function clearRevision() {
+    revisionRequest.current?.abort();
+    revisionRequest.current = null;
+    setRevision(null);
+  }
+
+  function changeJourneyView(index: typeof journeyIndex) {
+    comments?.show(null);
+    clearRevision();
+    setReviewFocus(null);
+    setJourneyIndex(index);
+    persistCanvas({ journeyIndex: index });
+  }
+
+  function openScreen(next: WorkspaceSelection, { focus = true, hash, keepJourney = false }:
+    { focus?: boolean; hash?: string; keepJourney?: boolean } = {}) {
+    setReviewFocus(null);
+    const { screenId } = next;
+    if (!keepJourney && journey && layout && !layout[screenId]) {
+      changeJourneyView(null);
+    }
+    setFrames((open) => {
+      const frame = open.find((item) => item.screenId === screenId);
+      if (frame) {
+        if (hash === undefined || frame.hash === hash) return open;
+        return open.map((item) => item === frame ? { ...item, hash } : item);
+      }
+      const x = Math.max(...open.map((item) => item.position.x)) + frameSpacing;
+      return [...open, { screenId, position: { x, y: 0 }, hash: hash ?? "" }];
+    });
+    setEvidenceEdge(null);
+    setSelection((previous) => !next.element && previous.screenId === screenId && previous.findingId === next.findingId
+      ? previous : next);
+    if (focus) setFocusRequest({ screenId });
+
+    if (lastSavedSelection.current === screenId) return;
+    lastSavedSelection.current = screenId;
+    openedScreens.current.add(screenId);
+    const opened = [...openedScreens.current];
+    // Persist the small view snapshot before an immediate refresh can cancel the queued write.
+    saveLocalProjectView(project.id, screenId, opened);
+    if (team) return;
+    saveQueue.current = saveQueue.current.then(() => rememberScreen(project.id, project.name, screenId, opened)).then(
+      () => { if (lastSavedSelection.current === screenId) setSaveIssue(false); },
+      () => {
+        if (lastSavedSelection.current !== screenId) return;
+        lastSavedSelection.current = null;
+        setSaveIssue(true);
+      },
+    );
+  }
+
+  function showJourney(index: number | null) {
+    if (index === journeyIndex || (index !== null && !analysis?.journeys[index])) return;
+    const next = index === null ? undefined : analysis?.journeys[index];
+    changeJourneyView(index);
+    openScreen({ screenId: next?.steps[0]?.screen ?? analysis?.graph.entry ?? selection.screenId }, { focus: false, keepJourney: true });
+    setFocusRequest({});
+  }
+
+  function showSummary() {
+    closeElement();
+    setDrawer(null);
+    changeJourneyView("summary");
+  }
+
+  function autoArrange() {
+    if (!layout) return;
+    setManualPositions((previous) => ({ ...previous, ...layout }));
+    persistCanvas({ framePositions: layout });
+    setFocusRequest({});
+  }
+
+  function closeElement() {
+    setSelection((previous) => previous.element
+      ? { screenId: previous.screenId, findingId: previous.findingId }
+      : previous);
+  }
+
+  function pickElement(screen: Screen, element: PickedPreviewElement) {
+    if (!selectionMode) return;
+    openScreen({ screenId: screen.id, element: { ...element, projectId: project.id, pageId: screen.pageId } },
+      { focus: false });
+  }
+
+  function updateElementRect(screenId: ScreenId, elementId: number, rect: PreviewRect | null) {
+    setSelection((previous) => previous.screenId === screenId && previous.element?.id === elementId
+      ? { ...previous, element: { ...previous.element, rect } }
+      : previous);
+  }
+
+  function navigate(path: string, hash: string) {
+    const file = project.files.find((item) => item.path === path);
+    const page = project.pages.find(({ entryFileId }) => entryFileId === file?.id);
+    const screen = project.screens.find(({ pageId }) => pageId === page?.id);
+    if (screen) openScreen({ screenId: screen.id }, { hash });
+  }
+  const [drawer, setDrawer] = useState<"navigation" | "review" | null>(null);
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
+  const nav = usePanelRef();
+  const review = usePanelRef();
+  const selectedPage = project.pages.find((page) => page.id === selection.element?.pageId);
+  const elementFile = project.files.find((file) => file.id === selectedPage?.entryFileId);
+  const target: CopyTarget | null = elementFile && selectedPage && selection.element ? {
+    projectId: project.id, pageId: selectedPage.id, screenId: selection.screenId,
+    elementId: selection.element.id, fileId: elementFile.id, versionId: elementFile.workingVersionId,
+    location: selection.element.source, before: selection.element.text,
+  } : null;
+
+  async function editProject(operation: () => Promise<void>, failure: string) {
+    if (editLock.current || (team && !teamEditing?.canEdit)) return false;
+    editLock.current = true;
+    setEditing(true);
+    setEditStatus("");
+    setAppliedCopy("");
+    try {
+      await operation();
+      return true;
+    } catch (error) {
+      setEditStatus(error instanceof ProjectEditError ? error.message : failure);
+      return false;
+    } finally {
+      editLock.current = false;
+      setEditing(false);
+    }
+  }
+
+  function apply() {
+    const patch = selection.patch;
+    if (!patch || !compared?.accepted) return;
+    void persistCopy(patch, true);
+  }
+
+  function persistCopy(patch: CopyPatch, fromSelection = false) {
+    return editProject(async () => {
+      let saved: Awaited<ReturnType<typeof applyCopyPatch>>;
+      try {
+        saved = await applyCopyPatch(patch);
+      } catch (error) {
+        if (error instanceof ProjectEditError) {
+          const latest = await readProjectRecord(project.id);
+          if (latest) setRecord(latest);
+          setSelection((previous) => previous.patch === patch ? { screenId: previous.screenId } : previous);
+        }
+        throw error;
+      }
+      setRecord(saved.record);
+      if (fromSelection) setSavedElement({ versionId: saved.location.versionId, elementId: patch.target.elementId });
+      setSelection((previous) => {
+        if (previous.screenId !== patch.target.screenId) return previous;
+        if (!fromSelection || !previous.element || previous.element.id !== patch.target.elementId) return { screenId: previous.screenId };
+        return { ...previous, patch: undefined, element: {
+          ...previous.element, text: saved.text, source: saved.location, context: "", keyboard: false,
+        } };
+      });
+      setComparison(null);
+      setAppliedCopy(saved.text);
+    }, "저장하지 못했습니다. 작업 사본은 변경되지 않았습니다.");
+  }
+
+  function undo() {
+    if (!undoTarget) return;
+    if (teamEditing) {
+      void editProject(async () => {
+        try { await teamEditing.undo(undoTarget.id); }
+        catch (error) { throw new ProjectEditError(error instanceof Error ? error.message : "되돌리기에 실패했습니다."); }
+        clearRevision();
+        setEditStatus("공유 작업본을 되돌렸습니다.");
+      }, "되돌리기를 저장하지 못했습니다.");
+      return;
+    }
+    void editProject(async () => {
+      const restored = await undoCopyPatch(project.id, undoTarget.id);
+      setRecord(restored);
+      setSavedElement(null);
+      closeElement();
+      setComparison(null);
+      clearRevision();
+      if (undoTarget.reviewItemId) await syncHistory(restored, "작업본 되돌림");
+      else setEditStatus("마지막 변경을 되돌리고 저장했습니다.");
+    }, "되돌리기를 저장하지 못했습니다.");
+  }
+
+  function download() {
+    void editProject(async () => {
+      const { zip, name } = await exportWorkingZip(project.id);
+      const url = URL.createObjectURL(zip);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      setEditStatus("저장된 작업 사본으로 ZIP을 만들었습니다.");
+    }, "수정본 ZIP을 만들지 못했습니다. 다시 시도해 주세요.");
+  }
+
+  function togglePanel(side: "navigation" | "review") {
+    if (mobile) {
+      setDrawer((open) => open === side ? null : side);
+      return;
+    }
+    const panel = side === "navigation" ? nav.current : review.current;
+    if (panel?.isCollapsed()) panel.expand();
+    else panel?.collapse();
+  }
+
+  function openEvidence(edge: CodeLink) {
+    setReviewFocus(null);
+    setEvidenceEdge(edge);
+    if (mobile) setDrawer("review");
+    else review.current?.expand();
+  }
+
+  function openFrameReview(screenId: ScreenId) {
+    if (!reviewItems?.has(screenId)) return;
+    openScreen({ screenId }, { focus: false });
+    setReviewFocus({ screenId });
+    if (mobile) setDrawer("review");
+    else review.current?.expand();
+  }
+
+  async function saveInspection(index: number, result: FlowInspectionResult) {
+    if (team) {
+      setTeamInspections((previous) => ({ ...previous, [index]: result }));
+      setInspectionAttempt(null);
+      return;
+    }
+    try {
+      const saved = await updateProjectRecord(project.id, (current) => ({
+        ...current, flowInspections: { ...current.flowInspections, [index]: result },
+      }));
+      setRecord((current) => ({ ...current, flowInspections: saved.flowInspections }));
+      setInspectionAttempt(null);
+    } catch {
+      setInspectionAttempt({ index, status: "done", result, unsaved: true });
+    }
+  }
+
+  async function retryInspectionSave() {
+    if (inspection?.status !== "done" || !inspection.unsaved || inspecting.current) return;
+    inspecting.current = true;
+    setInspectionAttempt({ index: inspection.index, status: "running" });
+    try { await saveInspection(inspection.index, inspection.result); }
+    finally { inspecting.current = false; }
+  }
+
+  async function inspectFlow() {
+    if (typeof journeyIndex !== "number" || !journey || inspecting.current) return;
+    const index = journeyIndex;
+    inspecting.current = true;
+    setReviewFocus(null);
+    clearRevision();
+    setInspectionAttempt({ index, status: "running" });
+    if (mobile) setDrawer("review");
+    else review.current?.expand();
+    try {
+      const { buildInspectionInput } = await import("../lib/inspection-input");
+      const input = await buildInspectionInput(record, { index });
+      if (!input) throw new Error("선택한 흐름을 읽을 수 없습니다.");
+      const response = await fetch("/api/inspection/flow", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input), signal: AbortSignal.timeout(62_000),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "검사 요청을 완료하지 못했습니다.");
+      await saveInspection(index, result as FlowInspectionResult);
+    } catch (error) {
+      const message = error instanceof Error && error.name === "TimeoutError" ? "검사 대기 시간이 초과되었습니다."
+        : error instanceof Error && /[가-힣]/.test(error.message) ? error.message : "검사 요청을 완료하지 못했습니다.";
+      setInspectionAttempt({ index, status: "failed", message });
+    } finally {
+      inspecting.current = false;
+    }
+  }
+
+  async function generateRevision(index: number, screenId: ScreenId) {
+    if (typeof journeyIndex !== "number" || inspection?.status !== "done") return;
+    const observation = inspection.result.observations[index];
+    const screen = analysis?.graph.screens.find(({ id }) => id === screenId);
+    if (!observation || !screen) return;
+    revisionRequest.current?.abort();
+    const request = new AbortController();
+    revisionRequest.current = request;
+    const target = { flow: journeyIndex, index, screenId };
+    const baseWorkVersion = teamEditing?.version;
+    setRevision({ ...target, status: "generating" });
+    try {
+      const { prepareReviewRevision } = await import("../lib/review-revision-input");
+      const prepared = await prepareReviewRevision(record, journeyIndex, observation, screen.path);
+      if (!prepared) throw new ProjectEditError("현재 작업본에서 검사 근거를 확인할 수 없어 수정안을 만들 수 없습니다.");
+      const response = await fetch("/api/inspection/revision", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(prepared.input),
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]),
+      });
+      const answer = await response.json();
+      if (!response.ok) throw new ProjectEditError(answer.error ?? "AI 수정안을 생성하지 못했습니다.");
+      if (answer.kind === "insufficient") {
+        if (!request.signal.aborted) setRevision({ ...target, status: "message", message: "수정안 생성 불가 · " + answer.reason });
+        return;
+      }
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([journeyIndex, index, observation])));
+      const itemId = "review:" + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const proposal: ReviewRevision = {
+        id: crypto.randomUUID(), projectId: project.id, itemId, reason: answer.reason, edits: answer.edits,
+      };
+      const patched = await previewReviewRevision(record, proposal);
+      const { previewDocument } = await import("../lib/preview-document");
+      const line = prepared.regionLine;
+      let newLine = line;
+      if (line !== undefined) for (const edit of [...proposal.edits].sort((a, b) => a.startLine - b.startLine)) {
+        if (edit.path !== screen.path || edit.startLine > line) continue;
+        const afterLines = edit.after.split("\n").length;
+        newLine! += line <= edit.endLine ? Math.min(line - edit.startLine, afterLines - 1) - (line - edit.startLine)
+          : afterLines - (edit.endLine - edit.startLine + 1);
+      }
+      const [before, after] = await Promise.all([
+        previewDocument(record, screen.path, "", "", { line }),
+        previewDocument(patched, screen.path, "", "", { line: newLine }),
+      ]);
+      if (!request.signal.aborted) setRevision({ ...target, status: "ready", baseWorkVersion, comparison: { revision: proposal, before: before.markup, after: after.markup } });
+    } catch (error) {
+      if (request.signal.aborted) return;
+      setRevision({ ...target, status: "message", message: error instanceof ProjectEditError
+        ? error.message : "수정안 또는 화면 조각을 만들지 못했습니다. 다시 시도해 주세요." });
+    } finally {
+      if (revisionRequest.current === request) revisionRequest.current = null;
+    }
+  }
+
+  async function syncHistory(saved: SavedProject, status: string) {
+    try {
+      const synced = await sendReviewHistory(project.id, saved.pendingReviewHistory ?? []);
+      if (synced) setRecord((current) => ({ ...current, pendingReviewHistory: synced.pendingReviewHistory }));
+      const pending = (synced ?? saved).pendingReviewHistory?.length;
+      setEditStatus(status + (pending ? " · 이력 기록 실패" : " · 이력 기록됨"));
+    } catch {
+      setEditStatus(status + " · 이력 기록 실패");
+    }
+  }
+
+  function applyRevision() {
+    if (revision?.status !== "ready" || revision.flow !== journeyIndex) return;
+    const proposal = revision.comparison.revision;
+    if (teamEditing) {
+      void editProject(async () => {
+        try { await teamEditing.apply(proposal, revision.baseWorkVersion ?? ""); }
+        catch (error) { throw new ProjectEditError(error instanceof Error ? error.message : "작업본 적용에 실패했습니다."); }
+        clearRevision();
+        setEditStatus("팀 작업본에 적용했습니다.");
+      }, "팀 작업본 적용에 실패했습니다.");
+      return;
+    }
+    void editProject(async () => {
+      let saved: SavedProject;
+      try { saved = await applyReviewRevision(proposal); }
+      catch (error) {
+        if (error instanceof ProjectEditError) setRevision({ flow: revision.flow, index: revision.index, screenId: revision.screenId,
+          status: "message", message: error.message });
+        throw error;
+      }
+      setRecord(saved);
+      clearRevision();
+      closeElement();
+      await syncHistory(saved, "작업본 적용됨");
+    }, "작업본 적용에 실패했습니다.");
+  }
+
+  function revisionAction(index: number) {
+    const entry = [...(reviewItems ?? [])].find(([, items]) => items.some((item) => item.index === index));
+    if (!entry) return null;
+    const [screenId] = entry;
+    const current = revision?.index === index ? revision : null;
+    return <div className="review-revision-request">
+      <button type="button" className="import-secondary" disabled={editing || revision?.status === "generating"}
+        onClick={() => void generateRevision(index, screenId)}>{current?.status === "ready" ? "수정안 다시 만들기" : "수정안 만들기"}</button>
+      {current && <p role="status">{current.status === "generating" ? "수정안을 만드는 중입니다." :
+        current.status === "ready" ? "수정안이 준비됐습니다. 캔버스의 검토 마커를 열어 비교하세요." : current.message}</p>}
+    </div>;
+  }
+
+  const focusedItems = reviewFocus && reviewItems?.get(reviewFocus.screenId);
+  const flowInspection = inspection
+    ? <FlowInspection state={inspection} retry={() => void inspectFlow()}
+      retrySave={() => void retryInspectionSave()}
+      focusRequest={focusedItems && reviewFocus ? reviewFocus : null} items={focusedItems || undefined}
+      canFocus={mobile ? drawer === "review" : rightOpen} clearFocus={() => setReviewFocus(null)} revisionAction={revisionAction} /> : undefined;
+  const evidence = analysis && <JourneyEvidence graph={analysis.graph} edge={evidenceEdge}
+    close={() => setEvidenceEdge(null)} select={openEvidence} screen={selection.screenId} />;
+
+  if (journeyIndex === "summary") {
+    const journeys = analysis?.journeys ?? [];
+    return (
+      <div className="journey-overview">
+        <header className="topbar">
+          <div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div>
+          <ChevronRight className="breadcrumb-arrow" size={15} />
+          <span className="project-name">{project.name}</span>
+        </header>
+        <main className="journey-overview-body">
+          {team && <><Link className="sample-link start-back" href="/teams">팀 프로젝트 목록</Link>
+            <TeamProjectAccess member={team.member} code={team.code} /></>}
+          <h1>발견한 흐름</h1>
+          {journeys.length ? <ul className="journey-overview-list">
+            {journeys.map((item, index) => (
+              <li key={index}>
+                <button className="journey-overview-flow" type="button" onClick={() => showJourney(index)}>
+                  <span className="journey-overview-meta"><strong>{item.name}</strong><span>{item.steps.length}단계</span></span>
+                  <span className="journey-overview-steps">
+                    {item.steps.map(({ screen, label }, step) => (
+                      <Fragment key={screen}>
+                        {step > 0 && <span className="journey-overview-arrow" aria-hidden="true">→</span>}
+                        <span>{label}</span>
+                      </Fragment>
+                    ))}
+                  </span>
+                  <ChevronRight size={17} className="journey-overview-open" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul> : <p className="journey-overview-empty">확인된 흐름 없음</p>}
+          <button className="import-secondary" type="button" onClick={() => showJourney(null)}>전체 페이지 보기</button>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="workspace" onKeyDown={(event) => {
+      if (event.key === "Escape" && mobile) setDrawer(null);
+    }}>
+      <header className="topbar">
+        <div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div>
+        <ChevronRight className="breadcrumb-arrow" size={15} />
+        <span className="project-name">{project.name}</span>
+
+        <div className="top-actions">
+          {!team && <div className="working-actions">
+            {!!record.pendingReviewHistory?.length && <button type="button" className="import-secondary" disabled={editing}
+              onClick={() => void editProject(() => syncHistory(record, "작업본 저장됨"), "이력 기록에 실패했습니다.")}>이력만 다시 기록</button>}
+            <button className="import-secondary" type="button" disabled={editing || !undoTarget} onClick={undo}>되돌리기</button>
+            <button className="import-secondary" type="button" disabled={editing} onClick={download}>수정본 ZIP 받기</button>
+          </div>}
+          <Link className="sample-link" href={team ? "/teams" : "/personal"}>{team ? "팀 프로젝트 목록" : "프로젝트 가져오기"}</Link>
+          <span className="tool-divider" />
+          <button className="icon-button" type="button" onClick={() => togglePanel("navigation")}
+            aria-label="프로젝트 탐색 패널" aria-expanded={mobile ? drawer === "navigation" : leftOpen} title="프로젝트 탐색 패널"><PanelLeft size={18} /></button>
+          <button className="icon-button" type="button" onClick={() => togglePanel("review")}
+            aria-label="상세 검토 패널" aria-expanded={mobile ? drawer === "review" : rightOpen} title="상세 검토 패널"><PanelRight size={18} /></button>
+        </div>
+      </header>
+      <Group className="workspace-group" orientation="horizontal">
+        {!mobile && [
+          <Panel key="navigation" id="navigation" panelRef={nav} defaultSize={252} minSize={208} maxSize={390}
+            collapsible groupResizeBehavior="preserve-pixel-size" onResize={({ inPixels }) => setLeftOpen(inPixels > 0)}>
+            <Navigation project={project} selection={selection} collapsed={!leftOpen} pick={openScreen} />
+          </Panel>,
+          <Separator key="left-separator" className="panel-separator" aria-label="프로젝트 탐색 패널 크기 조절" />,
+        ]}
+        <Panel key="canvas" id="journey" minSize={mobile ? 0 : 360}>
+          <main className="canvas-layout">
+            <header className="canvas-header">
+              <div><span className="canvas-kicker"><GitFork size={15} /> 프로젝트 미리보기</span><h1>{project.screens.find(({ id }) => id === selection.screenId)?.title}</h1></div>
+              <div className="canvas-actions">
+                <button type="button" className="import-secondary journey-summary-link" onClick={showSummary}>동선 요약</button>
+                {team && <TeamCommentMode />}
+                {teamEditing ? <TeamEditingControls editing={teamEditing} undo={undo} undoDisabled={editing || !undoTarget} /> : <div className="preview-mode" role="group" aria-label="미리보기 모드">
+                  <button type="button" aria-pressed={!selectionMode} onClick={() => {
+                    setSelectionMode(false);
+                    closeElement();
+                  }}>동작 모드</button>
+                  <button type="button" aria-pressed={selectionMode} onClick={() => setSelectionMode(true)}>선택 모드</button>
+                </div>}
+                <span className="screen-count">열린 화면 {visibleFrames.length}개</span>
+              </div>
+            </header>
+            {analysis && <div className="journey-toolbar">
+              <div className="journey-tabs" role="group" aria-label="사용자 흐름">
+                {analysis.journeys.map((item, index) => <button key={index} type="button" aria-pressed={index === journeyIndex}
+                  onClick={() => showJourney(index)}>{item.name}</button>)}
+                <button type="button" aria-pressed={journeyIndex === null} onClick={() => showJourney(null)}>전체 페이지</button>
+              </div>
+              <span className="journey-origin">{analysis.status === "ai" ? "코드에서 확인 · AI 분류" : "코드에서 확인 · 기본 분류"}</span>
+              <button type="button" className="import-secondary" onClick={autoArrange}>자동 정렬</button>
+              {journey && <button type="button" className="import-primary flow-inspect-action"
+                disabled={inspectionAttempt?.status === "running"} onClick={() => void inspectFlow()}>이 흐름 검사</button>}
+            </div>}
+            <div className="canvas-surface" ref={setCanvasBoundary}>
+              <JourneyCanvas record={record} frames={visibleFrames} selectedId={selection.screenId} focusRequest={focusRequest}
+                initialViewport={initialViewport} savePositions={(framePositions) => persistCanvas({ framePositions })}
+                saveViewport={persistViewport} codeLinks={codeLinks} stageLabels={stageLabels} openEvidence={openEvidence}
+                reviewItems={reviewItems} openFrameReview={openFrameReview}
+                reviewComparison={revision?.status === "ready" && revision.flow === journeyIndex ? revision : undefined}
+                applyRevision={applyRevision}
+                reviewApplyBlock={teamEditing && revision?.status === "ready"
+                  ? revision.baseWorkVersion !== teamEditing.version ? "공유 작업본이 바뀌었습니다. 수정안을 다시 만들어 주세요."
+                    : !teamEditing.canEdit ? "편집권을 가져온 뒤 적용할 수 있습니다." : undefined
+                  : undefined}
+                focus={(screenId) => openScreen({ screenId })}
+                links={links} reportLinks={(screenId, paths) => setLinks((previous) => ({ ...previous, [screenId]: paths }))}
+                select={(screenId) => openScreen({ screenId }, { focus: false })} navigate={navigate}
+                selectionMode={selectionMode} pickedId={selection.element?.id ?? null} patch={selection.patch}
+                editing={editing} onApplyFinding={team ? undefined : persistCopy}
+                onComparisonResult={(patch, accepted) => setComparison({ patch, accepted })}
+                onPick={pickElement} onRect={updateElementRect} onDismiss={closeElement}
+                move={(positions) => {
+                  if (analysis) setManualPositions((previous) => ({ ...previous, ...positions }));
+                  else setFrames((open) => open.map((frame) => {
+                    const position = positions[frame.screenId];
+                    return position ? { ...frame, position } : frame;
+                  }));
+                }} />
+              {!team && selection.element && target && canvasBoundary && (
+                <ElementCard key={`${selection.screenId}:${selection.element.id}:${target.versionId}`} element={selection.element}
+                  path={elementFile?.path ?? ""} boundary={canvasBoundary} onClose={closeElement}
+                  target={target} comparing={!!compared?.accepted}
+                  edit={{ busy: editing, saved: savedElement?.versionId === target.versionId &&
+                    savedElement.elementId === target.elementId, pending: !!selection.patch && !compared, apply }}
+                  onCompare={(patch) => {
+                    setSelection((previous) =>
+                      previous.screenId === target.screenId && previous.element?.id === target.elementId
+                        ? { ...previous, patch: patch ?? undefined }
+                        : previous);
+                  }} />
+              )}
+            </div>
+            <footer className="canvas-footer"><span role="status">
+              {appliedCopy ? <span className="canvas-save-receipt"><Check size={14} aria-hidden="true" /> 작업 사본에 저장됨
+                <span title={appliedCopy}>{appliedCopy.length > 45 ? `${appliedCopy.slice(0, 45)}…` : appliedCopy}</span>
+              </span> : editing ? "작업 처리 중…" : compareError || editStatus || (record.pendingReviewHistory?.length ? "작업본 저장됨 · 이력 기록 실패" : "") || (canvasSaveIssue
+                ? "캔버스 배치를 저장하지 못했습니다." : saveIssue ? "열린 화면과 선택을 저장하지 못했습니다." : "격리된 정적 미리보기")}
+            </span><CanvasHint /></footer>
+          </main>
+        </Panel>
+        {!mobile && [
+          <Separator key="right-separator" className="panel-separator" aria-label="상세 검토 패널 크기 조절" />,
+          <Panel key="review" id="review" panelRef={review} defaultSize={300} minSize={252} maxSize={425}
+            collapsible groupResizeBehavior="preserve-pixel-size" onResize={({ inPixels }) => setRightOpen(inPixels > 0)}>
+            <Review project={project} selection={selection} evidence={evidence} flowInspection={flowInspection} team={!!team} collapsed={!rightOpen} />
+          </Panel>,
+        ]}
+      </Group>
+      {mobile && drawer && (
+        <div className={`drawer drawer-${drawer}`}>
+          {drawer === "navigation"
+            ? <Navigation project={project} selection={selection} pick={(next) => {
+                openScreen(next); setDrawer(null);
+              }} />
+            : <Review project={project} selection={selection} evidence={evidence} flowInspection={flowInspection} team={!!team} />}
+        </div>
+      )}
+    </div>
+  );
+}

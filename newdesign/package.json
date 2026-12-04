@@ -1,0 +1,47 @@
+{
+  "name": "lighter-m1",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "next typegen && tsc --noEmit",
+    "evidence:seed": "node --conditions=react-server scripts/evidence.mjs seed",
+    "evidence:search": "node --conditions=react-server scripts/evidence.mjs search",
+    "evidence:test": "node --conditions=react-server --test scripts/evidence.test.mjs"
+  },
+  "dependencies": {
+    "@floating-ui/react": "0.27.20",
+    "@neondatabase/serverless": "1.2.2",
+    "@next/env": "16.5.0",
+    "@xyflow/react": "13.0.3",
+    "@zip.js/zip.js": "^2.25.1",
+    "acorn": "^8.19.0",
+    "better-sqlite3": "12.11.1",
+    "js-interpreter": "^6.0.2",
+    "lucide-react": "1.87.0",
+    "next": "16.5.0",
+    "parse5": "^8.1.1",
+    "postcss-value-parser": "^4.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-resizable-panels": "4.27.0",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@next/eslint-plugin-next": "16.5.0",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

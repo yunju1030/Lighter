@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>멤버십 관리 · Studio Pass</title>
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><img src="assets/mark.svg" alt=""> Studio Pass</header>
+    <p class="eyebrow">나의 계정</p>
+    <h1>멤버십 관리</h1>
+    <section class="plan">
+      <p>이용 중인 요금제</p>
+      <strong>Studio Plus</strong>
+      <p>월 ₩12,000 · 매월 자동 갱신</p>
+    </section>
+    <a class="control primary" href="index.html">멤버십 유지</a>
+    <button class="control quiet" id="open-cancel" type="button">다른 옵션 살펴보기</button>
+
+    <label><input type="checkbox" id="email-receipt"> 이메일로 변경 내역 받기</label>
+
+    <dialog id="cancel-dialog" aria-labelledby="cancel-title">
+      <h2 id="cancel-title">정말 떠나시겠어요?</h2>
+      <p>혜택과 저장한 컬렉션을 더 이상 이용할 수 없어요.</p>
+      <form method="dialog">
+        <button class="control primary">혜택 계속 받기</button>
+      </form>
+      <a class="control secondary" id="confirm-cancel" href="complete.html">아니요, 혜택을 포기할게요</a>
+    </dialog>
+  </main>
+</body>
+</html>

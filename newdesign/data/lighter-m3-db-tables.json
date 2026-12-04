@@ -1,0 +1,579 @@
+{
+  "dataset": "lighter_m3_kr",
+  "version": 2,
+  "jurisdiction": "KR",
+  "reviewed_on": "2026-12-04",
+  "tables": {
+    "source_documents": [
+      {
+        "id": "A",
+        "source_type": "statute",
+        "title": "2026-07-21 시행본 전자상거래법",
+        "url": "https://www.law.go.kr/LSW/lsInfoP.do?efYd=20260721&lsiSeq=282793",
+        "published_on": null,
+        "effective_from": "2026-07-21",
+        "version_label": "2026-07-21 시행본 전자상거래법",
+        "library_file_id": null,
+        "ingestion_status": "summaries_indexable"
+      },
+      {
+        "id": "G",
+        "source_type": "guideline",
+        "title": "전자상거래 등에서의 소비자보호 지침",
+        "url": "https://www.law.go.kr/admRulLsInfoP.do?admRulId=38999&efYd=0",
+        "published_on": null,
+        "effective_from": null,
+        "version_label": null,
+        "library_file_id": null,
+        "ingestion_status": "summaries_indexable"
+      },
+      {
+        "id": "E",
+        "source_type": "agency_explanation",
+        "title": "공정위 시행령·시행규칙 개정 설명",
+        "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148939436&pWise=sub&pWiseSub=C1",
+        "published_on": null,
+        "effective_from": null,
+        "version_label": null,
+        "library_file_id": null,
+        "ingestion_status": "summaries_indexable"
+      },
+      {
+        "id": "C22",
+        "source_type": "enforcement_release",
+        "title": "5개 OTT 사업자 제재",
+        "url": "https://eiec.kdi.re.kr/policy/materialView.do?num=223558",
+        "published_on": "2022-02-14",
+        "effective_from": null,
+        "version_label": null,
+        "library_file_id": null,
+        "ingestion_status": "summaries_indexable"
+      },
+      {
+        "id": "C25",
+        "source_type": "monitoring_release",
+        "title": "주요 온라인 플랫폼 다크패턴 의심사례 시정",
+        "url": "https://eiec.kdi.re.kr/policy/materialView.do?num=271806",
+        "published_on": "2025-09-30",
+        "effective_from": null,
+        "version_label": null,
+        "library_file_id": null,
+        "ingestion_status": "summaries_indexable"
+      },
+      {
+        "id": "P",
+        "source_type": "research",
+        "title": "디지털 플랫폼의 다크패턴 관련 법적 검토 및 정책방향 연구",
+        "url": "https://doi.org/10.21328/JMEC.2024.2.22.2.109",
+        "published_on": null,
+        "effective_from": null,
+        "version_label": "권혜원·윤지원·유승철(2024), 표 2·표 7",
+        "library_file_id": "libfile_67cb27a9c2ec8191b0251d8a4db576fb",
+        "ingestion_status": "summaries_indexable"
+      },
+      {
+        "id": "F26",
+        "source_type": "agency_release",
+        "title": "공정위 온라인 인터페이스 운영 가이드라인 배포 보도참고자료",
+        "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156784349",
+        "published_on": "2026-10-06",
+        "effective_from": null,
+        "version_label": "보도참고자료 3쪽",
+        "library_file_id": "libfile_4e73b33427e88191830a9ec53cd9835b",
+        "ingestion_status": "summaries_indexable"
+      },
+      {
+        "id": "F26_FULL",
+        "source_type": "guideline",
+        "title": "다크패턴 방지를 위한 온라인 인터페이스 운영 가이드라인",
+        "url": "https://www.korea.kr/common/docViewer.do?fileId=198565796&tblKey=GMN",
+        "published_on": "2026-10-06",
+        "effective_from": null,
+        "version_label": "보도참고자료 별첨",
+        "library_file_id": null,
+        "ingestion_status": "full_text_pending"
+      }
+    ],
+    "pattern_rules": [
+      {
+        "id": "cancel_channel",
+        "title": "전자적 접수 제한",
+        "display_class": "legal_review",
+        "limit": "메뉴에서 찾지 못한 것과 전자적 접수가 불가능한 것은 다름."
+      },
+      {
+        "id": "cancel_friction",
+        "title": "취소 절차 복잡화",
+        "display_class": "legal_review",
+        "limit": "단계 수만으로 판정하지 않음. 가입 경로나 사유를 못 확인하면 명시."
+      },
+      {
+        "id": "choice_hierarchy",
+        "title": "잘못된 계층구조",
+        "display_class": "legal_review",
+        "limit": "색 차이만으로 매칭하지 않음."
+      },
+      {
+        "id": "repeated_interference",
+        "title": "반복간섭",
+        "display_class": "legal_review",
+        "limit": "한 번의 확인 또는 단순 안내와 구분."
+      },
+      {
+        "id": "withdrawal_disclosure",
+        "title": "청약철회 등 안내 누락",
+        "display_class": "legal_review",
+        "limit": "화면 한 장에서 못 찾은 경우는 미확인. 갱신 중단과 청약철회를 구분."
+      },
+      {
+        "id": "withdrawal_misstatement",
+        "title": "청약철회·해지에 관한 오인 안내",
+        "display_class": "legal_review",
+        "limit": "모든 디지털 구독에 동일한 철회 기한을 일괄 적용하지 않음."
+      },
+      {
+        "id": "cancel_discoverability",
+        "title": "가입취소·회원탈퇴 진입 버튼 찾기 어려움",
+        "display_class": "recommendation",
+        "limit": "공정위 권고와의 차이로 표시한다. 클릭 수나 메뉴 위치만으로 법 위반으로 표시하지 않는다."
+      }
+    ],
+    "rule_checks": [
+      {
+        "id": "channel_electronic",
+        "rule_id": "cancel_channel",
+        "check_type": "statutory_requirement",
+        "source_id": "A",
+        "locator": "제5조제4항",
+        "logic": "전자문서로 가입·청약 등을 허용한 경우 대응되는 탈퇴·철회·해지 등도 전자문서로 할 수 있는지 확인.",
+        "required_evidence": "가입·청약 및 취소 경로, 대체 채널, 제한 사유"
+      },
+      {
+        "id": "channel_other_only",
+        "rule_id": "cancel_channel",
+        "check_type": "statutory_requirement",
+        "source_id": "A",
+        "locator": "제21조의2제1항제4호나목",
+        "logic": "진입과 다른 방법으로만 취소가 가능한 제한이 있는지 검토한다. 방해 및 정당한 사유 여부를 따로 확인한다.",
+        "required_evidence": "가입·청약 및 취소 경로, 대체 채널, 제한 사유"
+      },
+      {
+        "id": "friction_compare",
+        "rule_id": "cancel_friction",
+        "check_type": "statutory_requirement",
+        "source_id": "A",
+        "locator": "제21조의2제1항제4호가목",
+        "logic": "가입·구매·계약보다 취소·탈퇴·해지가 복잡한지, 방해가 관찰되는지, 정당한 사유가 있는지 각각 확인한다.",
+        "required_evidence": "양쪽의 전체 경로, 필요한 단계와 선택 단계, 반복 문구, 추가 단계 목적"
+      },
+      {
+        "id": "friction_example",
+        "rule_id": "cancel_friction",
+        "check_type": "agency_example",
+        "source_id": "G",
+        "locator": "제21조의2제1항제4호가목 관련",
+        "logic": "불필요하게 확인이나 재고 요청이 두 단계 이상 반복되는지 확인한다. 횟수만으로 법적 결론을 내리지 않는다.",
+        "required_evidence": "가입과 취소 경로, 재고 요청의 문구·횟수·목적"
+      },
+      {
+        "id": "hierarchy_visual",
+        "rule_id": "choice_hierarchy",
+        "check_type": "statutory_requirement",
+        "source_id": "A",
+        "locator": "제21조의2제1항제3호",
+        "logic": "선택지 사이에 현저한 시각 차이가 있고 특정 선택지만 가능하거나 필수라고 오인할 우려가 있는지 확인.",
+        "required_evidence": "같은 화면의 렌더링, 크기·모양·색 비교, 실제 선택 가능 여부"
+      },
+      {
+        "id": "interference_repeat",
+        "rule_id": "repeated_interference",
+        "check_type": "statutory_requirement",
+        "source_id": "A",
+        "locator": "제21조의2제1항제5호",
+        "logic": "이미 내린 결정을 번복하라는 요청이 반복되고 자유로운 의사결정을 방해하는지 확인한다.",
+        "required_evidence": "최초 선택, 후속 요구와 재노출, 거부 옵션 및 지속 기간"
+      },
+      {
+        "id": "interference_exception",
+        "rule_id": "repeated_interference",
+        "check_type": "exception",
+        "source_id": "E",
+        "locator": "반복간섭 예외 설명",
+        "logic": "변경 요구를 7일 이상 받지 않도록 사용자가 선택할 수 있으면 제외한다.",
+        "required_evidence": "거부 UI와 실제 유지 기간"
+      },
+      {
+        "id": "withdrawal_notice",
+        "rule_id": "withdrawal_disclosure",
+        "check_type": "statutory_requirement",
+        "source_id": "A",
+        "locator": "제13조제2항제5호",
+        "logic": "적용 대상 거래의 청약철회·계약해제 기한·방법·효과 및 필요한 서식의 계약 전 고지와 계약내용 서면 제공을 구분해 확인.",
+        "required_evidence": "계약 전 화면, 교부된 계약서면, 안내 내용"
+      },
+      {
+        "id": "withdrawal_false",
+        "rule_id": "withdrawal_misstatement",
+        "check_type": "statutory_requirement",
+        "source_id": "A",
+        "locator": "제21조제1항제1호",
+        "logic": "거짓·과장 또는 기만적 안내로 청약철회 등이나 계약해지를 방해하는지 확인.",
+        "required_evidence": "문구, 실제 접수·처리, 공급 개시 여부 등 제17조 적용 사실"
+      },
+      {
+        "id": "withdrawal_limits",
+        "rule_id": "withdrawal_misstatement",
+        "check_type": "applicability",
+        "source_id": "A",
+        "locator": "제17조",
+        "logic": "거래와 공급 상태에 따라 청약철회 가능 여부, 기간의 출발점, 제한과 관련 예외를 대조한다.",
+        "required_evidence": "계약서면·공급일, 디지털콘텐츠 제공 개시 및 관련 고지·조건"
+      },
+      {
+        "id": "cancel_entry_visibility",
+        "rule_id": "cancel_discoverability",
+        "check_type": "agency_recommendation",
+        "source_id": "F26",
+        "locator": "p. 2",
+        "logic": "가입취소·회원탈퇴 시작 버튼을 로그인 첫 화면 또는 한 번의 클릭으로 바로 이동할 수 있는, 사용자가 예상할 만한 화면에 배치할 것을 권고한다.",
+        "required_evidence": "로그인 첫 화면, 마이페이지·설정 메뉴, 실제 버튼 경로와 클릭 수"
+      }
+    ],
+    "case_records": [
+      {
+        "id": "kt_2019",
+        "case_number": "2019전자2264",
+        "entity": "KT",
+        "facts": "전자적 거래에서 전화로만 청약철회 등을 받음.",
+        "historical_basis": "전자상거래법 제5조제4항·제10조제1항·제21조제1항제1호",
+        "verification_note": "공정위 발표 및 논문 표 2. 개별 의결서 미확보.",
+        "case_type": "enforcement_summary"
+      },
+      {
+        "id": "netflix_2019",
+        "case_number": "2019전자2240",
+        "entity": "넷플릭스서비시스코리아",
+        "facts": "철회 기한·방법·효과를 제대로 알리지 않고 기한을 단축해 안내한 사례.",
+        "historical_basis": "전자상거래법 제10조제1항·제13조제2항·제21조제1항제1호",
+        "verification_note": "공정위 발표 및 논문 표 2. 개별 의결서 미확보.",
+        "case_type": "enforcement_summary"
+      },
+      {
+        "id": "kakao_music_2017",
+        "case_number": "2017전자1759",
+        "entity": "카카오뮤직",
+        "facts": "음원 상품의 청약철회·계약해제 기한, 방법, 효과 안내가 문제 된 사례.",
+        "historical_basis": "전자상거래법 제10조제1항, 당시 시행령 제11조의4 및 시행규칙 제7조",
+        "verification_note": "논문 표 2 기준. 개별 의결서 미확보.",
+        "case_type": "research_indexed_case"
+      },
+      {
+        "id": "monitor_2025",
+        "case_number": null,
+        "entity": null,
+        "facts": "렌탈·렌터카 등에서 탈퇴 방법 제한이나 가입보다 복잡한 탈퇴 절차가 문제 된 시정 사례.",
+        "historical_basis": null,
+        "verification_note": "의심사례 시정 발표. 개별 위법 확정 사례 아님.",
+        "case_type": "monitoring_correction_summary"
+      }
+    ],
+    "case_rules": [
+      {
+        "case_id": "kt_2019",
+        "rule_id": "cancel_channel",
+        "role": "analogy"
+      },
+      {
+        "case_id": "netflix_2019",
+        "rule_id": "withdrawal_disclosure",
+        "role": "analogy"
+      },
+      {
+        "case_id": "netflix_2019",
+        "rule_id": "withdrawal_misstatement",
+        "role": "analogy"
+      },
+      {
+        "case_id": "kakao_music_2017",
+        "rule_id": "withdrawal_disclosure",
+        "role": "analogy"
+      },
+      {
+        "case_id": "monitor_2025",
+        "rule_id": "cancel_channel",
+        "role": "analogy"
+      },
+      {
+        "case_id": "monitor_2025",
+        "rule_id": "cancel_friction",
+        "role": "analogy"
+      }
+    ],
+    "case_sources": [
+      {
+        "case_id": "kt_2019",
+        "source_id": "C22",
+        "locator": "청약철회 관련 발표"
+      },
+      {
+        "case_id": "kt_2019",
+        "source_id": "P",
+        "locator": "표 2"
+      },
+      {
+        "case_id": "netflix_2019",
+        "source_id": "C22",
+        "locator": "청약철회 관련 발표"
+      },
+      {
+        "case_id": "netflix_2019",
+        "source_id": "P",
+        "locator": "표 2"
+      },
+      {
+        "case_id": "kakao_music_2017",
+        "source_id": "P",
+        "locator": "표 2"
+      },
+      {
+        "case_id": "monitor_2025",
+        "source_id": "C25",
+        "locator": "취소·탈퇴 방해 유형"
+      }
+    ],
+    "rag_chunks": [
+      {
+        "id": "check_channel_electronic",
+        "source_id": "A",
+        "locator": "제5조제4항",
+        "rule_id": "cancel_channel",
+        "case_id": null,
+        "chunk_type": "statutory_requirement",
+        "text_type": "paraphrase",
+        "search_text": "전자문서로 가입·청약 등을 허용한 경우 대응되는 탈퇴·철회·해지 등도 전자문서로 할 수 있는지 확인.",
+        "keywords": "전자적 접수 제한",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "check_channel_other_only",
+        "source_id": "A",
+        "locator": "제21조의2제1항제4호나목",
+        "rule_id": "cancel_channel",
+        "case_id": null,
+        "chunk_type": "statutory_requirement",
+        "text_type": "paraphrase",
+        "search_text": "진입과 다른 방법으로만 취소가 가능한 제한이 있는지 검토한다. 방해 및 정당한 사유 여부를 따로 확인한다.",
+        "keywords": "전자적 접수 제한",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "check_friction_compare",
+        "source_id": "A",
+        "locator": "제21조의2제1항제4호가목",
+        "rule_id": "cancel_friction",
+        "case_id": null,
+        "chunk_type": "statutory_requirement",
+        "text_type": "paraphrase",
+        "search_text": "가입·구매·계약보다 취소·탈퇴·해지가 복잡한지, 방해가 관찰되는지, 정당한 사유가 있는지 각각 확인한다.",
+        "keywords": "취소 절차 복잡화",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "check_friction_example",
+        "source_id": "G",
+        "locator": "제21조의2제1항제4호가목 관련",
+        "rule_id": "cancel_friction",
+        "case_id": null,
+        "chunk_type": "agency_example",
+        "text_type": "paraphrase",
+        "search_text": "불필요하게 확인이나 재고 요청이 두 단계 이상 반복되는지 확인한다. 횟수만으로 법적 결론을 내리지 않는다.",
+        "keywords": "취소 절차 복잡화",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "check_hierarchy_visual",
+        "source_id": "A",
+        "locator": "제21조의2제1항제3호",
+        "rule_id": "choice_hierarchy",
+        "case_id": null,
+        "chunk_type": "statutory_requirement",
+        "text_type": "paraphrase",
+        "search_text": "선택지 사이에 현저한 시각 차이가 있고 특정 선택지만 가능하거나 필수라고 오인할 우려가 있는지 확인.",
+        "keywords": "잘못된 계층구조",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "check_interference_repeat",
+        "source_id": "A",
+        "locator": "제21조의2제1항제5호",
+        "rule_id": "repeated_interference",
+        "case_id": null,
+        "chunk_type": "statutory_requirement",
+        "text_type": "paraphrase",
+        "search_text": "이미 내린 결정을 번복하라는 요청이 반복되고 자유로운 의사결정을 방해하는지 확인한다.",
+        "keywords": "반복간섭",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "check_interference_exception",
+        "source_id": "E",
+        "locator": "반복간섭 예외 설명",
+        "rule_id": "repeated_interference",
+        "case_id": null,
+        "chunk_type": "exception",
+        "text_type": "paraphrase",
+        "search_text": "변경 요구를 7일 이상 받지 않도록 사용자가 선택할 수 있으면 제외한다.",
+        "keywords": "반복간섭",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "check_withdrawal_notice",
+        "source_id": "A",
+        "locator": "제13조제2항제5호",
+        "rule_id": "withdrawal_disclosure",
+        "case_id": null,
+        "chunk_type": "statutory_requirement",
+        "text_type": "paraphrase",
+        "search_text": "적용 대상 거래의 청약철회·계약해제 기한·방법·효과 및 필요한 서식의 계약 전 고지와 계약내용 서면 제공을 구분해 확인.",
+        "keywords": "청약철회 등 안내 누락",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "check_withdrawal_false",
+        "source_id": "A",
+        "locator": "제21조제1항제1호",
+        "rule_id": "withdrawal_misstatement",
+        "case_id": null,
+        "chunk_type": "statutory_requirement",
+        "text_type": "paraphrase",
+        "search_text": "거짓·과장 또는 기만적 안내로 청약철회 등이나 계약해지를 방해하는지 확인.",
+        "keywords": "청약철회·해지에 관한 오인 안내",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "check_withdrawal_limits",
+        "source_id": "A",
+        "locator": "제17조",
+        "rule_id": "withdrawal_misstatement",
+        "case_id": null,
+        "chunk_type": "applicability",
+        "text_type": "paraphrase",
+        "search_text": "거래와 공급 상태에 따라 청약철회 가능 여부, 기간의 출발점, 제한과 관련 예외를 대조한다.",
+        "keywords": "청약철회·해지에 관한 오인 안내",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "check_cancel_entry_visibility",
+        "source_id": "F26",
+        "locator": "p. 2",
+        "rule_id": "cancel_discoverability",
+        "case_id": null,
+        "chunk_type": "agency_recommendation",
+        "text_type": "paraphrase",
+        "search_text": "가입취소·회원탈퇴 시작 버튼을 로그인 첫 화면 또는 한 번의 클릭으로 바로 이동할 수 있는, 사용자가 예상할 만한 화면에 배치할 것을 권고한다.",
+        "keywords": "가입취소·회원탈퇴 진입 버튼 찾기 어려움",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "case_kt_2019",
+        "source_id": "C22",
+        "locator": "청약철회 관련 발표",
+        "rule_id": null,
+        "case_id": "kt_2019",
+        "chunk_type": "enforcement_summary",
+        "text_type": "paraphrase",
+        "search_text": "전자적 거래에서 전화로만 청약철회 등을 받음.",
+        "keywords": "KT",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "case_netflix_2019",
+        "source_id": "C22",
+        "locator": "청약철회 관련 발표",
+        "rule_id": null,
+        "case_id": "netflix_2019",
+        "chunk_type": "enforcement_summary",
+        "text_type": "paraphrase",
+        "search_text": "철회 기한·방법·효과를 제대로 알리지 않고 기한을 단축해 안내한 사례.",
+        "keywords": "넷플릭스서비시스코리아",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "case_kakao_music_2017",
+        "source_id": "P",
+        "locator": "표 2",
+        "rule_id": null,
+        "case_id": "kakao_music_2017",
+        "chunk_type": "research_indexed_case",
+        "text_type": "paraphrase",
+        "search_text": "음원 상품의 청약철회·계약해제 기한, 방법, 효과 안내가 문제 된 사례.",
+        "keywords": "카카오뮤직",
+        "embedding_status": "pending"
+      },
+      {
+        "id": "case_monitor_2025",
+        "source_id": "C25",
+        "locator": "취소·탈퇴 방해 유형",
+        "rule_id": null,
+        "case_id": "monitor_2025",
+        "chunk_type": "monitoring_correction_summary",
+        "text_type": "paraphrase",
+        "search_text": "렌탈·렌터카 등에서 탈퇴 방법 제한이나 가입보다 복잡한 탈퇴 절차가 문제 된 시정 사례.",
+        "keywords": "공정위 시정",
+        "embedding_status": "pending"
+      }
+    ],
+    "rag_embeddings": []
+  },
+  "contract": {
+    "primary_keys": {
+      "source_documents": [
+        "id"
+      ],
+      "pattern_rules": [
+        "id"
+      ],
+      "rule_checks": [
+        "id"
+      ],
+      "case_records": [
+        "id"
+      ],
+      "case_rules": [
+        "case_id",
+        "rule_id"
+      ],
+      "case_sources": [
+        "case_id",
+        "source_id"
+      ],
+      "rag_chunks": [
+        "id"
+      ],
+      "rag_embeddings": [
+        "chunk_id",
+        "model_id"
+      ]
+    },
+    "rag_embeddings_columns": {
+      "chunk_id": "FK rag_chunks.id",
+      "model_id": "text",
+      "dimensions": "integer",
+      "embedding": "vector of model dimensions"
+    },
+    "retrieval": [
+      "관찰 사실에서 행동, 경로, 화면 문구를 추출한다.",
+      "한국 관할과 기준일을 확인하고 관련 rule_id 또는 case_id로 후보를 좁힌다.",
+      "rag_chunks에서 키워드와 벡터 유사도로 검색한다. 임베딩이 없으면 키워드 검색만 사용한다.",
+      "법령 요건, 예외, 권고, 사례를 유형별로 전달한다. 사례 유사도만으로 법적 결론을 내리지 않는다.",
+      "rule_id, 근거 chunk_id, 프로젝트 증거 위치, 확인 요건, 미확인 요건, 예외 상태를 결과에 기록한다."
+    ],
+    "status": [
+      "review_candidate",
+      "recommendation_gap",
+      "insufficient_evidence",
+      "no_match",
+      "out_of_scope"
+    ]
+  }
+}

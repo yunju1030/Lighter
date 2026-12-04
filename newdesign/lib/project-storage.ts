@@ -1,0 +1,182 @@
+import type { CanvasPoint, CanvasView, SavedProject } from "./import-project";
+import type { ProjectId, ScreenId } from "./domain";
+
+type Summary = { id: ProjectId; name: string; lastScreen: ScreenId; openedAt: number; openScreenIds?: ScreenId[]; canvasView?: CanvasView };
+type ProjectView = { lastScreen?: ScreenId; openScreenIds?: ScreenId[]; canvasView?: CanvasView };
+
+const viewKey = (id: ProjectId) => `lighter:view:${id}`;
+
+function localView(id: ProjectId): ProjectView | undefined {
+  try {
+    const view = JSON.parse(localStorage.getItem(viewKey(id)) ?? "null") as Partial<ProjectView> | null;
+    if (view && typeof view === "object") return {
+      lastScreen: typeof view.lastScreen === "string" ? view.lastScreen : undefined,
+      openScreenIds: Array.isArray(view.openScreenIds) ? view.openScreenIds.filter((item) => typeof item === "string") : undefined,
+      canvasView: view.canvasView,
+    };
+  } catch {
+    // The IndexedDB summary also serves browsers that restrict localStorage.
+  }
+}
+
+export function saveLocalProjectView(id: ProjectId, lastScreen: ScreenId, opened: ScreenId[]) {
+  try {
+    const view = localView(id);
+    const openScreenIds = [...new Set([...(view?.openScreenIds ?? []), ...opened, lastScreen])];
+    localStorage.setItem(viewKey(id), JSON.stringify({ ...view, lastScreen, openScreenIds } satisfies ProjectView));
+  } catch {
+    // The workspace falls back to its queued IndexedDB write.
+  }
+}
+
+function isCanvasPoint(value: CanvasPoint | undefined): value is CanvasPoint {
+  return Number.isFinite(value?.x) && Number.isFinite(value?.y);
+}
+
+function mergeCanvasView(previous?: CanvasView, next?: CanvasView): CanvasView {
+  return {
+    framePositions: { ...previous?.framePositions, ...next?.framePositions },
+    viewport: next?.viewport ?? previous?.viewport,
+    journeyIndex: next?.journeyIndex !== undefined ? next.journeyIndex : previous?.journeyIndex,
+  };
+}
+
+export async function saveCanvasView(id: ProjectId, change: CanvasView, localOnly = false) {
+  try {
+    const view = localView(id);
+    localStorage.setItem(viewKey(id), JSON.stringify({ ...view, canvasView: mergeCanvasView(view?.canvasView, change) } satisfies ProjectView));
+  } catch (error) {
+    if (localOnly) throw error;
+    await transaction(["recent"], "readwrite", (tx) => {
+      const store = tx.objectStore("recent");
+      const request = store.get(id) as IDBRequest<Summary>;
+      request.onsuccess = () => {
+        const previous = request.result;
+        if (!previous) { tx.abort(); return; }
+        store.put({ ...previous, canvasView: mergeCanvasView(previous.canvasView, change) } satisfies Summary);
+      };
+      return () => undefined;
+    });
+  }
+}
+
+function database() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("lighter-projects", 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("projects", { keyPath: "project.id" });
+      request.result.createObjectStore("recent", { keyPath: "id" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("저장소를 열 수 없습니다."));
+  });
+}
+
+async function transaction<T>(names: string[], mode: IDBTransactionMode, run: (tx: IDBTransaction) => () => T) {
+  const db = await database();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(names, mode);
+      const result = run(tx);
+      tx.oncomplete = () => {
+        try { resolve(result()); }
+        catch (error) { reject(error); }
+      };
+      tx.onabort = () => reject(tx.error ?? new Error("저장이 취소되었습니다."));
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export function saveProject(input: Omit<SavedProject, "openedAt">) {
+  const record = { ...input, openedAt: Date.now() };
+  return transaction(["projects", "recent"], "readwrite", (tx) => {
+    tx.objectStore("projects").add(record);
+    const summary = tx.objectStore("recent").add({
+      id: record.project.id, name: record.project.name, lastScreen: record.lastScreen, openedAt: record.openedAt,
+      openScreenIds: record.openScreenIds, canvasView: record.canvasView,
+    } satisfies Summary);
+    return () => summary.result;
+  });
+}
+
+export function readProjectRecord(id: ProjectId) {
+  return transaction(["projects", "recent"], "readonly", (tx) => {
+    const project = tx.objectStore("projects").get(id) as IDBRequest<SavedProject | undefined>;
+    const recent = tx.objectStore("recent").get(id) as IDBRequest<Summary | undefined>;
+    return () => {
+      const record = project.result;
+      if (!record) return;
+      return restoreProjectView(record, recent.result);
+    };
+  });
+}
+
+export function restoreProjectView(record: SavedProject, recent?: Summary): SavedProject {
+  const view = localView(record.project.id);
+  const validScreenIds = new Set(record.project.screens.map(({ id }) => id));
+  const lastScreen = [view?.lastScreen, recent?.lastScreen, record.lastScreen]
+    .find((screen): screen is ScreenId => screen !== undefined && validScreenIds.has(screen)) ?? record.lastScreen;
+  const openScreenIds = [...new Set([...(recent?.openScreenIds ?? []), ...(view?.openScreenIds ?? []), lastScreen])]
+    .filter((screen) => validScreenIds.has(screen));
+  const canvas = mergeCanvasView(recent?.canvasView ?? record.canvasView, view?.canvasView);
+  const { viewport } = canvas;
+  const framePositions = Object.fromEntries([...validScreenIds].flatMap((screen) => {
+    const point = canvas.framePositions?.[screen];
+    return isCanvasPoint(point) ? [[screen, point]] : [];
+  }));
+  const canvasView = {
+    framePositions,
+    journeyIndex: canvas.journeyIndex === "summary" || canvas.journeyIndex === null ||
+      Number.isSafeInteger(canvas.journeyIndex) ? canvas.journeyIndex : undefined,
+    viewport: viewport && isCanvasPoint(viewport) && Number.isFinite(viewport.zoom) && viewport.zoom > 0 ? viewport : undefined,
+  };
+  return { ...record, lastScreen, openScreenIds, canvasView };
+}
+
+export function recentProjects() {
+  return transaction(["recent"], "readonly", (tx) => {
+    const request = tx.objectStore("recent").getAll() as IDBRequest<Summary[]>;
+    return () => request.result;
+  });
+}
+
+export function rememberScreen(id: ProjectId, name: string, lastScreen: ScreenId, opened: ScreenId[]) {
+  return transaction(["recent"], "readwrite", (tx) => {
+    const store = tx.objectStore("recent");
+    const request = store.get(id) as IDBRequest<Summary | undefined>;
+    request.onsuccess = () => {
+      const previous = request.result;
+      const previousOpen = previous?.openScreenIds ?? (previous ? [previous.lastScreen] : []);
+      const openScreenIds = [...new Set([...previousOpen, ...opened, lastScreen])];
+      store.put({ ...previous, id, name, lastScreen, openScreenIds, openedAt: Date.now() } satisfies Summary);
+    };
+    return () => undefined;
+  });
+}
+
+/** Read and replace within one write transaction so different tabs cannot lose edits. */
+export function updateProjectRecord(id: ProjectId, update: (record: SavedProject) => SavedProject) {
+  return transaction(["projects"], "readwrite", (tx) => {
+    const store = tx.objectStore("projects");
+    const request = store.get(id) as IDBRequest<SavedProject | undefined>;
+    let result: SavedProject | undefined;
+    let error: unknown;
+    request.onsuccess = () => {
+      try {
+        if (!request.result) throw new Error("저장된 프로젝트를 찾을 수 없습니다.");
+        result = update(request.result);
+        store.put(result);
+      } catch (cause) {
+        error = cause;
+      }
+    };
+    return () => {
+      if (!result || error) throw error ?? new Error("프로젝트를 저장하지 못했습니다.");
+      return result;
+    };
+  });
+}
