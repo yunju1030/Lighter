@@ -65,7 +65,7 @@ export function StitchHome() {
                 {" 작업 중인 웹·앱 UI를 불러오세요. LIGHTER가 구조와 위계 속에 가려진 다크패턴 요소를 정밀하게 진단하고, 동일한 캔버스에서 즉시 개선할 수 있도록 지원합니다. "}
               </p>
               <div className={"flex flex-wrap items-center gap-gutter-md pt-2"}>
-                <a href={"/projects/new"} data-component-id={"button-primary"} data-component-type={"button"} data-component-variant={"primary"} className={"inline-flex items-center justify-center gap-gutter-sm px-6 py-3 rounded bg-light-primary text-light-on-primary hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-selection transition-colors duration-state-change"}>
+                <a href={"https://lighter-workspace.vercel.app/"} data-component-id={"button-primary"} data-component-type={"button"} data-component-variant={"primary"} className={"inline-flex items-center justify-center gap-gutter-sm px-6 py-3 rounded bg-light-primary text-light-on-primary hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-selection transition-colors duration-state-change"}>
                   <span data-design-text-token={"label-lg"} className={"font-label text-label-lg"}>
                     {"프로젝트 시작하기"}
                   </span>
