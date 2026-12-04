@@ -1,0 +1,98 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #171934;
+  background: #f4f5fa;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; line-height: 1.5; }
+
+.masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem max(1rem, calc((100% - 52rem) / 2));
+  background: #171934;
+  color: #fff;
+}
+
+.brand { font-size: 1.2rem; font-weight: 750; }
+.sample { font-size: .875rem; color: #d9dcf8; }
+main { width: min(52rem, calc(100% - 2rem)); margin: 2.5rem auto; }
+h1 { margin: 0 0 1rem; font-size: clamp(2rem, 6vw, 3.25rem); line-height: 1.15; }
+h2 { margin: 0; font-size: 1.25rem; }
+
+.notice {
+  margin: 0 0 1rem;
+  padding: .75rem 1rem;
+  border-radius: .5rem;
+  background: #ffe2da;
+  color: #831e1d;
+  font-weight: 700;
+}
+
+.checkout { display: grid; grid-template-columns: 1fr 1.15fr; gap: 1rem; align-items: start; }
+.card { padding: 1.25rem; border: 1px solid #dcdfee; border-radius: .9rem; background: #fff; }
+
+.product-art {
+  display: grid;
+  place-items: center;
+  min-height: 9rem;
+  margin-bottom: 1rem;
+  border-radius: .5rem;
+  background: #e3e5ff;
+}
+
+.notebook {
+  width: 4.6rem;
+  height: 6rem;
+  border-left: .55rem solid #2d2566;
+  border-bottom: .3rem solid #f8f3ec;
+  border-radius: .28rem .45rem .45rem .28rem;
+  background: #6151af;
+  box-shadow: .45rem .55rem 0 #c0b9eb;
+  transform: rotate(-12deg);
+}
+
+.description, .fee { color: #505474; }
+.description { margin: .25rem 0 1rem; }
+.price { margin: 0; }
+.price div { display: flex; justify-content: space-between; gap: .5rem; padding: .35rem 0; }
+.price dd { margin: 0; font-weight: 700; }
+
+.option {
+  display: flex;
+  align-items: baseline;
+  gap: .6rem;
+  margin-top: .75rem;
+  padding: .75rem;
+  border: 1px solid #dcdfee;
+  border-radius: .5rem;
+  cursor: pointer;
+}
+
+.option input { margin: 0; accent-color: #443495; }
+.option strong { white-space: nowrap; }
+.fee { margin: 1rem 0; font-size: .9rem; }
+button {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: .5rem;
+  background: #443495;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover { background: #352875; }
+.confirmation { display: none; margin-bottom: 0; }
+.confirmation:target { display: block; }
+
+@media (max-width: 42rem) {
+  main { margin-block: 1.5rem; }
+  .checkout { grid-template-columns: 1fr; }
+}

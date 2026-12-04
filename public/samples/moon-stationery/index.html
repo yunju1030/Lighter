@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>결제하기 | 달빛문구</title>
+  <link rel="stylesheet" href="./shop.css">
+</head>
+<body>
+  <header class="masthead">
+    <span class="brand">달빛문구</span>
+    <span class="sample">Lighter 검사 샘플</span>
+  </header>
+  <main>
+    <h1>결제하기</h1>
+    <p class="notice">특가 마감까지 04:59 남았어요.</p>
+    <div class="checkout">
+      <section class="card" aria-labelledby="product-title">
+        <div class="product-art" aria-hidden="true"><span class="notebook"></span></div>
+        <h2 id="product-title">하루 기록 노트</h2>
+        <p class="description">A5 · 모눈 내지 · 120쪽</p>
+        <dl class="price">
+          <div><dt>상품 금액</dt><dd>12,000원</dd></div>
+          <div><dt>배송비</dt><dd>무료</dd></div>
+        </dl>
+      </section>
+      <form class="card" action="#confirmation" aria-labelledby="payment-title">
+        <h2 id="payment-title">결제 옵션</h2>
+        <label class="option" for="gift-wrap">
+          <input id="gift-wrap" type="checkbox" checked>
+          <span>선물 포장 추가 <strong>+ 2,500원</strong></span>
+        </label>
+        <label class="option" for="newsletter">
+          <input id="newsletter" type="checkbox" required>
+          <span>광고 뉴스레터 가입 동의</span>
+          <strong>(필수)</strong>
+        </label>
+        <p class="fee">상품가 외에 필수 주문 처리 수수료 1,000원이 별도로 추가됩니다.</p>
+        <button type="submit">결제 진행</button>
+        <p id="confirmation" class="confirmation">샘플 주문을 확인했어요. 실제 결제는 이루어지지 않았습니다.</p>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
