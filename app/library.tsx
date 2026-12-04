@@ -1,89 +1,115 @@
-﻿"use client";
-
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { BookOpen, ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { useState } from "react";
-import Markdown from "react-markdown";
-import { StitchHeader, StitchLibraryShelf } from "./stitch-templates";
-import type { reviewCriteria } from "../server/review-criteria";
+import { ArrowLeft, Check, X } from "lucide-react";
+import { StitchHeader } from "./stitch-templates";
+import { libraryFolders, libraryPatterns, librarySources, type LibraryPattern } from "./library-content";
+import { LibraryPicker } from "./library-picker";
+import "./library.css";
 
-type Pattern = { id: string; title: string; question: string; body: string };
-export type Category = { name: string; patterns: Pattern[] };
+export function LibraryHome() {
+  return <div className="stitch"><StitchHeader />
+    <main className="pattern-library">
+      <div className="pattern-wrap">
+        <h1 className="pattern-heading">다크패턴 라이브러리</h1>
+        <p className="pattern-intro">다크패턴은 웹사이트나 앱에서 이용자의 착각이나 부주의를 유도해, 원래 의도와 다른 선택을 하게 만드는 설계예요. 이곳에서는 공정거래위원회가 구분한 4개 범주와 13개 유형을 사례와 개선 화면으로 살펴볼 수 있어요.</p>
+        <LibraryPicker folders={libraryFolders} />
+        <LibraryReferences />
+      </div>
+    </main>
+  </div>;
+}
 
-export function Library({ categories, guide, criteria, selected, back, context }: {
-  categories: Category[]; guide: string; selected?: string; back?: string; context: string;
-  criteria: Awaited<ReturnType<typeof reviewCriteria>>;
-}) {
-  const [query, setQuery] = useState("");
-  const [all,setAll] = useState(false);
-  const router = useRouter();
-  const patterns = categories.flatMap(({ name, patterns }) => patterns.map((pattern) => ({ ...pattern, category: name })));
-  const active = patterns.find((pattern) => pattern.id === (selected ?? "4")) ?? patterns[0];
-  const current = categories.findIndex(({name})=>name===active?.category);
-  const criterion = criteria.entries.find(({ id }) => id === active?.id);
-  const needle = query.trim().toLowerCase().replace(/\s+/g, "");
-  const matches = patterns.filter((pattern) => (all || pattern.category === active?.category) &&
-    [pattern.title, pattern.question, pattern.body, pattern.category].join(" ").toLowerCase().replace(/\s+/g, "").includes(needle));
-  const libraryHref = (id: string) => "/library/" + id + (context ? "?" + context : "");
-  function pick(index:number) {
-    setQuery("");
-    setAll(false);
-    const category = categories[index];
-    if (category && category.name!==active?.category && category.patterns[0]) router.push(libraryHref(category.patterns[0].id),{scroll:false});
-  }
-  return <div className="stitch"><StitchHeader /><main>
-    {back && <div className="bg-light-primary-container/60 border-b border-cobalt-selection/30"><div className="max-w-[1280px] mx-auto px-4 md:px-8 py-2.5 flex flex-wrap items-center justify-between gap-gutter-sm"><span className="text-label-md">스튜디오에서 관련 사례를 확인하고 있습니다.</span><Link className="button primary" href={back}>검토하던 화면으로 돌아가기</Link></div></div>}
-    <StitchLibraryShelf active={current} select={pick} />
-    <div className="max-w-4xl mx-auto px-4 md:px-8 py-12 flex flex-col gap-gutter-xl">
-      <section id="stitch-library-list" className="panel library-list" aria-label="유형 목록">
-        <label className="search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="유형, 사례 또는 개선안 검색" aria-label="유형, 사례 또는 개선안 검색" /></label>
-        <div className="filters" role="group" aria-label="범주 선택">
-          <button className="chip" aria-pressed={all} onClick={()=>setAll(true)}>전체</button>
-          {categories.map(({name},index)=><button key={name} className="chip" aria-pressed={!all&&current===index} onClick={()=>pick(index)}>{name}</button>)}
-        </div>
-        <p className="result-count" aria-live="polite">유형 {matches.length}개</p>
-        {matches.length === 0 && <p>검색 결과가 없어요.</p>}
-        {categories.map(({ name }) => {
-          const group = matches.filter((pattern) => pattern.category === name);
-          return group.length > 0 && <div className="pattern-group" key={name}><h2>{name}</h2>
-            {group.map((pattern) => <Link key={pattern.id} href={libraryHref(pattern.id)} scroll={false} aria-current={active?.id === pattern.id ? "page" : undefined}>{pattern.title}</Link>)}
-          </div>;
-        })}
-      </section>
-      <article className="flex flex-col gap-gutter-lg">
-        {active ? <>
-          <header className="flex flex-col gap-gutter-sm border-b border-light-outline-variant pb-6"><div className="flex items-center justify-between"><span className="badge">{active.category}</span>
-            <div className="flex items-center gap-gutter-xs">
-              <button type="button" className="icon-button" aria-label="이전 폴더" onClick={()=>pick((current+categories.length-1)%categories.length)}><ChevronLeft size={18}/></button>
-              <button type="button" className="icon-button" aria-label="다음 폴더" onClick={()=>pick((current+1)%categories.length)}><ChevronRight size={18}/></button>
-            </div>
-          </div><h2 className="text-headline-lg">{active.title}</h2><p className="text-body-lg text-light-on-surface-variant">{active.question}</p></header>
-          {criterion && <><section className="bg-light-surface-container-low border border-light-outline-variant rounded-lg p-6 flex flex-col gap-gutter-md" aria-label="LIGHTER 판정기준">
-            <h3 className="text-headline-sm">LIGHTER 판정기준 {criteria.version}</h3>
-            <p><strong>우선 수정에 필요한 증거</strong> · {criterion.required}</p>
-            <p><strong>추가 확인</strong> · {criterion.confirmation}</p>
-          </section>
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg" aria-label="수정 전후 비교">
-            <div className="border border-light-outline-variant bg-light-surface-container-low rounded-md p-5"><h3 className="text-headline-sm mb-2">수정 전 · 문제 상황</h3><p className="text-body-md">{criterion.required}</p></div>
-            <div className="border-2 border-cobalt-selection rounded-md p-5"><h3 className="text-headline-sm mb-2">수정 후 · 개선 기준</h3><p className="text-body-md">{criterion.improvement}</p></div>
-          </section>
-          <p className="text-body-sm text-light-on-surface-variant">예외 · {criterion.exception}</p></>}
-          <div className="markdown"><Markdown components={{
-            li({ children }) {
-              const label = String(Array.isArray(children) ? children[0] : children);
-              const marker = label.startsWith("화면 예시") ? "설명용 예시" :
-                label.startsWith("실제 제재 사례") ? "공정위 제재 사례" :
-                label.startsWith("연구 근거") ? "연구 근거" :
-                label.startsWith("국내 모니터링") ? "국내 모니터링" :
-                label.startsWith("이용자 반응") ? "설문" :
-                label.startsWith("실제") ? label.includes("법령 해석 판결") ? "법원 판결" : "실제 사건" : "개선안";
-              return <li><span className="badge">{marker}</span><div>{children}</div></li>;
-            },
-          }}>{active.body}</Markdown></div>
-        </> : <div className="detail-heading"><BookOpen size={24} /><h2>다크패턴 유형 살펴보기</h2><p>유형을 선택하면 확인 기준과 개선안, 관련 자료를 볼 수 있어요.</p></div>}
-        <details className="guide"><summary>카드 사용법과 공정위 자료</summary><Markdown>{guide}</Markdown></details>
-      </article>
+function LibraryReferences() {
+  const guideline = librarySources["가이드라인"];
+  const casebook = librarySources["사례집"];
+  return <details className="pattern-references">
+    <summary>참고 자료</summary>
+    <ul>
+      <li><a href={guideline.url}>{guideline.title}</a> · PDF 5쪽 · 정의와 분류</li>
+      <li><a href={casebook.url}>{casebook.title}</a> · PDF 11쪽 · 구독 해지 예시</li>
+      <li><a href="https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE12131616">구독 해지 단계에서 사용되는 다크패턴에 대한 평가 프레임워크 및 가이드라인 개발</a> · 구독 해지 예시</li>
+      <li><a href="https://www.designdb.com/usr/upload/board/zboardphotogallery176/20240914054958652_7492.0.pdf">다크패턴 디자인을 감지하고 방향성을 제시하는 플러그인</a> · 설계 단계 검토의 기획 배경</li>
+      <li><a href="https://www.aodr.org/_PR/view/?aidx=45258&bidx=4093">경계선 사례 다크패턴 디자인의 개선 방안과 사용자 특성에 따른 인식 분석</a> · 개선 방향의 기획 배경</li>
+    </ul>
+  </details>;
+}
+
+type Asset = LibraryPattern["assets"]["good"];
+
+function PatternImage({ asset }: { asset: Asset }) {
+  return <img src={"/pattern-library/" + asset.path} alt={asset.alt} />;
+}
+
+function PatternScene({ asset }: { asset: LibraryPattern["assets"]["case"] }) {
+  return <figure className="pattern-case-image">
+    <div className="pattern-scene">
+      <div className="pattern-scene-person">
+        <p className="pattern-scene-quote">{asset.quote}</p>
+        <div className="pattern-scene-portrait"><PatternImage asset={{ ...asset, alt: "" }} /></div>
+      </div>
+      <div className="pattern-scene-context"><PatternImage asset={asset} /></div>
     </div>
-  </main></div>;
+    <figcaption>사용자 반응을 보여주는 설명용 예시</figcaption>
+  </figure>;
+}
+
+export function LibraryDetail({ selected, back, context }: {
+  selected: LibraryPattern; back?: string; context: string;
+}) {
+  const siblings = libraryPatterns.filter((pattern) => pattern.group === selected.group);
+  const { good, bad } = selected.assets;
+  const needsPhoneMask = selected.id === "renewal" || selected.id === "drip";
+  const suffix = context ? "?" + context : "";
+  return <div className="stitch"><StitchHeader />
+    <main className="pattern-library">
+      <div className="pattern-wrap">
+        <div className="pattern-detail-navigation">
+          <Link className="pattern-back" href="/library"><ArrowLeft size={16} aria-hidden="true" /> 폴더 선택</Link>
+          <span>{selected.group}</span>
+          {back && <Link className="pattern-action pattern-return" href={back}>검토하던 화면으로 돌아가기</Link>}
+        </div>
+        <nav className="pattern-tabs" aria-label={selected.group + " 유형"}>
+          {siblings.map((pattern) => <Link key={pattern.id} href={"/library/" + pattern.routeId + suffix} scroll={false}
+            aria-current={pattern.id === selected.id ? "page" : undefined}>{pattern.name}</Link>)}
+        </nav>
+        <article className="pattern-detail">
+          <section className="pattern-copy">
+            <div className="pattern-title">
+              <h1>{selected.name}</h1>
+              <span className="pattern-risk" data-danger={selected.risk === "위험"} aria-label={"대표 예시 등급 " + selected.risk}>{selected.risk}</span>
+            </div>
+            <p className="pattern-priority">{selected.priority}</p>
+            <p>{selected.definition}</p>
+            <div className="pattern-improvement">
+              <Check size={20} aria-hidden="true" />
+              <div><h2>Lighter 개선안</h2><p>{selected.improvement}</p></div>
+            </div>
+          </section>
+          <PatternScene asset={selected.assets.case} />
+          <section className="pattern-copy pattern-case">
+            <h2>{selected.name} 사례</h2>
+            {selected.caseText.split("\n\n").map((paragraph, index) => {
+              const { document, pages } = selected.sources[index];
+              const source = librarySources[document as keyof typeof librarySources];
+              return <div key={paragraph}>
+                <p>{paragraph}</p>
+                <a className="pattern-source" href={source.url} title={source.title}>{document} {pages}쪽</a>
+              </div>;
+            })}
+          </section>
+          <div className="pattern-comparison" role="group" aria-label="개선 전후 예시">
+            {[bad, good].map((asset) => {
+              const isGood = asset === good;
+              const Icon = isGood ? Check : X;
+              return <figure className="pattern-phone-example" key={asset.path}>
+                <div className="pattern-phone-art" data-mask={needsPhoneMask || undefined}><PatternImage asset={asset} /></div>
+                <figcaption className="pattern-phone-label" data-good={isGood}>
+                  <Icon size={18} aria-hidden="true" /> {isGood ? "좋아요" : "안돼요"}
+                </figcaption>
+              </figure>;
+            })}
+          </div>
+        </article>
+      </div>
+    </main>
+  </div>;
 }

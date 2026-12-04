@@ -84,7 +84,7 @@ export function AiFindingList({ ai, page, rules, selected, select, disabled }: {
   </>;
 }
 
-export function AiFindingDetail({ item, libraryQuery }: { item: AiFinding; libraryQuery: string }) {
+export function AiFindingDetail({ item, libraryQuery, onLibraryNavigate }: { item: AiFinding; libraryQuery: string; onLibraryNavigate: () => void }) {
   return <>
     <h2><span className="mark">{item.severity === "red" ? "!" : "?"}</span>{aiTypeTitles[item.typeId] ?? item.title}</h2>
     <p className="muted">AI 검토 · Claude가 코드에서 찾은 항목이에요. 최종 판단 전에 실제 화면에서 확인해 주세요.</p>
@@ -94,6 +94,6 @@ export function AiFindingDetail({ item, libraryQuery }: { item: AiFinding; libra
     <section className="change"><h3>{item.remedy === "remove" ? "개선안 · 제거 권장" : "개선안 · 목적은 지키는 대안"}</h3><p>{item.proposal}</p>
       {item.remedy === "remove" && <p className="muted">거짓 표시 자체인 유형이라 다듬는 대신 제거를 제안해요.</p>}</section>
     {item.after && <section><h3>수정 예시 코드</h3><pre className="mono">{item.after}</pre></section>}
-    {/^\d+$/.test(item.typeId) && <Link className="library-link" href={"/library/" + item.typeId + "?" + libraryQuery}><BookOpen size={18} />관련 유형 보기</Link>}
+    {/^\d+$/.test(item.typeId) && <Link className="library-link" href={"/library/" + item.typeId + "?" + libraryQuery} onNavigate={onLibraryNavigate}><BookOpen size={18} />관련 유형 보기</Link>}
   </>;
 }
