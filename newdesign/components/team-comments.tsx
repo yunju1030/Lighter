@@ -14,6 +14,8 @@ import { newerTeamEditing, type TeamEditingState } from "../lib/team-editing";
 import type { ScreenId } from "../lib/domain";
 import type { CommentMutation, CommentPoint, CommentSnapshot, CommentThread, CommentViewport } from "../lib/team-comments";
 
+import { TeamPresence, useCursorStream } from "./team-presence";
+
 type CommentPanel =
   | { kind: "draft"; frameId: ScreenId; point: CommentPoint }
   | { kind: "thread"; frameId: ScreenId; id: string; reveal?: boolean }
@@ -45,6 +47,7 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
   const [panel, show] = useState<CommentPanel | null>(null);
   const endpoint = "/api/teams/" + encodeURIComponent(id) + "/comments";
 
+  const { publish, identity, opened, disconnected, cursors, receive, clear } = useCursorStream(endpoint);
   const acceptEditing = useCallback((state: TeamEditingState) => {
     setEditing((current) => newerTeamEditing(current, state));
   }, []);
@@ -60,8 +63,11 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
     const control = new AbortController();
     let events: EventSource | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let clearCursors: ReturnType<typeof setTimeout> | undefined;
     function deny() {
       events?.close();
+      disconnected();
+      clear();
       setConnection("denied");
       setSnapshot({ revision: "-1", threads: [] });
       setEditing({ workVersion: "-1", lockRevision: "-1", lock: null });
@@ -69,14 +75,22 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
       setMode(false);
     }
     function connect() {
-      const source = new EventSource(endpoint + "?stream=1");
+      const source = new EventSource(endpoint + "?stream=1&cursor=" + identity());
       events = source;
-      source.onopen = () => setConnection("live");
+      source.onopen = () => {
+        clearTimeout(clearCursors);
+        setConnection("live");
+        opened();
+      };
+      source.addEventListener("cursors", receive);
       source.onmessage = (event) => {
         try { accept(JSON.parse(event.data) as TeamEvent); }
         catch { /* The next authorized snapshot replaces out-of-date state. */ }
       };
       source.onerror = async () => {
+        disconnected();
+        clearTimeout(clearCursors);
+        clearCursors = setTimeout(clear, 1600);
         setConnection("connecting");
         if (source.readyState !== EventSource.CLOSED) return;
         const status = await fetch(endpoint, { signal: control.signal, cache: "no-store" }).catch(() => null);
@@ -87,8 +101,11 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
       source.addEventListener("denied", deny);
     }
     connect();
-    return () => { control.abort(); events?.close(); clearTimeout(retry); };
-  }, [accept, endpoint]);
+    return () => {
+      control.abort(); events?.close(); disconnected();
+      clearTimeout(retry); clearTimeout(clearCursors);
+    };
+  }, [accept, clear, disconnected, endpoint, identity, opened, receive]);
 
   useEffect(() => {
     if (!mode && !panel) return;
@@ -123,7 +140,7 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
       }
     },
   };
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  return <Context.Provider value={value}><TeamPresence publish={publish} cursors={cursors}>{children}</TeamPresence></Context.Provider>;
 }
 
 export function TeamCommentMode() {

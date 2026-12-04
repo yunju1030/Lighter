@@ -26,7 +26,7 @@ export function TeamStart() {
     return () => controller.abort();
   }, []);
   return <TeamSurface>
-    <Link className="sample-link start-back" href="/">시작으로</Link>
+    <Link className="sample-link start-back" href="/start">시작으로</Link>
     <h1>팀으로 시작</h1>
     <div className="start-options">
       <Link className="import-primary" href="/teams/new">새로 시작하기</Link>

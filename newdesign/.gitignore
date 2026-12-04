@@ -10,3 +10,5 @@ next-env.d.ts
 *.sqlite-wal
 *.sqlite-shm
 *.sqlite-journal
+
+.asset-cache/

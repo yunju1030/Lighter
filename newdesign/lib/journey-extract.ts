@@ -1,7 +1,6 @@
 import { parse as parseJavaScript, type Node as AcornNode } from "acorn";
 import { parse as parseHTML, type DefaultTreeAdapterTypes as Tree } from "parse5";
 import type { Project } from "./domain";
-import { elements as htmlElements } from "../../app/website/inspection.ts";
 import { isPrivateSource, linkRole, type CodeGraph, type CodeLink, type CodeScreen, type Evidence } from "./journey-analysis.ts";
 import { resolveDestination, resolveLocal } from "./preview-navigation.ts";
 
@@ -298,6 +297,19 @@ function inNavigation(node: Tree.Element) {
     if (["header", "nav"].includes(current.tagName) || attr(current, "role") === "navigation") return true;
   }
   return false;
+}
+
+function htmlElements(node: Tree.Node): Tree.Element[] {
+  const result: Tree.Element[] = [];
+  const stack = [node];
+  while (stack.length) {
+    const item = stack.pop()!;
+    if ("tagName" in item) result.push(item);
+    if ("childNodes" in item) {
+      for (let i = item.childNodes.length - 1; i >= 0; i--) stack.push(item.childNodes[i]);
+    }
+  }
+  return result;
 }
 
 export async function extractCodeGraph(project: Pick<Project, "files" | "versions" | "screens" | "pages" | "entryPageId">, blobs: Record<string, Blob>): Promise<CodeGraph> {

@@ -12,6 +12,7 @@ import {
 } from "@floating-ui/react";
 import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { ReviewRevisionPreview, type ReviewComparison } from "./review-revision-preview";
+import { TeamCanvasCursors, usePublishTeamCursor } from "./team-presence";
 import { FrameCommentCount } from "./team-comments";
 import { ProjectPreview } from "./project-preview";
 import type { SavedProject } from "../lib/import-project";
@@ -239,7 +240,9 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
       return previous?.from === from && previous.path === path ? previous : { from, path };
     });
   }, []);
-  const { fitView, getViewport } = useReactFlow<ScreenNode>();
+  const { fitView, getViewport, screenToFlowPosition } = useReactFlow<ScreenNode>();
+  const publishCursor = usePublishTeamCursor();
+  useEffect(() => () => publishCursor?.(null), [publishCursor]);
   const pendingViewport = useRef<Viewport | null>(null);
   const saveViewportOnExit = useEffectEvent(() => {
     if (pendingViewport.current) saveViewport(pendingViewport.current);
@@ -331,6 +334,13 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
       nodes={nodes} edges={edges} nodeTypes={nodeTypes} onlyRenderVisibleElements={false}
       zIndexMode="manual"
       className={shieldPreviews ? "is-canvas-gesture" : undefined}
+      onPointerMoveCapture={publishCursor ? (event) => {
+        if (event.isPrimary && event.pointerType !== "touch" && event.target instanceof Element &&
+            event.target.closest(".react-flow") === event.currentTarget) {
+          publishCursor(screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+        }
+      } : undefined}
+      onPointerLeave={publishCursor ? () => publishCursor(null) : undefined}
       onPointerDownCapture={(event) => {
         if (event.button !== 0 || pointerGesture.current !== null || !(event.target instanceof Element) ||
             !(event.target.matches(".react-flow__pane") || event.target.closest(".frame-drag"))) return;
@@ -400,6 +410,7 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
       aria-label="사용자 동선 캔버스"
     >
       <CanvasGrid />
+      {publishCursor && <TeamCanvasCursors />}
       <CanvasTools selectedId={selectedId} />
       <MiniMap pannable zoomable nodeStrokeWidth={0} nodeBorderRadius={4}
         nodeColor={(node) => node.id === routeDestination ? "#5A91C5" : node.selected ? "#7F8B9D" : "#D5DAE2"}

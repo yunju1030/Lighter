@@ -8,6 +8,7 @@ import { prepareCopyPatch } from "../lib/source-copy";
 import { isPreviewElementId, isPreviewRect, type PickedPreviewElement, type PreviewRect } from "../lib/preview-selection";
 import type { ScreenId } from "../lib/domain";
 import { isCommentPoint, isCommentViewport, type CommentViewport } from "../lib/team-comments";
+import { TeamFrameCursors, usePublishTeamCursor } from "./team-presence";
 import { PreviewCommentPins, useTeamComments } from "./team-comments";
 import { CancellationMarker, readFindingLayout, type FindingLayout } from "./cancellation-marker";
 
@@ -49,6 +50,7 @@ export function ProjectPreview({ record, path, hash, title, screenId, navigate, 
     channel: string; versionId: typeof versionId;
   }) | "error" | null>(null);
   const comments = useTeamComments();
+  const publishCursor = usePublishTeamCursor();
   const commentMode = comments?.mode ?? false;
   const observeComments = !!comments;
   const lastCommentViewport = useRef<{ channel: string; viewport: CommentViewport } | null>(null);
@@ -73,6 +75,10 @@ export function ProjectPreview({ record, path, hash, title, screenId, navigate, 
       lastCommentViewport.current = next;
       setCommentViewport(next);
     }
+    if (data.type === "team-cursor-point" && isCommentPoint(data.point)) {
+      publishCursor?.({ ...data.point, frameId: screenId });
+    }
+    if (data.type === "team-cursor-leave") publishCursor?.(null, screenId);
     if (data.type === "comment-point" && comments.mode && isCommentPoint(data.point)) {
       comments.show({ kind: "draft", frameId: screenId, point: data.point });
     }
@@ -252,8 +258,9 @@ export function ProjectPreview({ record, path, hash, title, screenId, navigate, 
     <>
       <div className="preview-stage">
         <PreviewFrame frame={frame} title={title} markup={result.markup} onLoad={onLoad} />
-        {observeComments && commentViewport?.channel === result.channel &&
+        {observeComments && commentViewport &&
           <PreviewCommentPins frameId={screenId} viewport={commentViewport.viewport} />}
+        {publishCursor && commentViewport && <TeamFrameCursors frameId={screenId} viewport={commentViewport.viewport} />}
         {onApplyFinding && findingLayout?.channel === result.channel && <div className="preview-finding-layer">
           {findingLayout.entries.map((layout) => {
             const finding = result.findings[layout.id];

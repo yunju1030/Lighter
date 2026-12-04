@@ -479,7 +479,7 @@ svg { flex-shrink: 0; }
 .team-comment-mode, .frame-comment-count { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .team-comment-mode[aria-pressed="true"], .frame-comment-count { background: #eee9ff; color: #5732a5; border-color: #d7caf7; }
 .frame-comment-count { border: 1px solid #d7caf7; border-radius: 999px; padding: 2px 6px; font-size: .75rem; flex: none; }
-.preview-comment-layer { position: absolute; inset: 0 5px 5px; pointer-events: none; }
+.preview-comment-layer, .team-frame-cursors { position: absolute; inset: 0 5px 5px; pointer-events: none; }
 .team-comment-pin {
   display: grid; place-items: center; position: absolute; width: 27px; height: 27px; padding: 0;
   border: 2px solid white; border-radius: 50%; background: #6d43bc; color: white;
@@ -510,3 +510,9 @@ svg { flex-shrink: 0; }
 .team-editing-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: .8rem; }
 .team-editing-controls .import-secondary { margin: 0; padding: 6px 9px; white-space: nowrap; }
 .team-editing-controls [role="alert"] { color: #9a3028; }
+
+.team-canvas-cursors { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.team-frame-cursors { z-index: 5; }
+.team-cursor { position: absolute; display: flex; align-items: flex-start; transform-origin: top left; white-space: nowrap; color: #16645a; }
+.team-cursor svg { flex: none; margin: -2px 0 0 -2px; fill: currentColor; stroke: white; stroke-width: 1.5; }
+.team-cursor > span { margin: 12px 0 0 -4px; padding: 3px 6px; border-radius: 5px; background: #16645a; color: white; font-size: 11px; line-height: 1.2; }

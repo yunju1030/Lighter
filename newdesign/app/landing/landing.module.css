@@ -1,0 +1,232 @@
+.journey {
+  --ink: #0b0a09;
+  --paper: #f5eee4;
+  --ember: #f8ac65;
+  --edge: clamp(1.3rem, 5.15vw, 6.2rem);
+  isolation: isolate;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--ink);
+}
+.canvas { width: 100%; height: 100%; display: block; opacity: 0; }
+.journey[data-live] .canvas { opacity: 1; }
+
+.layers { margin-top: -100svh; }
+
+.panel {
+  position: relative;
+  min-height: 100svh;
+  isolation: isolate;
+  background: var(--ink);
+}
+.panel::before {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  content: "";
+  background: center / cover no-repeat;
+  transition: opacity 380ms ease;
+  pointer-events: none;
+}
+.journey[data-live] .panel { background-color: transparent; }
+.journey[data-live] .panel::before { opacity: 0; }
+
+.entrance {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100svh;
+  padding: clamp(1.45rem, 5vh, 3.2rem) var(--edge) clamp(1.35rem, 4vh, 2.7rem);
+}
+.entrance::before { background-image: url("/cave/entrance.webp"); }
+.entrance::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #0b0a09d9, #0b0a093b 46%, transparent 69%),
+    linear-gradient(0deg, #0b0a09d9, transparent 29%, transparent 76%, #0b0a096b);
+}
+.header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .72rem;
+  color: var(--paper);
+  font-size: 1.03rem;
+  font-weight: 790;
+  letter-spacing: .24em;
+  line-height: 1;
+}
+.brandMark {
+  width: 1.16rem;
+  height: 1.5rem;
+  background: var(--ember);
+  clip-path: polygon(50% 0, 100% 58%, 50% 100%, 0 58%, 50% 0, 50% 30%, 26% 59%, 50% 76%, 73% 58%, 50% 30%);
+}
+.skip, .start, .scroll {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  text-decoration: none;
+  color: inherit;
+}
+.skip {
+  padding: 0 .95rem;
+  background: #120f0c7a;
+  border: 1px solid #efdac244;
+  border-radius: 2px;
+  letter-spacing: -.02em;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.skip:hover { background-color: #352719; border-color: #efdac28c; }
+.journey a:focus-visible { outline: 2px solid var(--ember); outline-offset: 5px; }
+
+.entranceCopy {
+  align-self: end;
+  padding-bottom: clamp(3.5rem, 10.6vh, 8rem);
+}
+.entranceCopy h1 {
+  margin: 0;
+  font-size: clamp(3rem, 6.75vw, 7.5rem);
+  font-weight: 760;
+  line-height: 1.05;
+  letter-spacing: -.088em;
+  word-break: keep-all;
+}
+.entranceCopy h1 span { color: #e8bc91; }
+.entranceCopy p {
+  margin: 1.35rem 0 0;
+  color: #dfd4c6;
+  font-size: clamp(1rem, 1.35vw, 1.22rem);
+  letter-spacing: -.037em;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  border-top: 1px solid #efdac231;
+  color: #e8d4bc;
+  font-size: .875rem;
+  font-weight: 560;
+}
+.lightHint, .scroll { display: inline-flex; align-items: center; gap: .65rem; }
+.ember {
+  width: .38rem;
+  height: .38rem;
+  margin-left: .15rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--ember);
+  box-shadow: 0 0 12px #ff9e48a3;
+}
+.lightHint .mouseHint, .lightHint .touchHint { display: none; }
+.journey[data-live] .mouseHint { display: inline; }
+.journey[data-live] .stillHint { display: none; }
+.scroll { min-height: 3.2rem; white-space: nowrap; }
+.scroll:hover { color: #fff5e8; }
+.scrollTrack {
+  width: 1px;
+  height: 1.16rem;
+  background: linear-gradient(var(--ember) 0 42%, #b3a18d62 42% 100%);
+}
+
+.passage {
+  display: grid;
+  place-items: center;
+  min-height: 98svh;
+  padding: 2rem var(--edge);
+}
+.passage::before { background-image: url("/cave/side-mural.webp"); }
+.passage + .passage::before { background-image: url("/cave/passage.webp"); filter: brightness(.65); }
+.line {
+  margin: 0;
+  max-width: 30em;
+  padding: .3em .45em;
+  color: #fff6e8;
+  font-size: clamp(1.24rem, 3vw, 3.15rem);
+  font-weight: 660;
+  letter-spacing: -.06em;
+  text-align: center;
+  word-break: keep-all;
+  text-wrap: balance;
+  text-shadow: 0 2px 2px #070504, 0 4px 22px #070504, 0 0 48px #070504;
+}
+.journey[data-mural-view] .passage .line {
+  align-self: end;
+  justify-self: start;
+  margin-bottom: 11svh;
+  font-size: clamp(1.05rem, 2vw, 2rem);
+}
+
+.reveal { display: grid; }
+.reveal::before { background-image: url("/cave/reveal.webp"); }
+.revealAction {
+  align-self: start;
+  justify-self: center;
+  margin-top: 60svh;
+  text-align: center;
+}
+.start {
+  min-height: 3rem;
+  min-width: 9.4rem;
+  padding: .75rem 1.8rem;
+  border: 1px solid #f7d7ad;
+  border-radius: 2px;
+  background: #f0c693;
+  color: #1d130b;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  box-shadow: 0 5px 45px #190d07a0;
+}
+.journey[data-live] .revealAction:not(:focus-within) { opacity: var(--entry-opacity, 0); }
+.journey[data-live]:not([data-entry-ready]) .start:not(:focus-visible) { pointer-events: none; }
+.start:hover { background: #ffe0b7; }
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .journey[data-mural-view] .passage .line { justify-self: center; }
+  .entranceCopy { padding-bottom: 10.5vh; }
+  .entrance::before { background-image: url("/cave/entrance-mobile.webp"); }
+  .reveal::before { background-image: url("/cave/reveal-mobile.webp"); }
+  .entrance::after {
+    background: linear-gradient(0deg, #0b0a09f5, #0b0a0954 43%, transparent 64%, #0b0a0975);
+  }
+  .brand { font-size: .9rem; letter-spacing: .19em; }
+  .skip { padding: 0 .7rem; }
+  .lightHint, .scroll { font-size: .81rem; gap: .45rem; }
+}
+
+@media (pointer: coarse) {
+  .journey[data-live] .mouseHint { display: none; }
+  .journey[data-live] .touchHint { display: inline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage { display: none; }
+  .layers { margin-top: 0; }
+  .panel::before { transition: none; }
+}

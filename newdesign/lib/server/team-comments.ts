@@ -22,14 +22,14 @@ export function readCommentMutation(input: unknown): CommentMutation | null {
   return null;
 }
 
-type CommentRead = { revision: string; threads: CommentThread[] | null; editing: TeamEditingState };
+type CommentRead = { displayName: string; revision: string; threads: CommentThread[] | null; editing: TeamEditingState };
 
 export async function readTeamComments(request: NextRequest, teamId: string, known?: string, signal = request.signal): Promise<CommentRead | null> {
   const token = teamSessionHash(request);
   if (!token) return null;
   const sql = configuredNeon(signal);
   const [row] = await sql`
-    SELECT p.comment_revision::text AS revision, p.work_version::text AS "workVersion",
+    SELECT m.display_name AS "displayName", p.comment_revision::text AS revision, p.work_version::text AS "workVersion",
       p.lock_revision::text AS "lockRevision",
       CASE WHEN p.editor_expires_at > clock_timestamp() THEN jsonb_build_object(
         'claimId', p.editor_claim_id, 'memberId', editor.id, 'displayName', editor.display_name
@@ -49,7 +49,7 @@ export async function readTeamComments(request: NextRequest, teamId: string, kno
     JOIN lighter_team_sessions s ON s.id = m.session_id
     LEFT JOIN lighter_team_members editor ON editor.id = p.editor_member_id
     WHERE p.id = ${teamId}::uuid AND s.token_hash = ${token} AND s.expires_at > now()`;
-  return row ? { revision: row.revision, threads: row.threads,
+  return row ? { displayName: row.displayName, revision: row.revision, threads: row.threads,
     editing: { workVersion: row.workVersion, lockRevision: row.lockRevision, lock: row.lock } } : null;
 }
 
