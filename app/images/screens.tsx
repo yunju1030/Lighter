@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EvidenceSearch } from "../editor/evidence-search";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BookOpen, CheckCircle, Image as ImageIcon, Minus, Plus, TriangleAlert, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -353,6 +354,7 @@ function FindingCard({ finding, index, title, project, scan, zoom, inStudio }: {
     <section><h4>소비자가 헷갈릴 수 있는 이유</h4><p>{finding.reason}</p></section>
     <section><h4>이미지만으로 알 수 없는 사실</h4><p>{finding.verification}</p></section>
     <section className="change"><h4>개선안</h4><p>{finding.improvement}</p></section>
+    <EvidenceSearch key={finding.typeId} initial={rule?.title ?? title ?? ""} rule={finding.typeId === "10" ? "cancel_friction" : undefined} />
     {/^\d+$/.test(finding.typeId) ? <Link className="library-link" href={"/library/" + finding.typeId + "?" + context}
       onNavigate={() => rememberReviewLocation(settings, inStudio ? { id: scan, kind: "image" } : undefined)}><BookOpen size={17} />왜 문제인가요?</Link>
       : rule && <a className="library-link" href={rule.url}>{rule.classification} · {rule.locator}</a>}

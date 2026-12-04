@@ -193,7 +193,7 @@ export function Discussion({ project, file, page, finding, canEdit }: { project:
       ++version.current; setMessages(result); setBody(""); key.current = "";
     } catch (error) { setError((error as Error).message); } finally { setBusy(false); }
   }
-  const title = file ? "항목별 댓글" : "프로젝트 대화";
+  const title = finding?.startsWith("element:") ? "요소 댓글" : finding ? "항목별 댓글" : file ? "화면 댓글" : "프로젝트 대화";
   return <section className="panel account-panel discussion"><h2>{title}</h2>
     <div className="message-list" aria-live="polite">{messages.map((message) => <article key={message.id}><strong>{message.author}</strong><p>{message.body}</p></article>)}{!messages.length && <p>아직 작성된 메시지가 없어요.</p>}</div>
     {canEdit && <form onSubmit={send}><textarea aria-label={title} value={body} disabled={busy} onChange={(event) => { setBody(event.target.value); key.current=""; }} maxLength={2000} required /><button className="button secondary" disabled={busy}>{busy ? "저장 중…" : error ? "다시 보내기" : "보내기"}</button></form>}

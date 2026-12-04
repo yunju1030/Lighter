@@ -79,6 +79,14 @@ export async function handleDesign(data:Record<string,unknown>,user:string){
     const {rows:[saved]}=await db.query("SELECT revision,edits FROM lighter_design_versions WHERE project_id=$1 AND target=$2 AND kind=$3 ORDER BY revision DESC LIMIT 1",[project,target,kind]);
     return {asset,saved:saved??{revision:0,edits:{}},canEdit:access.role!=="viewer"};
   });
+  if (data.action === "design:history") return transaction(async db => {
+    await member(db, project, user);
+    const { rows } = await db.query(
+      "SELECT v.revision,v.created,u.name AS author FROM lighter_design_versions v JOIN lighter_users u ON u.id=v.author_id WHERE v.project_id=$1 AND v.target=$2 AND v.kind=$3 ORDER BY revision DESC LIMIT 25",
+      [project, target, kind],
+    );
+    return json(rows);
+  });
   if(data.action==="design:load")return json({...info.saved,canEdit:info.canEdit});
   if(data.action==="design:catalog"&&kind==="figma"){
     const source=info.asset.figma_source as FigmaSource;

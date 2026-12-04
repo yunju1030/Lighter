@@ -324,7 +324,7 @@ export function Project({ id, scanImage = false, scanFigma = false, scanWebsite 
           : !images ? <p role="status">이미지 검사 결과 불러오는 중…</p>
           : images.length ? <div className="work-list">{images.map((image) => <div className="panel work-row" key={image.id}>
             <ImageIcon size={20} /><div><strong className="mono">{image.figma_source ? image.figma_source.frameName + " · Figma" : image.name}</strong><p>{image.status === "running" ? "검사 중" : image.status === "failed" ? "검사 실패" : image.stored ? "원본 저장됨" : "원본 미저장"}</p></div>
-            <Link className="button secondary" href={imageHref(id,image.id)}>검사 결과 열기</Link>{image.figma_source&&image.status==="complete"&&<Link className="button primary" href={figmaStudioHref(id,image.id)}>디자인 스튜디오로 이동</Link>}
+            <Link className="button secondary" href={imageHref(id,image.id)}>검사 결과 열기</Link>{image.status==="complete"&&<Link className="button primary" href={image.figma_source?figmaStudioHref(id,image.id):projectStudioHref(id,image.id,"image")}>디자인 스튜디오로 이동</Link>}
             {inspectionMenu({id:image.id,name:image.figma_source?.frameName??image.name,kind:"image"})}
           </div>)}</div> : <p className="muted">아직 이미지 검사 결과가 없어요.</p>}
       </section>}

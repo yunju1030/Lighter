@@ -1,6 +1,7 @@
 ﻿import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { openSite, readPage, type AppliedChanges } from "../../website/archive";
+import { htmlTargets } from "../../website/edit";
 import { inspectPage } from "../../website/inspection";
 import { exportSite } from "../../website/export";
 import { auth, authConfigured, googleConfigured, validAccountId } from "../../../server/auth";
@@ -202,15 +203,32 @@ export async function POST(request: Request) {
         }
         return json({ id: fileId });
       }
+      if (data.action === "message:anchors") {
+        const scoped = await file(db, project, data.file);
+        const page = string(data.page, 1000);
+        const { rows } = await db.query<{ finding: string }>(
+          "SELECT DISTINCT finding FROM lighter_messages WHERE project_id=$1 AND file_id=$2 AND page=$3 AND finding ~ '^element:[0-9]{1,7}$' ORDER BY finding LIMIT 100",
+          [project, scoped.id, page],
+        );
+        return json(rows.map(row => row.finding.slice("element:".length)));
+      }
       if (data.action === "messages" || data.action === "message") {
         const scoped = data.file ? await file(db, project, data.file) : null;
         const page = scoped ? string(data.page, 1000) : null;
-        const finding = scoped ? string(data.finding, 100) : null;
+        const finding = scoped && data.finding !== undefined ? string(data.finding, 100) : null;
+        const anchored = finding && /^element:[0-9]{1,7}$/.test(finding);
         if (scoped) {
           const { rows: [inspection] } = await db.query("SELECT results FROM lighter_inspections WHERE file_id=$1", [scoped.id]);
-          if (!inspection?.results.some((item: { page: string; findings: { id: string }[] }) => item.page === page && item.findings.some((item) => item.id === finding))) throw new Problem("발견 항목을 찾을 수 없어요.", 404);
+          if (!inspection?.results.some((item: { page: string; findings: { id: string }[] }) => item.page === page && (finding === null || anchored || item.findings.some((item) => item.id === finding)))) throw new Problem("발견 항목을 찾을 수 없어요.", 404);
         } else if (permission.type !== "팀") throw new Problem("팀 프로젝트에서 대화할 수 있어요.");
         if (data.action === "message") {
+          if (scoped && anchored && page && finding) {
+            const { bundle } = await original(db, scoped);
+            const offset = finding.slice("element:".length);
+            if (!htmlTargets(readPage(bundle, page)).targets.some(element => element.id === offset)) {
+              throw new Problem("댓글을 달 요소를 찾을 수 없어요.", 404);
+            }
+          }
           await db.query("INSERT INTO lighter_messages(id,project_id,author_id,file_id,page,finding,body) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO NOTHING",
             [id(data.key),project,current.id,scoped?.id ?? null,page,finding,string(data.body,2000).trim()]);
         }

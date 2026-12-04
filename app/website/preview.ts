@@ -1,4 +1,5 @@
 ﻿import { defaultTreeAdapter as tree, parseFragment, serialize } from "parse5";
+import { resolveFlowPage } from "./flow.ts";
 import type { SiteBundle } from "./archive.ts";
 import { attr, elements, htmlElement, parseMarkup, type Element, type Finding } from "./inspection.ts";
 
@@ -95,7 +96,7 @@ function previewResources(site: SiteBundle) {
   return { resource, rewriteCss, basePath: (path: string, page: string) => resolvePath(path.endsWith("/") ? path + "_" : path, page, root), omitted: () => omitted };
 }
 
-export function createPreview(source: string, site: SiteBundle, page: string, finding: Finding | undefined, unchecked: string[], editor?: { offsets:Map<number,string>;selected?:string;channel:string;scroll:[number,number];markers?:{id:string;target:string;summary:string;severity:string}[] }) {
+export function createPreview(source: string, site: SiteBundle, page: string, finding: Finding | undefined, unchecked: string[], editor?: { offsets:Map<number,string>;selected?:string;channel:string; interact?:boolean; sample?:boolean;scroll:[number,number];markers?:{id:string;target:string;summary:string;severity:string}[] }) {
   const document = parseMarkup(source);
   const nodes = elements(document);
   const resources = previewResources(site);
@@ -119,7 +120,14 @@ export function createPreview(source: string, site: SiteBundle, page: string, fi
     const imageNode = tagName === "img" || tagName === "input" && attr(node, "type")?.toLowerCase() === "image";
     const start = node.sourceCodeLocation?.startTag?.startOffset;
     node.attrs = node.attrs.filter((item) => !/^on/i.test(item.name) && !strippedAttributes.has(item.name) &&
-      item.name !== "data-lighter-edit" && item.name !== "data-lighter-finding" && !(item.name === "checked" && patches.has("option-" + start)));
+      !item.name.startsWith("data-lighter-") && item.name !== "data-lighter-finding" && !(item.name === "checked" && patches.has("option-" + start)));
+
+    if (editor?.interact && htmlElement(node) && tagName === "a" && href) {
+      const destination = resolveFlowPage(site, page, href);
+      if (destination) {
+        node.attrs.push({ name: "data-lighter-page", value: destination }, { name: "href", value: "#" });
+      }
+    }
 
     if (imageNode && src) {
       const image = resources.resource(src, assetBase, "image");
@@ -182,7 +190,7 @@ export function createPreview(source: string, site: SiteBundle, page: string, fi
     const scroll=JSON.stringify(editor.scroll.map(value=>Number.isFinite(value)?value:0));
     const markers=JSON.stringify(editor.markers??[]).replace(/</g,"\\u003c");
     const bridge='<script nonce="'+nonce+'">'+`
-      const notify = (id, scroll, finding) => parent.postMessage({ channel: ${channel}, id, scroll, finding }, "*");
+      const notify = (id, scroll, finding, page) => parent.postMessage({ channel: ${channel}, id, scroll, finding, page }, "*");
       const pairs = [];
       for (const marker of ${markers}) {
         const target = document.querySelector('[data-lighter-edit="' + marker.target + '"]');
@@ -192,9 +200,9 @@ export function createPreview(source: string, site: SiteBundle, page: string, fi
         button.dataset.lighterFinding = marker.id;
         button.setAttribute("aria-label", marker.summary);
         button.title = marker.summary;
-        button.textContent = marker.severity === "red" ? "!" : "?";
+        button.textContent = marker.severity === "comment" ? "●" : marker.severity === "red" ? "!" : "?";
         button.style.cssText = "all:initial;cursor:pointer;text-align:center;line-height:26px;position:fixed;z-index:2147483647;border:2px solid white;border-radius:50%;width:26px;height:26px;font:bold 16px/26px sans-serif;" +
-          (marker.severity === "red" ? "background:#a62724;color:white;" : "background:#ffdc70;color:#392b04;");
+          (marker.severity === "comment" ? "background:#2059a0;color:white;" : marker.severity === "red" ? "background:#a62724;color:white;" : "background:#ffdc70;color:#392b04;");
         const tip = document.createElement("span");
         tip.textContent = marker.summary;
         tip.style.cssText = "display:none;position:absolute;top:100%;right:0;width:180px;padding:6px;background:#202521;color:white;font:13px/1.4 sans-serif;pointer-events:none;";
@@ -209,7 +217,7 @@ export function createPreview(source: string, site: SiteBundle, page: string, fi
           const r = target.getBoundingClientRect();
           button.hidden = !r.width || !r.height || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth;
           button.style.display = button.hidden ? "none" : "block";
-          button.style.top = Math.max(0,r.top-12)+"px";
+          button.style.top = Math.max(0,r.top + (button.dataset.lighterFinding.startsWith("comment-") ? 16 : -12))+"px";
           button.style.left = Math.max(0,Math.min(innerWidth-30,r.right-12))+"px";
         }
       }
@@ -224,6 +232,19 @@ export function createPreview(source: string, site: SiteBundle, page: string, fi
         event.stopImmediatePropagation();
         const marker = event.target.closest("[data-lighter-finding]");
         if (marker) { notify(null,null,marker.dataset.lighterFinding); return; }
+        if (${editor.interact === true}) {
+          const link = event.target.closest("[data-lighter-page]");
+          if (link) { notify(null, null, null, link.dataset.lighterPage); return; }
+          if (${editor.sample === true}) {
+            const dialog = document.querySelector("#cancel-dialog");
+            if (dialog instanceof HTMLDialogElement) {
+              if (event.target.closest("#open-cancel") && !dialog.open) dialog.showModal();
+              else if (event.target.closest('form[method="dialog"] button')) dialog.close();
+              position();
+            }
+          }
+          return;
+        }
         notify(event.target.closest("[data-lighter-edit]")?.getAttribute("data-lighter-edit")??null,null);
       },true);
     `+"</script>";
