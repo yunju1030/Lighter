@@ -4,8 +4,10 @@ import {
   Check, ChevronRight, FileCode2, GitFork, Layers2, PanelLeft, PanelRight, Zap,
 } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { hasProjection } from "./entry/project-projection";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
-import { Fragment, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Project, Screen, ScreenId, Selection } from "../lib/domain";
 import type { CanvasView, CanvasViewport, SavedProject } from "../lib/import-project";
 import { readProjectRecord, rememberScreen, saveCanvasView, saveLocalProjectView, updateProjectRecord } from "../lib/project-storage";
@@ -24,6 +26,7 @@ import { TeamEditingControls, type TeamEditing } from "./team-editing";
 import { TeamProjectAccess } from "./team-project-access";
 import type { TeamProject } from "../lib/team-project";
 import { ElementCard } from "./element-card";
+import { FlowProjection } from "./entry/flow-projection";
 import type { CopyPatch, CopyTarget } from "../lib/copy-suggestion";
 import type { CanvasElementSelection, PickedPreviewElement, PreviewRect } from "../lib/preview-selection";
 
@@ -113,7 +116,9 @@ export function Workspace({ record: initialRecord, team, teamEditing }: {
   const [reviewFocus, setReviewFocus] = useState<{ screenId: ScreenId } | null>(null);
   const inspecting = useRef(false);
   const { project, analysis } = record;
+  const path = usePathname();
   const [journeyIndex, setJourneyIndex] = useState<number | null | "summary">(() => {
+    if (hasProjection(path)) return "summary";
     const saved = initialRecord.canvasView?.journeyIndex;
     if (saved === "summary" || saved === null) return saved;
     return analysis?.journeys.length ? saved !== undefined && analysis.journeys[saved] ? saved : 0 : null;
@@ -259,12 +264,13 @@ export function Workspace({ record: initialRecord, team, teamEditing }: {
     );
   }
 
-  function showJourney(index: number | null) {
+  function showJourney(index: number | null, target?: ScreenId) {
     if (index === journeyIndex || (index !== null && !analysis?.journeys[index])) return;
     const next = index === null ? undefined : analysis?.journeys[index];
     changeJourneyView(index);
-    openScreen({ screenId: next?.steps[0]?.screen ?? analysis?.graph.entry ?? selection.screenId }, { focus: false, keepJourney: true });
-    setFocusRequest({});
+    openScreen({ screenId: target ?? next?.steps[0]?.screen ?? analysis?.graph.entry ?? selection.screenId },
+      { focus: Boolean(target), keepJourney: true });
+    if (!target) setFocusRequest({});
   }
 
   function showSummary() {
@@ -607,30 +613,14 @@ export function Workspace({ record: initialRecord, team, teamEditing }: {
           <div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div>
           <ChevronRight className="breadcrumb-arrow" size={15} />
           <span className="project-name">{project.name}</span>
+          {team && <div className="journey-overview-team">
+            <Link className="sample-link" href="/teams">팀 프로젝트 목록</Link>
+            <TeamProjectAccess member={team.member} code={team.code} />
+          </div>}
         </header>
         <main className="journey-overview-body">
-          {team && <><Link className="sample-link start-back" href="/teams">팀 프로젝트 목록</Link>
-            <TeamProjectAccess member={team.member} code={team.code} /></>}
-          <h1>발견한 흐름</h1>
-          {journeys.length ? <ul className="journey-overview-list">
-            {journeys.map((item, index) => (
-              <li key={index}>
-                <button className="journey-overview-flow" type="button" onClick={() => showJourney(index)}>
-                  <span className="journey-overview-meta"><strong>{item.name}</strong><span>{item.steps.length}단계</span></span>
-                  <span className="journey-overview-steps">
-                    {item.steps.map(({ screen, label }, step) => (
-                      <Fragment key={screen}>
-                        {step > 0 && <span className="journey-overview-arrow" aria-hidden="true">→</span>}
-                        <span>{label}</span>
-                      </Fragment>
-                    ))}
-                  </span>
-                  <ChevronRight size={17} className="journey-overview-open" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul> : <p className="journey-overview-empty">확인된 흐름 없음</p>}
-          <button className="import-secondary" type="button" onClick={() => showJourney(null)}>전체 페이지 보기</button>
+          <FlowProjection record={record} journeys={journeys} team={!!team}
+            open={showJourney} openProject={() => showJourney(null)} />
         </main>
       </div>
     );

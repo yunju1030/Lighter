@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { readProject, type SavedProject } from "../lib/import-project";
 import { restoreProjectView } from "../lib/project-storage";
 import type { TeamProject } from "../lib/team-project";
+import { dismissHandoff } from "./entry/project-projection";
 import { TeamSurface } from "./team-entry";
 import { useSharedTeamEditing } from "./team-editing";
 import { TeamCommentProvider } from "./team-comments";
@@ -34,8 +35,10 @@ export function OpenTeamProject({ id }: { id: string }) {
         record: restoreProjectView({ ...shared.snapshot, blobs: draft.blobs, canvasView: { journeyIndex: "summary" } }) });
     }
     void open().catch((reason: unknown) => {
-      if (!controller.signal.aborted) setError(reason instanceof Error && /[가-힣]/.test(reason.message)
-        ? reason.message : "팀 프로젝트를 열 수 없습니다. 다시 시도해 주세요.");
+      if (!controller.signal.aborted) {
+        dismissHandoff("/teams/" + id);
+        setError(reason instanceof Error && /[가-힣]/.test(reason.message) ? reason.message : "팀 프로젝트를 열 수 없습니다. 다시 시도해 주세요.");
+      }
     });
     return () => controller.abort();
   }, [id, retry]);

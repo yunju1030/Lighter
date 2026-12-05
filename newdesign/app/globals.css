@@ -416,22 +416,11 @@ svg { flex-shrink: 0; }
 .journey-excerpt strong { display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; font-size: .75rem; }
 .journey-excerpt pre { margin: 6px 0 0; max-height: 140px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }
 
-.journey-overview { min-height: 100dvh; background: var(--canvas); }
-.journey-overview-body { width: min(800px, calc(100% - 32px)); margin: 0 auto; padding: clamp(30px, 7vw, 68px) 0; }
-.journey-overview-body h1 { margin: 0 0 20px; font-size: clamp(1.65rem, 4vw, 2rem); letter-spacing: -.04em; }
-.journey-overview-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.journey-overview-flow {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px;
-  width: 100%; padding: 17px 18px; border: 1px solid var(--border); border-radius: 10px;
-  color: var(--text); background: var(--panel); text-align: left; font: inherit; cursor: pointer;
-}
-.journey-overview-flow:hover { border-color: var(--border-strong); background: var(--chrome); }
-.journey-overview-meta, .journey-overview-steps { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 10px; }
-.journey-overview-meta { grid-area: 1 / 1; }
-.journey-overview-meta > span, .journey-overview-steps, .journey-overview-empty { color: var(--muted); font-size: .875rem; }
-.journey-overview-steps { grid-area: 2 / 1; line-height: 1.5; }
-.journey-overview-arrow, .journey-overview-open { color: var(--quiet); }
-.journey-overview-open { grid-area: 1 / 2 / 3; }
+.journey-overview { min-height: 100dvh; background: radial-gradient(ellipse at 48% 40%, #fff 0, #f2f7fb 75%); }
+.journey-overview-body { margin: 0 auto; }
+.journey-overview > .topbar { min-height: 60px; height: auto; flex-wrap: wrap; padding-block: 8px; }
+.journey-overview-team { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-left: auto; }
+.journey-overview-team .import-secondary { margin: 0; }
 .canvas-actions .journey-summary-link { margin: 0; padding: 6px 8px; white-space: nowrap; font-size: .8rem; }
 
 .journey-toolbar .flow-inspect-action { margin: 0; color: #fff; padding: 5px 8px; font-size: .76rem; }
@@ -472,7 +461,6 @@ svg { flex-shrink: 0; }
 .team-access, .team-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .8rem; }
 .team-access { color: var(--muted); }
 .team-code input { width: 155px; font-family: monospace; }
-.journey-overview-body > .team-access { margin-bottom: 14px; }
 
 .team-comment-toolbar { display: flex; gap: 7px; align-items: center; }
 .team-comment-toolbar > span { color: var(--muted); font-size: .74rem; max-width: 130px; }
