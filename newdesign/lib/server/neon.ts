@@ -1,6 +1,7 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
 import { database } from "../../server/db";
+import { ensureWorkspaceSchema } from "./workspace-schema";
 
 class Statement implements PromiseLike<Record<string, any>[]> {
   private execution?: Promise<Record<string, any>[]>;
@@ -26,6 +27,7 @@ class Statement implements PromiseLike<Record<string, any>[]> {
 
   private async run() {
     this.signal.throwIfAborted();
+    await ensureWorkspaceSchema();
     const parameters: unknown[] = [];
     const result = await database().query(this.text(parameters), parameters);
     this.signal.throwIfAborted();
@@ -40,7 +42,6 @@ export function neonDatabase(databaseUrl: string, signal: AbortSignal, timeout =
 export function configuredNeon(signal: AbortSignal) {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) throw new Error("Neon database is not configured");
-  if (!/^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(url).hostname)) return neonDatabase(url, signal, 20_000);
-  // The same parameterized queries and nested fragments work against local PostgreSQL.
+  // Use the same PostgreSQL connection as accounts and the workspace migration.
   return ((parts: TemplateStringsArray, ...values: unknown[]) => new Statement(parts, values, signal)) as unknown as ReturnType<typeof neonDatabase>;
 }

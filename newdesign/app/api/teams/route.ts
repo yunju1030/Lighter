@@ -65,7 +65,9 @@ export async function POST(request: NextRequest) {
     const snapshot = { project, analysis, lastScreen, openedAt: Date.now(), directories: draft.directories };
     const archive = Buffer.from(await file.arrayBuffer());
     return typeof parent === "string" ? await createTeamReview(request, parent, snapshot, archive) : await createTeam(request, snapshot, archive, name);
-  } catch {
+  } catch (error) {
+    const code = (error as { code?: unknown } | null)?.code;
+    console.error("[team save]", typeof code === "string" && /^[A-Z0-9_]{1,24}$/.test(code) ? code : "unknown");
     return teamJson({ error: "팀 프로젝트를 저장하지 못했습니다. 잠시 뒤 ZIP으로 다시 시도해 주세요." }, 503);
   }
 }

@@ -9,6 +9,7 @@ import { figmaAccess, figmaConfig, seal, unseal } from "../../../../server/figma
 import { figmaRequest, getFrame, listFrames, parseFigmaLink, verifiedTextAnchor } from "../../../../server/figma-api";
 import { Problem } from "../../../../server/project-access";
 import { boundedJson } from "../../../lib/server/bounded-json";
+import { ensureWorkspaceSchema } from "../../../lib/server/workspace-schema";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = authConfigured() ? (await auth())?.user?.id : undefined;
     if (!validAccountId(user) || !user) return teamJson({ error: "Lighter 계정에 로그인해 주세요." }, 401);
+    await ensureWorkspaceSchema();
     const data = await boundedJson(request, 12_000) as Record<string, unknown> | null;
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new Problem("가져오기 요청을 읽지 못했어요.");
     if (data.team !== undefined &&
