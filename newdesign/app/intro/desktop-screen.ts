@@ -1,5 +1,7 @@
 import { caseFolders } from "./cases";
 
+export const libraryShortcut = "Library";
+
 export type DesktopRoute = "root" | { folder: number; file?: number } | null;
 export type DesktopAction = "start" | "open" | "close" | "back" | `folder:${number}` | `file:${number}`;
 
@@ -18,7 +20,7 @@ export function nextRoute(route: DesktopRoute, action: DesktopAction): DesktopRo
 export function casePage(route: DesktopRoute) {
   const folder = route && route !== "root" ? caseFolders[route.folder] : undefined;
   const file = folder && route && route !== "root" && route.file !== undefined ? folder.cases[route.file] : undefined;
-  return { folder, file, path: ["실제 사례", folder?.name, file?.title].filter(Boolean).join(" / ") };
+  return { folder, file, path: [libraryShortcut, folder?.name, file?.title].filter(Boolean).join(" / ") };
 }
 
 type Surface = CanvasRenderingContext2D;
@@ -27,7 +29,7 @@ type Area = { action: DesktopAction; x: number; y: number; w: number; h: number;
 export function desktopAreas(route: DesktopRoute): Area[] {
   if (!route) return [
     { action: "start", x: 62, y: 74, w: 108, h: 26, label: "프로젝트 시작" },
-    { action: "open", x: 15, y: 17, w: 40, h: 32, label: "실제 사례" },
+    { action: "open", x: 15, y: 17, w: 40, h: 32, label: libraryShortcut },
   ];
   const { folder, file } = casePage(route);
   const areas: Area[] = [{ action: "close", x: 195, y: 25, w: 13, h: 12, label: "창 닫기" }];
@@ -85,7 +87,8 @@ export function drawDesktop(ctx: Surface, route: DesktopRoute, hover: DesktopAct
     folderIcon(ctx, 25, 21);
     ctx.shadowColor = "#061e39";
     ctx.shadowBlur = 1.6;
-    text(ctx, "실제 사례", 22, 45, 6.2, "#fff", true);
+    ctx.textAlign = "center";
+    text(ctx, icon.label, icon.x + icon.w / 2, 45, 6.2, "#fff", true);
   } else {
     const { folder, file, path } = casePage(route);
     ctx.shadowColor = "#07162a";

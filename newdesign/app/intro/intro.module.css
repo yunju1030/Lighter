@@ -99,6 +99,9 @@
 .start:focus-visible { outline-color: #12467e; outline-offset: 3px; }
 
 .libraryFallback {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   position: absolute;
   z-index: 1;
   top: calc(50% - 72px);
@@ -110,6 +113,17 @@
   background: #e9f1fc;
   color: #24497d;
   text-decoration: none;
+}
+
+.libraryFallback svg { fill: #ffcf65; color: #83591f; }
+.libraryFallback[data-compact="true"] { top: auto; bottom: max(20px, env(safe-area-inset-bottom)); }
+
+@media (min-width: 800px) and (hover: hover) and (pointer: fine) {
+  .libraryFallback[data-compact="true"] { display: none; }
+}
+
+@media (max-width: 799px), (hover: none), (pointer: coarse) {
+  .desktopLibrary { display: none; }
 }
 
 .srOnly {

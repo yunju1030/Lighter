@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDown, ArrowRight, Zap } from "lucide-react";
+import { ArrowDown, ArrowRight, Folder, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { nextRoute, type DesktopAction, type DesktopRoute } from "./desktop-screen";
+import { libraryShortcut, nextRoute, type DesktopAction, type DesktopRoute } from "./desktop-screen";
 import { CrtExplorer } from "./crt-explorer";
 import type { Phase, Point } from "./scene";
 import styles from "./intro.module.css";
@@ -114,11 +114,13 @@ export function Intro({ signedIn = false }: { signedIn?: boolean }) {
           프로젝트 시작 <ArrowRight size={13} aria-hidden="true" />
         </button>
         <div ref={glass} className={styles.glass}>
-          {phase === "ready" && <div className={styles.srOnly}>
+          {phase === "ready" && <div className={`${styles.srOnly} ${styles.desktopLibrary}`}>
             <CrtExplorer route={route} onAction={dispatch} onFocusItem={(action) => scene.current?.focusDesktop(action)} />
           </div>}
         </div>
-        {phase === "fallback" && <Link className={styles.libraryFallback} href="/library">실제 사례</Link>}
+        {ready && <Link className={styles.libraryFallback} href="/library" data-compact={phase === "ready"}>
+          <Folder size={17} aria-hidden="true" /> {libraryShortcut}
+        </Link>}
         <span className={styles.srOnly} role="status">
           {phase === "scanning" ? "로봇이 모니터를 스캔하고 있습니다." : ready && !explorerOpen ? "프로젝트 시작 버튼을 사용할 수 있습니다." : ""}
         </span>
