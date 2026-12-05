@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowDown, ArrowRight, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -15,7 +16,7 @@ function scrollRange() {
 
 const startPath = "/start";
 
-export function Intro() {
+export function Intro({ signedIn = false }: { signedIn?: boolean }) {
   const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
   const start = useRef<HTMLButtonElement>(null);
@@ -92,6 +93,7 @@ export function Intro() {
         <header className={styles.header}>
           <span className={styles.mark} aria-hidden="true"><Zap size={15} fill="currentColor" strokeWidth={2.2} /></span>
           <h1>Lighter</h1>
+          <Link className={styles.account} href="/auth">{signedIn ? "내 계정" : "로그인"}</Link>
         </header>
         <button className={styles.continue} type="button" hidden={!entrance} onClick={reveal}>
           <span>스크롤하여 계속</span>

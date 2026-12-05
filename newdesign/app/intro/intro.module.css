@@ -199,3 +199,9 @@
 @media (prefers-reduced-motion: reduce) {
   .handoff::after { animation: none; }
 }
+
+.header { right: max(31px, env(safe-area-inset-right)); z-index: 2; pointer-events: none; }
+.account { margin-left: auto; pointer-events: auto; display: grid; place-items: center; min-height: 44px; padding: 0 18px; border-radius: 10px; background: #e9f1fc; color: #24497d; font-weight: 650; text-decoration: none; }
+.account:hover { background: #dae8fa; }
+.account:focus-visible { outline: 2px solid #15477f; outline-offset: 3px; }
+@media (max-width: 600px) { .header { right: max(19px, env(safe-area-inset-right)); } }
