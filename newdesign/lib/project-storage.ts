@@ -144,13 +144,27 @@ export function recentProjects() {
   });
 }
 
+export async function deleteProject(id: ProjectId) {
+  await transaction(["projects", "recent"], "readwrite", (tx) => {
+    tx.objectStore("projects").delete(id);
+    tx.objectStore("recent").delete(id);
+    return () => undefined;
+  });
+  try {
+    localStorage.removeItem(viewKey(id));
+  } catch {
+    // The project itself has already been deleted from IndexedDB.
+  }
+}
+
 export function rememberScreen(id: ProjectId, name: string, lastScreen: ScreenId, opened: ScreenId[]) {
   return transaction(["recent"], "readwrite", (tx) => {
     const store = tx.objectStore("recent");
     const request = store.get(id) as IDBRequest<Summary | undefined>;
     request.onsuccess = () => {
       const previous = request.result;
-      const previousOpen = previous?.openScreenIds ?? (previous ? [previous.lastScreen] : []);
+      if (!previous) return; // A different tab may have deleted this project.
+      const previousOpen = previous.openScreenIds ?? [previous.lastScreen];
       const openScreenIds = [...new Set([...previousOpen, ...opened, lastScreen])];
       store.put({ ...previous, id, name, lastScreen, openScreenIds, openedAt: Date.now() } satisfies Summary);
     };

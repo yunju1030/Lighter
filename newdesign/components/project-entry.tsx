@@ -1,9 +1,9 @@
 "use client";
 
-import { FileArchive, FolderOpen, Zap } from "lucide-react";
+import { FileArchive, FolderOpen, Upload, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { readProject, type SavedProject } from "../lib/import-project";
 import { readProjectRecord, recentProjects, saveProject } from "../lib/project-storage";
 import type { Page, ProjectId } from "../lib/domain";
@@ -11,15 +11,42 @@ import { analyzeProject } from "../lib/analyze-project";
 import { displayNameError } from "../lib/team-project";
 import type { JourneyAnalysis } from "../lib/journey-analysis";
 import { Workspace } from "./workspace";
+import { EntryLayout } from "./entry/entry-layout";
+import { enterProjection, prepareProjection } from "./entry/project-projection";
+import { RecentProjects } from "./entry/recent-projects";
+import upload from "./entry/upload.module.css";
+import styles from "./entry/entry.module.css";
 
-export function ProjectEntry({ reason, team = false }: { reason?: string; team?: boolean }) {
+function makeScan(team: boolean) {
+  const started = performance.now();
+  if (!team) return { started, points: [{ color: "blue", x: .5, span: 1, delay: 0, phase: 0 }] };
+  // Vary the division and the assignment once per ZIP. Each lane runs the full depth of the card.
+  const edges = [0, 1 / 3 + (Math.random() - .5) * .044, 2 / 3 + (Math.random() - .5) * .044, 1];
+  const lanes = edges.slice(1).map((end, i) => ({ x: (end + edges[i]) / 2, span: end - edges[i] }));
+  for (let i = lanes.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
+  }
+  return {
+    started,
+    points: ["blue", "green", "red"].map((color, i) => ({
+      color, ...lanes[i], delay: i * .12, phase: i * 1.15 + Math.random() * .28,
+    })),
+  };
+}
+
+export function ProjectEntry({ reason, team = false, entryLayout = false }: { reason?: string; team?: boolean; entryLayout?: boolean }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
+  const drop = useRef<HTMLElement>(null);
   const locked = useRef(false);
   const archive = useRef<File | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const [displayName, setDisplayName] = useState("");
   const [status, setStatus] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [scan, setScan] = useState<ReturnType<typeof makeScan> | null>(null);
+  const [nameError, setNameError] = useState("");
   const [error, setError] = useState(reason ?? "");
   const [dragging, setDragging] = useState(false);
   const [pending, setPending] = useState<Awaited<ReturnType<typeof readProject>> | null>(null);
@@ -42,6 +69,7 @@ export function ProjectEntry({ reason, team = false }: { reason?: string; team?:
     const project = { ...draft.project, entryPageId: entry.id };
     const screen = project.screens.find(({ pageId }) => pageId === entry.id)!;
     if (team && archive.current) {
+      setStatus("팀 프로젝트의 페이지와 연결을 분석하고 저장하는 중");
       const form = new FormData();
       form.set("archive", archive.current);
       form.set("displayName", displayName.trim());
@@ -50,7 +78,8 @@ export function ProjectEntry({ reason, team = false }: { reason?: string; team?:
         const response = await fetch("/api/teams", { method: "POST", body: form, signal: AbortSignal.timeout(75_000) });
         const result = await response.json().catch(() => null);
         if (!response.ok) throw new Error(result?.error ?? "팀 프로젝트를 저장하지 못했습니다. 다시 시도해 주세요.");
-        router.push("/teams/" + result.id);
+        const path = "/teams/" + result.id;
+        enterProjection(path, drop.current, "파일 읽기 완료", router.push);
       } catch (error) {
         setError(error instanceof Error && /[가-힣]/.test(error.message) ? error.message :
           "팀 프로젝트를 저장하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.");
@@ -83,14 +112,15 @@ export function ProjectEntry({ reason, team = false }: { reason?: string; team?:
       setStatus("");
       return;
     }
-    router.push("/projects/" + project.id.slice(8));
+    const path = "/projects/" + project.id.slice(8);
+    enterProjection(path, drop.current, "파일 읽기 완료", router.push);
   }
 
   function checkName() {
     if (!team) return true;
     const message = displayNameError(displayName);
     if (!message) return true;
-    setError(message);
+    setNameError(message);
     nameInput.current?.focus();
     return false;
   }
@@ -99,6 +129,8 @@ export function ProjectEntry({ reason, team = false }: { reason?: string; team?:
     if (locked.current || (!file && !sample) || !checkName()) return;
     locked.current = true;
     setError("");
+    setScan(null);
+    setFileName(file?.name ?? "Studio Pass.zip");
     try {
       if (sample) {
         setStatus("샘플 ZIP 불러오는 중");
@@ -111,7 +143,15 @@ export function ProjectEntry({ reason, team = false }: { reason?: string; team?:
         }
       }
       archive.current = file!;
-      const draft = await readProject(file!, setStatus);
+      let beganReading = false;
+      const draft = await readProject(file!, (message) => {
+        if (!beganReading && entryLayout) {
+          setScan(makeScan(team));
+          prepareProjection(team);
+        }
+        beganReading = true;
+        setStatus(message);
+      });
       if (draft.entry) await persist(draft, draft.entry);
       else {
         setStatus("");
@@ -125,63 +165,110 @@ export function ProjectEntry({ reason, team = false }: { reason?: string; team?:
     }
   }
 
-  return (
-    <main className="import-page">
-      <header className="topbar"><div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div></header>
-      <div className="import-content">
-        <Link className="sample-link start-back" href={team ? "/teams" : "/"}>시작으로</Link>
-        <h1>{team ? "팀 프로젝트 만들기" : "프로젝트 가져오기"}</h1>
-        {team && <label className="team-field">표시 이름
-          <input ref={nameInput} required autoComplete="nickname" maxLength={40} value={displayName}
-            disabled={!!status || !!pending} onChange={(event) => setDisplayName(event.target.value)} />
-        </label>}
-        <noscript><p className="import-error" role="alert">JavaScript가 꺼져 있어 프로젝트를 열 수 없습니다. 이 사이트에서 JavaScript를 켠 뒤 새로고침해 주세요.</p></noscript>
-        {error && <p className="import-error" role="alert">{error}</p>}
-        {pending ? (
-          <section className="entry-picker" aria-label="시작 페이지 선택">
-            <h2>처음 열 HTML 페이지를 선택하세요</h2>
-            <p>ZIP에 여러 HTML 파일이 있어 시작 페이지를 자동으로 정할 수 없습니다.</p>
-            <ul className="nav-list">{pending.project.pages.map((page) =>
-              <li key={page.id}><button className="nav-item" onClick={() => void persist(pending, page)}>
-                {pending.project.files.find(({ id }) => id === page.entryFileId)?.path}
-              </button></li>)}</ul>
-            <button className="import-secondary" onClick={() => { setPending(null); locked.current = false; }}>다른 ZIP 선택</button>
+  const controls = <>
+    {team && <label className="team-field">표시 이름
+      <input ref={nameInput} required autoComplete="nickname" maxLength={40} value={displayName}
+        aria-invalid={!!nameError} aria-describedby={nameError ? "display-name-error" : undefined}
+        disabled={!!status || !!pending} onChange={(event) => { setDisplayName(event.target.value); setNameError(""); }} />
+      {nameError && <span className={upload.fieldError} id="display-name-error" role="alert">{nameError}</span>}
+    </label>}
+    <noscript><p className="import-error" role="alert">JavaScript가 꺼져 있어 프로젝트를 열 수 없습니다. 이 사이트에서 JavaScript를 켠 뒤 새로고침해 주세요.</p></noscript>
+    {error && (!entryLayout || pending) && <p className="import-error" role="alert">{error}</p>}
+    {pending ? (
+      <section className="entry-picker" aria-label="시작 페이지 선택">
+        <h2>처음 열 HTML 페이지를 선택하세요</h2>
+        {entryLayout && <p className={styles.importFile}>{fileName}</p>}
+        <p>ZIP에 여러 HTML 파일이 있어 시작 페이지를 자동으로 정할 수 없습니다.</p>
+        <ul className="nav-list">{pending.project.pages.map((page) =>
+          <li key={page.id}><button className="nav-item" onClick={() => void persist(pending, page)}>
+            {pending.project.files.find(({ id }) => id === page.entryFileId)?.path}
+          </button></li>)}</ul>
+        <button className="import-secondary" onClick={() => { setPending(null); setFileName(""); locked.current = false; }}>다른 ZIP 선택</button>
+      </section>
+    ) : (
+      <>
+        <div className={entryLayout ? styles.uploadCard : undefined}>
+          {entryLayout && <div className={styles.uploadRobots} aria-hidden="true">
+            {team && <i data-entry-robot="green" />}
+            <i data-entry-robot="blue" />
+            {team && <i data-entry-robot="red" />}
+          </div>}
+          <section ref={drop} aria-busy={!!status} className={`import-drop${dragging ? " is-dragging" : ""}`}
+            data-entry-drop={entryLayout ? "" : undefined}
+            onDragOver={(event) => {
+              if (!event.dataTransfer.types.includes("Files")) return;
+              event.preventDefault();
+              if (!locked.current) setDragging(true);
+            }}
+            onDragLeave={(event) => {
+              if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDragging(false);
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              if (locked.current) return;
+              const files = event.dataTransfer.files;
+              if (files.length !== 1) setError("프로젝트 ZIP을 한 번에 하나씩 놓아 주세요.");
+              else void start(files[0]);
+            }}>
+            {entryLayout && status && scan && <div className={upload.scanLayer} data-entry-scan={scan.started} aria-hidden="true">
+              {scan.points.map(({ color, x, span, delay, phase }) => <i key={scan.started + color} className={upload.trace}
+                data-entry-scan-point={color} data-full={!team || undefined} data-x={x} data-span={span} data-delay={delay} data-phase={phase}
+                style={{ "--spot-x": (x * 100) + "%", "--spot-width": span * 96 + "%",
+                  "--scan-offset": (-phase * .45 + delay) + "s" } as CSSProperties} />)}
+            </div>}
+            {entryLayout ? <span className={upload.folder} aria-hidden="true">
+              <i className={upload.folderBack} /><i className={upload.folderLeaf} /><b className={upload.folderFront}>ZIP</b>
+            </span> : <FileArchive size={28} aria-hidden="true" />}
+            <p className={entryLayout ? upload.title : undefined}>{entryLayout
+              ? (fileName || "ZIP 파일을 여기에 놓으세요") : "ZIP 파일을 여기에 놓거나 선택하세요."}</p>
+            {entryLayout && <div role="status" aria-live="polite">
+              {status ? <span className={upload.status}>{status}</span> :
+                <small className={upload.details}>정적 HTML·CSS·JS · ZIP 최대 20 MB · 압축 해제 최대 80 MB · 최대 1,000개 항목</small>}
+            </div>}
+            {!entryLayout && <small>정적 HTML·CSS·JS · ZIP 최대 20 MB · 압축 해제 최대 80 MB · 최대 1,000개 항목</small>}
+            {entryLayout && error && <p className={upload.fileError} role="alert">{error}</p>}
+            <input ref={input} type="file" hidden accept=".zip,application/zip" onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              void start(file);
+            }} />
+            <button className={entryLayout ? `import-primary ${upload.select}` : "import-primary"} disabled={!!status}
+              onClick={() => { if (checkName()) input.current?.click(); }}>
+              {entryLayout && <Upload size={16} aria-hidden="true" />}
+              {entryLayout ? (error ? "ZIP 다시 선택하기" : "ZIP 선택하기") : "프로젝트 ZIP 가져오기"}
+            </button>
+            {!entryLayout && status && <p className="import-progress" role="status">{status}</p>}
           </section>
-        ) : (
-          <>
-            <section className={`import-drop${dragging ? " is-dragging" : ""}`}
-              onDragOver={(event) => { event.preventDefault(); if (!locked.current) setDragging(true); }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragging(false);
-                if (locked.current) return;
-                const files = event.dataTransfer.files;
-                if (files.length !== 1) setError("프로젝트 ZIP을 한 번에 하나씩 놓아 주세요.");
-                else void start(files[0]);
-              }}>
-              <FileArchive size={28} />
-              <p>ZIP 파일을 여기에 놓거나 선택하세요.</p>
-              <small>정적 HTML·CSS·JS · ZIP 최대 20 MB · 압축 해제 최대 80 MB · 최대 1,000개 항목</small>
-              <input ref={input} type="file" hidden accept=".zip,application/zip" onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                void start(file);
-              }} />
-              <button className="import-primary" disabled={!!status} onClick={() => { if (checkName()) input.current?.click(); }}>프로젝트 ZIP 가져오기</button>
-              {status && <p className="import-progress" role="status">{status}</p>}
-            </section>
-            {!team && <button className="import-secondary" disabled={!!status} onClick={() => void start(undefined, true)}>샘플 열기</button>}
-          </>
-        )}
-        {!!recent.length && <section className="recent-projects"><h2>최근 프로젝트</h2>
-          <ul className="nav-list">{recent.map(({ id, name }) => (
-            <li key={id}><a className="nav-item recent-link" href={"/projects/" + id.slice(8)}><FolderOpen size={17} /> {name}</a></li>
-          ))}</ul>
-        </section>}
-      </div>
-    </main>
-  );
+        </div>
+        {!team && <button className={`import-secondary${entryLayout ? ` ${styles.personalSample}` : ""}`} disabled={!!status} onClick={() => void start(undefined, true)}>샘플 열기</button>}
+      </>
+    )}
+  </>;
+
+  const recentList = <ul className={entryLayout ? undefined : "nav-list"}>{recent.map(({ id, name }) => (
+    <li key={id}><a className={entryLayout ? undefined : "nav-item recent-link"} href={"/projects/" + id.slice(8)}>
+      <FolderOpen size={17} aria-hidden="true" /> {name}
+    </a></li>
+  ))}</ul>;
+
+  if (entryLayout) return <EntryLayout mode={team ? "team-upload" : "personal"} title={team ? "팀 프로젝트 만들기" : "프로젝트 가져오기"}>
+    <div className={`${styles.personalActions} ${upload.actions}`}>{controls}</div>
+    {!team && <section className={styles.projects} aria-labelledby="personal-projects-title">
+      <h2 id="personal-projects-title">최근 프로젝트</h2>
+      {recent.length > 0 ? <RecentProjects items={recent} onDelete={(id) => setRecent((items) => items.filter((item) => item.id !== id))} /> : <p>이 브라우저에 저장된 프로젝트가 여기 표시돼요.</p>}
+    </section>}
+  </EntryLayout>;
+
+  return <main className="import-page">
+    <header className="topbar"><div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div></header>
+    <div className="import-content">
+      <Link className="sample-link start-back" href={team ? "/teams" : "/"}>시작으로</Link>
+      <h1>{team ? "팀 프로젝트 만들기" : "프로젝트 가져오기"}</h1>
+      {controls}
+      {!!recent.length && <section className="recent-projects"><h2>최근 프로젝트</h2>{recentList}</section>}
+    </div>
+  </main>;
 }
 
 export function OpenProject({ id }: { id: string }) {

@@ -1,0 +1,18 @@
+import { UserRound, UsersRound } from "lucide-react";
+import { EntryCard } from "../../../components/entry/entry-layout";
+import styles from "../../../components/entry/entry.module.css";
+
+export default function StartPage() {
+  return <main className={styles.choice}>
+    <section className={styles.choicePanel} aria-labelledby="start-title">
+      <div className={styles.choiceRobot} data-entry-robot="blue" aria-hidden="true" />
+      <h1 id="start-title">어떻게 시작할까요?</h1>
+      <div className={styles.choiceActions}>
+        <EntryCard href="/personal" icon={<UserRound size={23} aria-hidden="true" />}
+          title="개인으로 시작" description="내 프로젝트를 가져와 검토해요." />
+        <EntryCard href="/teams" icon={<UsersRound size={23} aria-hidden="true" />}
+          title="팀으로 시작" description="팀을 만들거나 진행 중인 검토에 참여해요." />
+      </div>
+    </section>
+  </main>;
+}
