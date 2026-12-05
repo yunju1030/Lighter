@@ -5,13 +5,14 @@ import { useViewport } from "@xyflow/react";
 import { GitFork, Layers, ScanLine } from "lucide-react";
 import { useEntryRobots } from "./entry/entry-shell";
 import { buildInspectionInput } from "../lib/inspection-input";
-import { adjudicatePersonalFlow, inspectCancellationControls, inspectJourneyConditions, inspectPersonalPages, type PersonalFinding, type PersonalResult } from "../lib/personal-inspection";
+import { adjudicatePersonalFlow, inspectCancellationControls, inspectJourneyConditions, inspectPersonalPages, type PersonalFinding, type PersonalImportReview, type PersonalResult } from "../lib/personal-inspection";
 import { buildPersonalFlowContext } from "../lib/personal-flow-context";
 import { updateProjectRecord } from "../lib/project-storage";
 import type { SavedProject } from "../lib/import-project";
 import type { ScreenId } from "../lib/domain";
 
-export const PersonalReview = createContext<{ findings: PersonalFinding[]; selected?: PersonalFinding; pick: (item: PersonalFinding) => void } | null>(null);
+export const PersonalReview = createContext<{ findings: PersonalFinding[]; selected?: PersonalFinding;
+  workingSource?: boolean; pick: (item: PersonalFinding) => void } | null>(null);
 export const usePersonalReview = () => useContext(PersonalReview);
 
 export function ReviewMarker({ item, x, y, selected, pick }: {
@@ -138,15 +139,18 @@ function StudioRobot() {
   </div>;
 }
 
-export function PersonalDetails({ right, studio }: { right?: boolean; studio?: boolean }) {
+export function PersonalDetails({ right, studio, team }: { right?: boolean; studio?: boolean; team?: boolean }) {
   const item = usePersonalReview()?.selected;
   if (!item) return right ? <aside className={studio ? "rail-section studio-inspector studio-empty" : "rail-section"}>
     {studio && <StudioRobot />}
     <p>{studio ? "마커를 선택하면 검토 내용을 볼 수 있어요" : "마커 또는 발견 항목을 선택하세요."}</p>
   </aside> : null;
-  if (right) return <aside className="rail-section"><h2>{item.severity === "red" ? "개선안" : "확인할 점"}</h2>
+  if (right && !team) return <aside className="rail-section"><h2>{item.severity === "red" ? "개선안" : "확인할 점"}</h2>
     <p>{item.severity === "red" ? "준비중입니다" : item.check}</p></aside>;
-  return <section className="rail-section" aria-label="선택한 발견 설명"><h3>{item.title}</h3><p>{item.fact}</p>
+  return <section className={team ? "rail-section team-finding-detail" : "rail-section"} aria-label="선택한 발견 설명">
+    {team && <span className={`studio-finding-symbol ${item.severity}`}>{item.severity === "red" ? "경고" : "주의"}</span>}
+    <h3 data-drawer-heading={team || undefined} tabIndex={team ? -1 : undefined}>{item.title}</h3><p>{item.fact}</p>
+    {team && <><h4>확인할 점</h4><p>{item.check}</p></>}
     {item.steps && <ol>{item.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>}
     {item.audit && <details>
       <summary>판정 근거와 출처</summary>
@@ -162,16 +166,19 @@ export function PersonalDetails({ right, studio }: { right?: boolean; studio?: b
   </section>;
 }
 
-export function PersonalNavigation({ record, index, choose, screen, pickScreen, attempt, retry, collapsed }: {
-  record: SavedProject; index: number | null; choose: (index: number | null) => void; screen: ScreenId; pickScreen: (id: ScreenId) => void;
-  attempt?: Attempt; retry: () => void; collapsed?: boolean;
+export function PersonalNavigation({ record, report, index, choose, screen, pickScreen, attempt, retry, collapsed, detailsInPanel = false }: {
+  record: SavedProject; report?: PersonalImportReview; index: number | null; choose: (index: number | null) => void; screen: ScreenId; pickScreen: (id: ScreenId) => void;
+  attempt?: Attempt; retry: () => void; collapsed?: boolean; detailsInPanel?: boolean;
 }) {
   const review = usePersonalReview();
   const journeys = record.analysis?.journeys ?? [];
-  const limitations = record.personalImportReview?.limitations?.filter((item) => index === null || item.index === index) ??
+  const limitations = report?.limitations?.filter((item) => index === null || item.index === index) ??
     (attempt?.followUp?.length ? [{ index: index ?? 0, name: journeys[index ?? 0]?.name ?? "흐름 검사", items: attempt.followUp }] : []);
-  const navigation = (record.personalImportReview?.navigation ?? []).filter((item) => index === null || item.index === index);
-  const decisions = (record.personalImportReview?.decisions ?? []).filter((item) => index === null || item.index === index);
+  const navigation = (report?.navigation ?? []).filter((item) => index === null || item.index === index);
+  const decisions = (report?.decisions ?? []).filter((item) => index === null || item.index === index);
+  const criterion = !record.project.figma && report && <p>{report.criterionVersion
+    ? `판정 기준 ${report.criterionVersion}` : "이전 기준으로 저장된 결과"}</p>;
+  const criterionInAudit = detailsInPanel && decisions.length > 0;
   const steps = index === null ? record.project.screens.map(({ id, title }) => ({ screen: id, label: title })) : journeys[index]?.steps ?? [];
   return <aside className="rail-content navigation" aria-label="프로젝트 흐름" inert={collapsed}>
     <div className="rail-heading">{!record.project.figma && <GitFork size={16} aria-hidden="true" />}<h2>{record.project.figma ? "Figma 프레임" : "흐름 목록"}</h2></div>
@@ -188,8 +195,7 @@ export function PersonalNavigation({ record, index, choose, screen, pickScreen, 
     </section>
     <section className="rail-section" aria-label="검사 결과">
       <h3>발견 항목</h3>
-      {!record.project.figma && record.personalImportReview && <p>{record.personalImportReview.criterionVersion
-        ? `판정 기준 ${record.personalImportReview.criterionVersion}` : "이전 기준으로 저장된 결과"}</p>}
+      {!criterionInAudit && criterion}
       {!record.project.figma && <p role="status">{attempt?.state === "running" ? "검사 중" : attempt?.state === "failed" ? "검사 미완료 · " + attempt.error
         : attempt?.state === "done" ? `${limitations.length ? (attempt.findings.length ? "일부 확인 필요" : "확인 필요") : "검사 완료"} · 발견 ${attempt.findings.length}건` : "아직 검사하지 않음"}</p>}
       {review?.findings.map((item) => <button className="nav-item studio-finding" type="button" key={item.id} aria-pressed={review.selected?.id === item.id}
@@ -207,13 +213,14 @@ export function PersonalNavigation({ record, index, choose, screen, pickScreen, 
         {limitations.map(({ name, index, items }) => <div key={index}><strong>{name}</strong>
           <ul>{items.map((item, i) => <li key={i}>{item}</li>)}</ul></div>)}
       </details>}
-      {index === null && !!record.personalImportReview?.excluded?.length && <details>
-        <summary>검토 제외 · {record.personalImportReview.excluded.length}건</summary>
-        <ul>{record.personalImportReview.excluded.map(({ file, reason }, i) =>
+      {index === null && !!report?.excluded?.length && <details>
+        <summary>검토 제외 · {report.excluded.length}건</summary>
+        <ul>{report.excluded.map(({ file, reason }, i) =>
           <li key={i}>{file} · {reason}</li>)}</ul>
       </details>}
       {!!decisions.length && <details>
         <summary>자동 검사 판정 기록</summary>
+        {criterionInAudit && criterion}
         {decisions.map(({ index: scope, entries, initialCaseIds, comparedCaseIds, discardedObservations, coverage }) =>
           <div key={scope}>
             <strong>{journeys[scope]?.name ?? "개별 페이지 검사"} · {coverage === "limited" ? "근거 일부 확인" : "응답 검증 완료"}</strong>
@@ -228,6 +235,6 @@ export function PersonalNavigation({ record, index, choose, screen, pickScreen, 
       {record.project.figma?.status === "unavailable" && <p role="status">Figma 분석 결과를 받지 못했습니다.</p>}
       {attempt?.state === "failed" && <button className="import-secondary" type="button" onClick={retry}>다시 검사</button>}
     </section>
-    <PersonalDetails />
+    {!detailsInPanel && <PersonalDetails />}
   </aside>;
 }

@@ -1,5 +1,5 @@
 "use client";
-import { PersonalPreviewMarkers } from "./personal-review";
+import { PersonalPreviewMarkers, usePersonalReview } from "./personal-review";
 
 import { memo, useCallback, useEffect, useEffectEvent, useRef, useState, type Ref } from "react";
 import type { SavedProject } from "../lib/import-project";
@@ -50,6 +50,7 @@ export function ProjectPreview({ record, path, hash, title, screenId, navigate, 
   const [result, setResult] = useState<(Awaited<ReturnType<typeof previewDocument>> & {
     channel: string; versionId: typeof versionId;
   }) | "error" | null>(null);
+  const workingSource = usePersonalReview()?.workingSource;
   const comments = useTeamComments();
   const publishCursor = usePublishTeamCursor();
   const commentMode = comments?.mode ?? false;
@@ -259,8 +260,9 @@ export function ProjectPreview({ record, path, hash, title, screenId, navigate, 
     <>
       <div className="preview-stage">
         <PreviewFrame frame={frame} title={title} markup={result.markup} onLoad={onLoad} />
-        {record.project.files.some((file) => file.path === path && record.project.versions.find(({ id }) => id === file.originalVersionId)?.bytesRef ===
-          record.project.versions.find(({ id }) => id === file.workingVersionId)?.bytesRef) &&
+        {result.versionId === versionId && (workingSource || record.project.files.some((file) => file.path === path &&
+          record.project.versions.find(({ id }) => id === file.originalVersionId)?.bytesRef ===
+          record.project.versions.find(({ id }) => id === file.workingVersionId)?.bytesRef)) &&
           <PersonalPreviewMarkers frame={frame} channel={result.channel} screen={screenId} />}
         {observeComments && commentViewport &&
           <PreviewCommentPins frameId={screenId} viewport={commentViewport.viewport} />}

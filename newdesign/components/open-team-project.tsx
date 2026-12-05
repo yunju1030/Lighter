@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { readProject, type SavedProject } from "../lib/import-project";
 import { restoreProjectView } from "../lib/project-storage";
-import type { TeamProject } from "../lib/team-project";
+import type { TeamInspection, TeamProject } from "../lib/team-project";
 import { dismissHandoff } from "./entry/project-projection";
 import { TeamSurface } from "./team-entry";
 import { useSharedTeamEditing } from "./team-editing";
@@ -61,6 +61,41 @@ export function OpenTeamProject({ id }: { id: string }) {
 
 function SharedWorkspace({ id, original, metadata }: { id: string; original: SavedProject; metadata: TeamProject }) {
   const editing = useSharedTeamEditing(id, original);
+  const version = editing.version;
+  const isZip = !original.project.figma;
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ version: string; attempt: number; review?: TeamInspection["review"]; error?: string }>();
+  useEffect(() => {
+    if (!isZip || version === "-1") return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function inspect() {
+      try {
+        const response = await fetch(`/api/teams/${encodeURIComponent(id)}/inspection?version=${encodeURIComponent(version)}`, {
+          method: "POST", signal: controller.signal, cache: "no-store",
+        });
+        if (response.status === 202 || response.status === 409) {
+          if (!controller.signal.aborted) timer = setTimeout(inspect, response.headers.get("Retry-After") === "0" ? 0 : 2500);
+          return;
+        }
+        const payload = await response.json();
+        if (!response.ok || !payload.review || payload.version !== version) {
+          throw new Error(payload.error || "팀 검사 결과를 열지 못했습니다.");
+        }
+        if (!controller.signal.aborted) setResult({ version, attempt, review: payload.review });
+      } catch (error) {
+        if (!controller.signal.aborted) setResult({ version, attempt, error: error instanceof Error && /[가-힣]/.test(error.message)
+          ? error.message : "팀 검사 결과를 불러오지 못했습니다." });
+      }
+    }
+    void inspect();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [id, version, isZip, attempt]);
+  const current = result?.version === version && result.attempt === attempt ? result : undefined;
+  const teamInspection: TeamInspection | undefined = isZip ? {
+    state: current?.review ? "done" : current?.error ? "failed" : "running",
+    review: current?.review, error: current?.error, retry: () => setAttempt((n) => n + 1),
+  } : undefined;
   if (editing.version === "-1") return <TeamSurface><p role="status">공유 작업본을 불러오는 중입니다.</p></TeamSurface>;
-  return <Workspace record={original} team={metadata} teamEditing={editing} />;
+  return <Workspace record={original} team={metadata} teamEditing={editing} teamInspection={teamInspection} />;
 }

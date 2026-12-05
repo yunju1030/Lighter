@@ -121,7 +121,7 @@ export async function getTeamProject(request: NextRequest, id: string): Promise<
   const hash = await teamSessionHash(request);
   if (!hash) return null;
   const sql = configuredNeon(request.signal);
-  const [row] = await sql`SELECT p.snapshot, m.id::text, m.display_name, m.role, root.id::text AS group_id,
+  const [row] = await sql`SELECT p.snapshot - 'inspectionLease' - 'inspectionProgress' AS snapshot, p.work_version::text AS version, m.id::text, m.display_name, m.role, root.id::text AS group_id,
     CASE WHEN m.role = 'owner' THEN root.code END AS code,
     (SELECT jsonb_agg(jsonb_build_object('id', r.id, 'name', r.snapshot->'project'->>'name') ORDER BY r.created_at)
       FROM lighter_team_projects r WHERE r.id=root.id OR r.parent_id=root.id) AS reviews
@@ -129,7 +129,7 @@ export async function getTeamProject(request: NextRequest, id: string): Promise<
     JOIN lighter_team_members m ON m.team_id = root.id
     JOIN lighter_team_sessions s ON s.id = m.session_id
     WHERE p.id = ${id}::uuid AND s.token_hash = ${hash} AND s.expires_at > now()`;
-  return row ? { snapshot: row.snapshot, member: { id: row.id, displayName: row.display_name, role: row.role },
+  return row ? { snapshot: row.snapshot, workVersion: row.version, member: { id: row.id, displayName: row.display_name, role: row.role },
     code: row.code ?? undefined, groupId: row.group_id, reviews: row.reviews ?? [] } : null;
 }
 

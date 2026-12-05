@@ -25,6 +25,7 @@ const { inspectPersonalPages, inspectJourneyConditions, inspectCancellationContr
 const { rankCases } = await import("../lib/case-ranking.ts");
 const { analyzeProject } = await import("../lib/analyze-project.ts");
 const { buildInspectionInput } = await import("../lib/inspection-input.ts");
+const { inspectImportScopes } = await import("../lib/personal-import-review.ts");
 const { buildPersonalFlowContext, cancellationChecks, citesDirectCancellationOnly, flowBehavior } = await import("../lib/personal-flow-context.ts");
 const examples = JSON.parse(readFileSync(new URL("../data/pattern-cases.json", import.meta.url), "utf8")) as
   { id: string; type: string; typeId: string; summary: string; color: string }[];
@@ -35,6 +36,34 @@ async function record(pages: Record<string, string>) {
   const draft = await readProject(new File([await zip.close()], "fixture.zip"), () => {});
   return { ...draft, openedAt: 0, lastScreen: draft.project.screens[0].id };
 }
+
+test("interrupted ZIP review resumes at the next scope and invalidates old evidence", async () => {
+  const pages: Record<string, string> = {};
+  for (let i = 0; i < 7; i++) pages[i ? `page-${i}.html` : "index.html"] = `<h1>화면 ${i + 1}</h1>`;
+  const saved = await record(pages);
+  const checkpoint = { completed: new Map(), limitations: new Map() };
+  const visited: number[] = [];
+  let evidence = "first";
+  const service = {
+    version: async () => evidence,
+    inspect: async ({ input }: { input: { journey: { index: number } } }) => {
+      visited.push(input.journey.index);
+      return Response.json({ result: { status: "complete", coverage: "complete", observations: [], missing: [] } });
+    },
+  };
+  const first = inspectImportScopes(saved, checkpoint, service);
+  assert.deepEqual(await first.next(), { value: 0, done: false });
+  const resumed = await inspectImportScopes(saved, checkpoint, service).next();
+  assert.equal(resumed.done, true);
+  assert.deepEqual(visited, [0, 1]);
+  evidence = "updated";
+  const refreshed = inspectImportScopes(saved, checkpoint, service);
+  assert.equal((await refreshed.next()).done, false);
+  const final = await refreshed.next();
+  assert(final.done);
+  assert.equal(final.value.evidenceVersion, "updated");
+  assert.deepEqual(visited, [0, 1, 0, 1]);
+});
 
 test("local Lemon archive places the survey finding on the gated control", { skip: !process.env.LIGHTER_TEST_LEMON }, async () => {
   const source = readFileSync(process.env.LIGHTER_TEST_LEMON!);

@@ -131,7 +131,7 @@ export async function teamEditingCommand(request: NextRequest, id: string, comma
   const bytes = await Promise.all(Object.entries(updated.blobs).filter(([ref]) => !(ref in record.blobs))
     .map(async ([ref, blob]) => ({ ref, data: Buffer.from(await blob.arrayBuffer()).toString("base64") })));
   const [saved] = await sql`WITH member AS (${member}), changed AS (
-      UPDATE lighter_team_projects p SET snapshot = ${JSON.stringify({ ...snapshot, project: updated.project })}::jsonb,
+      UPDATE lighter_team_projects p SET snapshot = jsonb_set(p.snapshot - 'inspectionCache' - 'inspectionProgress' - 'inspectionLease', '{project}', ${JSON.stringify(updated.project)}::jsonb),
         work_version = work_version + 1
       FROM member WHERE p.id = ${id}::uuid AND p.editor_member_id = member.id AND p.editor_token = ${command.token}::uuid
         AND p.editor_claim_id = ${command.claimId}::uuid AND p.editor_expires_at > clock_timestamp() AND p.work_version::text = ${command.version}
