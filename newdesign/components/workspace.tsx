@@ -669,7 +669,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
             <TeamProjectAccess member={team.member} code={team.code} />
           </div>}
         </header>
-        <ProjectImportLinks project={project} team={team} />
+        <ProjectImportLinks project={project} team={team} showFigma={false} />
         <main className="journey-overview-body">
           <FlowProjection record={record} journeys={journeys} team={!!team}
             open={showJourney} openProject={() => showJourney(null)} />
