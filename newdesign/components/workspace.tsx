@@ -7,7 +7,10 @@ import Link from "next/link";
 import { FigmaFindings, FigmaReviewPanel } from "./figma-review";
 import { ProjectImportLinks } from "./project-import-links";
 import "./personal-studio.css";
-import { PersonalDetails, PersonalNavigation, PersonalReview, usePersonalInspection } from "./personal-review";
+import { PersonalDetails, PersonalNavigation, PersonalReviewProvider, usePersonalInspection } from "./personal-review";
+import { useFindingRevisions } from "./use-finding-revisions";
+import { useWorkingInspection } from "./use-working-inspection";
+import { changedInspectionSource } from "../lib/working-inspection";
 import { personalFigmaFindings, type PersonalFinding } from "../lib/personal-inspection";
 import { usePathname } from "next/navigation";
 import { hasProjection } from "./entry/project-projection";
@@ -16,7 +19,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import type { Project, Screen, ScreenId, Selection } from "../lib/domain";
 import type { CanvasView, CanvasViewport, SavedProject } from "../lib/import-project";
 import { readProjectRecord, rememberScreen, saveCanvasView, saveLocalProjectView, updateProjectRecord } from "../lib/project-storage";
-import { applyCopyPatch, applyReviewRevision, exportWorkingZip, latestAppliedEdit, previewReviewRevision, ProjectEditError, sendReviewHistory, undoCopyPatch } from "../lib/project-edits";
+import { applyCopyPatch, applyReviewRevision, exportWorkingZip, latestAppliedEdit, ProjectEditError, sendReviewHistory, undoCopyPatch } from "../lib/project-edits";
 import { CanvasHint, frameWidth, JourneyCanvas, type OpenFrame } from "./canvas";
 import type { CodeLink } from "../lib/journey-analysis";
 import { arrangeJourney, journeyEdges } from "../lib/journey-layout";
@@ -136,14 +139,19 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const zipStudio = !project.figma;
   const showFindingPanels = personal || zipStudio;
   const findingScope = typeof journeyIndex === "number" ? journeyIndex : null;
-  const importedReview = team ? teamInspection?.review : record.personalImportReview;
-  const localInspection = usePersonalInspection(record, personal && !importedReview ? findingScope : null);
+  const workingInspection = useWorkingInspection(record, personal && zipStudio, (source, review) => {
+    setRecord((latest) => changedInspectionSource(latest.project) === source
+      ? { ...latest, workingImportReview: { source, review } } : latest);
+  });
+  const currentInspection = teamInspection ?? workingInspection;
+  const importedReview = currentInspection ? currentInspection.review : record.personalImportReview;
+  const localInspection = usePersonalInspection(record, personal && !importedReview && !workingInspection ? findingScope : null);
   const findings = project.figma ? personalFigmaFindings(project.figma)
     : importedReview ? findingScope === null ? importedReview.findings : importedReview.flows[findingScope] ?? []
-      : localInspection.attempt?.findings ?? [];
-  const attempt = teamInspection ? { state: teamInspection.state, error: teamInspection.error, findings }
+      : currentInspection ? [] : localInspection.attempt?.findings ?? [];
+  const attempt = currentInspection ? { state: currentInspection.state, error: currentInspection.error, findings }
     : importedReview ? { state: "done" as const, findings } : localInspection.attempt;
-  const retryDetection = teamInspection?.retry ?? localInspection.retry;
+  const retryDetection = currentInspection?.retry ?? localInspection.retry;
   const studioFindings = importedReview?.findings ?? findings;
   const studioWarnings = studioFindings.filter(({ severity }) => severity === "red").length;
   const studioNeedsReview = Boolean(importedReview?.limitations?.length || localInspection.attempt?.followUp?.length);
@@ -151,16 +159,15 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const [reviewSection, setReviewSection] = useState<"finding" | "page">("finding");
   const selectedFinding = findingSelection?.flow === findingScope
     ? findings.find(({ id }) => id === findingSelection.id) : undefined;
-  const findingReview = showFindingPanels ? { findings, selected: selectedFinding,
-    workingSource: teamInspection?.state === "done", pick(item: PersonalFinding) {
+  function pickFinding(item: PersonalFinding) {
     const outsideFlow = !!(item.screen && journey && layout && !layout[item.screen]);
     if (outsideFlow) changeJourneyView(null);
     setFindingSelection({ flow: outsideFlow ? null : findingScope, id: item.id });
     setReviewSection("finding");
     if (item.screen) openScreen({ screenId: item.screen }, { keepJourney: true });
     if (!mobile) { nav.current?.expand(); review.current?.expand(); }
-    else if (team) setDrawer("review");
-  } } : null;
+    else if (team && !zipStudio) setDrawer("review");
+  }
   const savedInspection = typeof journeyIndex === "number" ? (team ? teamInspections[journeyIndex] : record.flowInspections?.[journeyIndex]) : undefined;
   const inspection = useMemo<FlowInspectionState | null>(() => {
     if (inspectionAttempt && inspectionAttempt.index === journeyIndex) return inspectionAttempt;
@@ -233,6 +240,14 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const [appliedCopy, setAppliedCopy] = useState("");
   const [savedElement, setSavedElement] = useState<{ versionId: CopyTarget["versionId"]; elementId: number } | null>(null);
   const undoTarget = latestAppliedEdit(project.history);
+  const revisions = useFindingRevisions(record, teamEditing?.version, saveFindingRevision);
+  const findingReview = showFindingPanels ? { findings, selected: selectedFinding, pick: pickFinding,
+    workingSource: currentInspection?.state === "done", revisions: zipStudio ? { ...revisions,
+      applyBlock: editing || teamEditing?.busy ? "작업을 처리하고 있습니다." : team && !teamEditing?.canEdit
+        ? !teamEditing?.ready ? "공유 작업본을 동기화하고 있습니다." : teamEditing.editorName
+          ? teamEditing.editorName + "님이 편집 중입니다." : "팀 작업본에 적용하려면 편집을 시작하세요." : undefined,
+      acquire: teamEditing?.ready && !teamEditing.canEdit && !teamEditing.editorName && !teamEditing.busy ? teamEditing.acquire : undefined,
+    } : undefined } : null;
   const openedScreens = useRef(new Set(frames.map(({ screenId }) => screenId)));
   const lastSavedSelection = useRef<ScreenId | null>(selection.screenId);
   const saveQueue = useRef(Promise.resolve());
@@ -589,21 +604,9 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
       const proposal: ReviewRevision = {
         id: crypto.randomUUID(), projectId: project.id, itemId, reason: answer.reason, edits: answer.edits,
       };
-      const patched = await previewReviewRevision(record, proposal);
-      const { previewDocument } = await import("../lib/preview-document");
-      const line = prepared.regionLine;
-      let newLine = line;
-      if (line !== undefined) for (const edit of [...proposal.edits].sort((a, b) => a.startLine - b.startLine)) {
-        if (edit.path !== screen.path || edit.startLine > line) continue;
-        const afterLines = edit.after.split("\n").length;
-        newLine! += line <= edit.endLine ? Math.min(line - edit.startLine, afterLines - 1) - (line - edit.startLine)
-          : afterLines - (edit.endLine - edit.startLine + 1);
-      }
-      const [before, after] = await Promise.all([
-        previewDocument(record, screen.path, "", "", { line }),
-        previewDocument(patched, screen.path, "", "", { line: newLine }),
-      ]);
-      if (!request.signal.aborted) setRevision({ ...target, status: "ready", baseWorkVersion, comparison: { revision: proposal, before: before.markup, after: after.markup } });
+      const { compareReviewRevision } = await import("../lib/review-comparison");
+      const comparison = await compareReviewRevision(record, proposal, screen.path, prepared.regionLine);
+      if (!request.signal.aborted) setRevision({ ...target, status: "ready", baseWorkVersion, comparison });
     } catch (error) {
       if (request.signal.aborted) return;
       setRevision({ ...target, status: "message", message: error instanceof ProjectEditError
@@ -624,31 +627,34 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     }
   }
 
+  async function saveFindingRevision(proposal: ReviewRevision, version?: string) {
+    let failure: unknown;
+    const done = await editProject(async () => {
+      try {
+        if (teamEditing) {
+          await teamEditing.apply(proposal, version ?? "");
+          setEditStatus("팀 작업본에 적용했습니다.");
+        } else {
+          const saved = await applyReviewRevision(proposal);
+          setRecord(saved);
+          closeElement();
+          await syncHistory(saved, "작업본에 적용했습니다.");
+        }
+        clearRevision();
+      } catch (error) {
+        failure = new ProjectEditError(error instanceof Error ? error.message : "작업본에 적용하지 못했습니다.");
+        throw failure;
+      }
+    }, "작업본에 적용하지 못했습니다.");
+    if (!done) throw failure ?? new ProjectEditError("편집 상태를 확인하고 다시 시도해 주세요.");
+  }
+
   function applyRevision() {
     if (revision?.status !== "ready" || revision.flow !== journeyIndex) return;
-    const proposal = revision.comparison.revision;
-    if (teamEditing) {
-      void editProject(async () => {
-        try { await teamEditing.apply(proposal, revision.baseWorkVersion ?? ""); }
-        catch (error) { throw new ProjectEditError(error instanceof Error ? error.message : "작업본 적용에 실패했습니다."); }
-        clearRevision();
-        setEditStatus("팀 작업본에 적용했습니다.");
-      }, "팀 작업본 적용에 실패했습니다.");
-      return;
-    }
-    void editProject(async () => {
-      let saved: SavedProject;
-      try { saved = await applyReviewRevision(proposal); }
-      catch (error) {
-        if (error instanceof ProjectEditError) setRevision({ flow: revision.flow, index: revision.index, screenId: revision.screenId,
-          status: "message", message: error.message });
-        throw error;
-      }
-      setRecord(saved);
-      clearRevision();
-      closeElement();
-      await syncHistory(saved, "작업본 적용됨");
-    }, "작업본 적용에 실패했습니다.");
+    void saveFindingRevision(revision.comparison.revision, revision.baseWorkVersion).catch((error) => {
+      setRevision({ flow: revision.flow, index: revision.index, screenId: revision.screenId,
+        status: "message", message: error.message });
+    });
   }
 
   function revisionAction(index: number) {
@@ -720,7 +726,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     </div>;
 
   return (
-    <FigmaFindings><PersonalReview.Provider value={findingReview}><div
+    <FigmaFindings><PersonalReviewProvider value={findingReview}><div
       className={zipStudio ? team ? "workspace personal-studio team-studio" : "workspace personal-studio" : "workspace"}
       data-comment-mode={comments?.mode || undefined} onKeyDown={(event) => {
       if (event.key === "Escape" && mobile && drawer) dismissDrawer();
@@ -745,7 +751,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
         </details> : <span className="project-name">{project.name}</span>}
 
         <div className="top-actions">
-          {!personal && !team && !project.figma && <div className="working-actions">
+          {personal && zipStudio && !!project.history.length && <div className="working-actions">
             {!!record.pendingReviewHistory?.length && <button type="button" className="import-secondary" disabled={editing}
               onClick={() => void editProject(() => syncHistory(record, "작업본 저장됨"), "이력 기록에 실패했습니다.")}>이력만 다시 기록</button>}
             <button className="import-secondary" type="button" disabled={editing || !undoTarget} onClick={undo}>되돌리기</button>
@@ -861,6 +867,6 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
           {drawer === "navigation" ? navigationPanel(true) : rightPanel}
         </div>
       )}
-    </div></PersonalReview.Provider></FigmaFindings>
+    </div></PersonalReviewProvider></FigmaFindings>
   );
 }

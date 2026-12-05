@@ -31,6 +31,7 @@ export type SavedProject = {
   flowInspections?: Partial<Record<number, FlowInspectionResult>>;
   personalInspections?: Partial<Record<number, import("./personal-inspection").PersonalResult>>;
   personalImportReview?: import("./personal-inspection").PersonalImportReview;
+  workingImportReview?: { source: string; review: import("./personal-inspection").PersonalImportReview };
 };
 
 type Node = DefaultTreeAdapterTypes.Node;

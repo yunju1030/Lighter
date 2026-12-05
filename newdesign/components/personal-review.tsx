@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useViewport } from "@xyflow/react";
 import { GitFork, Layers, ScanLine } from "lucide-react";
 import { useEntryRobots } from "./entry/entry-shell";
@@ -10,21 +10,31 @@ import { buildPersonalFlowContext } from "../lib/personal-flow-context";
 import { updateProjectRecord } from "../lib/project-storage";
 import type { SavedProject } from "../lib/import-project";
 import type { ScreenId } from "../lib/domain";
+import { FindingCardGroup, FindingRevisionTrigger, type FindingRevisionControls } from "./finding-revision-popover";
 
-export const PersonalReview = createContext<{ findings: PersonalFinding[]; selected?: PersonalFinding;
-  workingSource?: boolean; pick: (item: PersonalFinding) => void } | null>(null);
+type ReviewContext = { findings: PersonalFinding[]; selected?: PersonalFinding;
+  workingSource?: boolean; revisions?: FindingRevisionControls; pick: (item: PersonalFinding) => void };
+export const PersonalReview = createContext<ReviewContext | null>(null);
 export const usePersonalReview = () => useContext(PersonalReview);
+
+export function PersonalReviewProvider({ value, children }: { value: ReviewContext | null; children: ReactNode }) {
+  return <PersonalReview.Provider value={value}><FindingCardGroup>{children}</FindingCardGroup></PersonalReview.Provider>;
+}
 
 export function ReviewMarker({ item, x, y, selected, pick }: {
   item: PersonalFinding; x: string | number; y: string | number; selected: boolean; pick: () => void;
 }) {
   const { zoom } = useViewport();
-  return <button type="button" className={`personal-review-marker ${item.severity} nodrag nopan`}
-    data-review-offset={item.offset}
-    style={{ left: x, top: y, transform: `translate(-50%, -50%) scale(${1 / Math.min(1, Math.max(.05, zoom))})` }}
-    aria-label={item.title} aria-pressed={selected} onPointerDown={(event) => event.stopPropagation()}
+  const controls = usePersonalReview()?.revisions;
+  const glyph = item.severity === "red" ? "!" : "?";
+  const props = { className: `personal-review-marker ${item.severity} nodrag nopan`, "data-review-offset": item.offset,
+    style: { left: x, top: y, transform: `translate(-50%, -50%) scale(${1 / Math.min(1, Math.max(.05, zoom))})` },
+    "aria-label": item.title, "aria-pressed": selected };
+  if (controls) return <FindingRevisionTrigger {...props} item={item} controls={controls} select={pick}
+    onPointerDown={(event) => event.stopPropagation()}>{glyph}</FindingRevisionTrigger>;
+  return <button type="button" {...props} onPointerDown={(event) => event.stopPropagation()}
     onClick={(event) => { event.stopPropagation(); pick(); }}>
-    {item.severity === "red" ? "!" : "?"}<span className="personal-marker-tip" role="tooltip">{item.title}</span>
+    {glyph}<span className="personal-marker-tip" role="tooltip">{item.title}</span>
   </button>;
 }
 
@@ -140,13 +150,17 @@ function StudioRobot() {
 }
 
 export function PersonalDetails({ right, studio, team }: { right?: boolean; studio?: boolean; team?: boolean }) {
-  const item = usePersonalReview()?.selected;
+  const review = usePersonalReview();
+  const item = review?.selected;
   if (!item) return right ? <aside className={studio ? "rail-section studio-inspector studio-empty" : "rail-section"}>
     {studio && <StudioRobot />}
     <p>{studio ? "마커를 선택하면 검토 내용을 볼 수 있어요" : "마커 또는 발견 항목을 선택하세요."}</p>
   </aside> : null;
-  if (right && !team) return <aside className="rail-section"><h2>{item.severity === "red" ? "개선안" : "확인할 점"}</h2>
-    <p>{item.severity === "red" ? "준비중입니다" : item.check}</p></aside>;
+  if (right && !team) {
+    const revision = review.revisions?.get(item);
+    const reason = revision && "comparison" in revision ? revision.comparison.revision.reason : undefined;
+    return <aside className="rail-section"><h2>{reason ? "수정안" : "확인할 점"}</h2><p>{reason || item.check}</p></aside>;
+  }
   return <section className={team ? "rail-section team-finding-detail" : "rail-section"} aria-label="선택한 발견 설명">
     {team && <span className={`studio-finding-symbol ${item.severity}`}>{item.severity === "red" ? "경고" : "주의"}</span>}
     <h3 data-drawer-heading={team || undefined} tabIndex={team ? -1 : undefined}>{item.title}</h3><p>{item.fact}</p>
@@ -198,8 +212,13 @@ export function PersonalNavigation({ record, report, index, choose, screen, pick
       {!criterionInAudit && criterion}
       {!record.project.figma && <p role="status">{attempt?.state === "running" ? "검사 중" : attempt?.state === "failed" ? "검사 미완료 · " + attempt.error
         : attempt?.state === "done" ? `${limitations.length ? (attempt.findings.length ? "일부 확인 필요" : "확인 필요") : "검사 완료"} · 발견 ${attempt.findings.length}건` : "아직 검사하지 않음"}</p>}
-      {review?.findings.map((item) => <button className="nav-item studio-finding" type="button" key={item.id} aria-pressed={review.selected?.id === item.id}
-        onClick={() => review.pick(item)}><span className={`studio-finding-symbol ${item.severity}`}>{item.severity === "red" ? "!" : "?"}</span> {item.title}</button>)}
+      {review?.findings.map((item) => {
+        const label = <><span className={`studio-finding-symbol ${item.severity}`} aria-hidden="true">{item.severity === "red" ? "!" : "?"}</span> {item.title}</>;
+        const props = { className: "nav-item studio-finding", "aria-pressed": review.selected?.id === item.id };
+        return review.revisions ? <FindingRevisionTrigger key={item.id} {...props} item={item} controls={review.revisions}
+          select={() => review.pick(item)}>{label}</FindingRevisionTrigger> :
+          <button type="button" key={item.id} {...props} onClick={() => review.pick(item)}>{label}</button>;
+      })}
       {!!navigation.length && <details>
         <summary>코드에서 확인한 해지 동선</summary>
         <ul>{navigation.map(({ file, action, destination, outcome, alternative, incomplete, evidence }, i) =>

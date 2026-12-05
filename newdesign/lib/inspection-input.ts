@@ -39,7 +39,7 @@ const maxFileBytes = 512_000;
 const maxInputText = 32_000;
 const maxLineText = 360;
 
-function inspectablePath(path: string) {
+export function inspectablePath(path: string) {
   return /\.(?:html?|m?js|cjs)$/i.test(path) &&
     !/[\\:]/.test(path) && !privatePath(path) &&
     !path.split("/").some((part) => !part || /^(?:\.\.?|(?:api[-_.]?keys?|tokens?|passwords?)(?:[._-].*)?)$/i.test(part)) &&
