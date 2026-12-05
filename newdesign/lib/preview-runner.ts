@@ -203,23 +203,29 @@ export function runPreview(scripts: string[], channel: string, elementSelector: 
     });
   }
   let cursorTimer: number | undefined;
-  let cursorPoint: { x: number; y: number } | undefined;
+  let cursorInViewport: { x: number; y: number } | undefined;
+  function reportCursor() {
+    if (!cursorInViewport || cursorTimer !== undefined) return;
+    cursorTimer = window.setTimeout(() => {
+      cursorTimer = undefined;
+      if (cursorInViewport) parent.postMessage({ channel, type: "team-cursor-point",
+        point: { x: cursorInViewport.x + scrollX, y: cursorInViewport.y + scrollY } }, "*");
+    }, 30);
+  }
   document.addEventListener("pointermove", (event) => {
     if (!observingComments || !event.isTrusted || !event.isPrimary || event.pointerType === "touch") return;
-    cursorPoint = { x: event.clientX + scrollX, y: event.clientY + scrollY };
-    cursorTimer ??= window.setTimeout(() => {
-      cursorTimer = undefined;
-      parent.postMessage({ channel, type: "team-cursor-point", point: cursorPoint }, "*");
-    }, 60);
+    cursorInViewport = { x: event.clientX, y: event.clientY };
+    reportCursor();
   }, true);
   document.addEventListener("pointerout", (event) => {
     if (observingComments && event.isTrusted && event.isPrimary && event.relatedTarget === null) {
       clearTimeout(cursorTimer);
       cursorTimer = undefined;
+      cursorInViewport = undefined;
       send("team-cursor-leave");
     }
   }, true);
-  window.addEventListener("scroll", reportCommentViewport);
+  window.addEventListener("scroll", () => { reportCommentViewport(); reportCursor(); });
   window.addEventListener("resize", reportCommentViewport);
   document.addEventListener("pointerdown", (event) => {
     if (!observingComments) return;

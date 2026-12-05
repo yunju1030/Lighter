@@ -2,7 +2,7 @@
 
 import { ArrowRight, ChevronLeft, ChevronRight, FileCode2 } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ScreenId } from "../../lib/domain";
 import type { SavedProject } from "../../lib/import-project";
 import type { Journey } from "../../lib/journey-analysis";
@@ -10,7 +10,7 @@ import { previewDocument } from "../../lib/preview-document";
 import blocking from "../../lib/projection-blocking.json";
 import { wallTransform } from "./wall-transform";
 import { useEntryRobots } from "./entry-shell";
-import { hasProjection, meetProjectionWall, takeProjection } from "./project-projection";
+import { dismissHandoff, hasProjection, meetProjectionWall, takeProjection } from "./project-projection";
 import styles from "./entry.module.css";
 
 const pageSize = 3;
@@ -19,18 +19,22 @@ export function FlowProjection({ record, journeys, team, open, openProject }: {
   record: SavedProject;
   journeys: Journey[];
   team: boolean;
-  open: (journey: number, screen: ScreenId) => void;
+  open: (journey: number | null, screen: ScreenId) => void;
   openProject: () => void;
 }) {
   const path = usePathname();
   const [selected, setSelected] = useState(0);
   const [offset, setOffset] = useState(0);
   const journey = journeys[selected];
-  const steps = journey?.steps.slice(offset, offset + pageSize) ?? [];
+  const screens = record.analysis?.graph.screens;
+  const allSteps = useMemo(() => journey?.steps ?? (screens ?? []).map(({ id, title, path }) => ({
+    screen: id, label: title || path,
+  })), [journey, screens]);
+  const steps = useMemo(() => allSteps.slice(offset, offset + pageSize), [allSteps, offset]);
   const [animate] = useState(() => hasProjection(path) &&
     matchMedia("(min-width: 900px) and (prefers-reduced-motion: no-preference)").matches);
-  const [compiled, setCompiled] = useState<{ journey: Journey; offset: number; pages: (string | null)[] } | null>(null);
-  const markup = compiled?.journey === journey && compiled?.offset === offset ? compiled.pages : undefined;
+  const [compiled, setCompiled] = useState<{ steps: typeof steps; pages: (string | null)[] } | null>(null);
+  const markup = compiled?.steps === steps ? compiled.pages : undefined;
   const [phase, setPhase] = useState<"waiting" | "aim" | "light" | "done">(animate ? "waiting" : "done");
   const [revealed, setRevealed] = useState(animate ? 0 : pageSize);
   const [attention, setAttention] = useState<number | null>(null);
@@ -52,19 +56,19 @@ export function FlowProjection({ record, journeys, team, open, openProject }: {
   useEntryRobots(section, canvas, "room");
 
   useEffect(() => {
-    if (!animate) takeProjection(path);
+    if (!animate) dismissHandoff(path);
   }, [animate, path]);
 
   useEffect(() => {
     let active = true;
-    if (journey) void Promise.all(journey.steps.slice(offset, offset + pageSize).map(async ({ screen }) => {
+    void Promise.all(steps.map(async ({ screen }) => {
       const source = record.analysis?.graph.screens.find(({ id }) => id === screen)?.path;
       if (!source) return null;
       try { return (await previewDocument(record, source, "flow-thumbnail", "")).markup; }
       catch { return null; }
-    })).then((pages) => { if (active) setCompiled({ journey, offset, pages }); });
+    })).then((pages) => { if (active) setCompiled({ steps, pages }); });
     return () => { active = false; };
-  }, [journey, offset, record]);
+  }, [steps, record]);
 
   useEffect(() => {
     if (phase !== "waiting") return;
@@ -125,10 +129,10 @@ export function FlowProjection({ record, journeys, team, open, openProject }: {
     <div className={styles.projectionScreen} ref={wall} data-entry-projection-screen inert={preparing}>
       <div className={styles.projectionHeading}>
         <h1>발견한 흐름</h1>
-        {journey && journey.steps.length > pageSize && <div className={styles.pageTurn}>
+        {allSteps.length > pageSize && <div className={styles.pageTurn}>
           <button type="button" aria-label="이전 단계 보기" disabled={!offset} onClick={() => selectSteps(selected, offset - pageSize)}><ChevronLeft size={17} /></button>
-          <span>{offset + 1}–{offset + count} / {journey.steps.length}</span>
-          <button type="button" aria-label="다음 단계 보기" disabled={offset + count >= journey.steps.length} onClick={() => selectSteps(selected, offset + pageSize)}><ChevronRight size={17} /></button>
+          <span>{offset + 1}–{offset + count} / {allSteps.length}</span>
+          <button type="button" aria-label="다음 단계 보기" disabled={offset + count >= allSteps.length} onClick={() => selectSteps(selected, offset + pageSize)}><ChevronRight size={17} /></button>
         </div>}
       </div>
       {journeys.length > 1 && <div className={styles.projectionFlows} role="group" aria-label="미리볼 흐름">
@@ -144,7 +148,7 @@ export function FlowProjection({ record, journeys, team, open, openProject }: {
                 aria-hidden="true" inert srcDoc={markup[index]} /> : <FileCode2 size={28} aria-hidden="true" />}
             </div>
             <button type="button" className={styles.projectionLabel} disabled={index >= revealed}
-              onClick={() => { takeProjection(path); open(selected, screen); }}>
+              onClick={() => { takeProjection(path); open(journey ? selected : null, screen); }}>
               <b>{String(offset + index + 1).padStart(2, "0")}</b>{label}
             </button>
           </div>)}

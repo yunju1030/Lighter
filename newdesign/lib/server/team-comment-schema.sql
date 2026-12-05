@@ -23,3 +23,14 @@ CREATE TABLE IF NOT EXISTS lighter_comment_messages (
 );
 
 CREATE INDEX IF NOT EXISTS lighter_comment_messages_thread_idx ON lighter_comment_messages(team_id, thread_id, created_at);
+
+CREATE TABLE IF NOT EXISTS lighter_team_cursors (
+  team_id uuid NOT NULL REFERENCES lighter_team_projects(id) ON DELETE CASCADE,
+  id uuid NOT NULL,
+  member_id uuid NOT NULL REFERENCES lighter_team_members(id) ON DELETE CASCADE,
+  sequence bigint NOT NULL,
+  point jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (team_id, id)
+);
+CREATE INDEX IF NOT EXISTS lighter_team_cursors_expiry_idx ON lighter_team_cursors(updated_at);

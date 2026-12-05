@@ -21,7 +21,36 @@ export type PersonalImportCheckpoint = {
   decisions?: Map<number, NonNullable<PersonalImportReview["decisions"]>[number]>;
 };
 
+type ScopeBody = { input: InspectionInput; signals: PersonalFinding[]; pages: { file: string; lines: { line: number; text: string }[] }[]; context?: ReturnType<typeof buildPersonalFlowContext> };
+type InspectionService = {
+  version(): Promise<string>;
+  inspect(body: ScopeBody): Promise<Response>;
+};
+
+const browserInspection: InspectionService = {
+  async version() {
+    const config = await fetch("/api/inspection/personal", { cache: "no-store", signal: AbortSignal.timeout(8000) })
+      .catch(() => { throw new Error("SQLite 검사 근거에 연결하지 못했습니다."); });
+    if (!config.ok) throw new Error("SQLite 검사 근거를 열지 못했습니다.");
+    return (await config.json()).version;
+  },
+  inspect(body) {
+    return fetch("/api/inspection/personal", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(65_000),
+    });
+  },
+};
+
 export async function inspectPersonalImport(record: SavedProject, checkpoint: PersonalImportCheckpoint): Promise<PersonalImportReview> {
+  const scopes = inspectImportScopes(record, checkpoint, browserInspection);
+  let scope = await scopes.next();
+  while (!scope.done) scope = await scopes.next();
+  return scope.value;
+}
+
+export async function* inspectImportScopes(record: SavedProject, checkpoint: PersonalImportCheckpoint,
+  service: InspectionService): AsyncGenerator<number, PersonalImportReview> {
   const journeys = record.analysis?.journeys ?? [];
   const covered = new Set(journeys.flatMap(({ steps }) => steps.map(({ screen }) => screen)));
   const pages = new Map(record.project.pages.map((page) => [page.id, page]));
@@ -49,10 +78,7 @@ export async function inspectPersonalImport(record: SavedProject, checkpoint: Pe
   const excluded = checkpoint.excluded ??= new Map();
   const navigation = checkpoint.navigation ??= new Map();
   const decisions = checkpoint.decisions ??= new Map();
-  const config = await fetch("/api/inspection/personal", { cache: "no-store", signal: AbortSignal.timeout(8000) })
-    .catch(() => { throw new Error("SQLite 검사 근거에 연결하지 못했습니다."); });
-  if (!config.ok) throw new Error("SQLite 검사 근거를 열지 못했습니다.");
-  const current = (await config.json()).version;
+  const current = await service.version();
   if (checkpoint.version !== current) {
     completed.clear();
     limitations.clear();
@@ -88,10 +114,7 @@ export async function inspectPersonalImport(record: SavedProject, checkpoint: Pe
       }
       return { file, lines: lines.slice(0, 24).map(({ line, text }) => ({ line, text: text.slice(0, 300) })) };
     });
-    const response = await fetch("/api/inspection/personal", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ input, signals, pages, context }), signal: AbortSignal.timeout(65_000),
-    }).catch(() => { throw new Error(`${input.journey.name} 검사 요청에 실패했습니다.`); });
+    const response = await service.inspect({ input, signals, pages, context }).catch(() => { throw new Error(`${input.journey.name} 검사 요청에 실패했습니다.`); });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(`${input.journey.name} · ${payload?.error || "다크패턴 검사에 실패했습니다."}`);
     if (!payload?.result || !Array.isArray(payload.result.missing) || !Array.isArray(payload.result.observations)) {
@@ -119,6 +142,7 @@ export async function inspectPersonalImport(record: SavedProject, checkpoint: Pe
     if (followUp.length) limitations.set(index, { name: input.journey.name, index, items: followUp });
     const scoped = signals.map((item) => item.audit ? { ...item, audit: { ...item.audit, comparedCaseIds: compared } } : item);
     completed.set(index, [...scoped, ...decision.findings]);
+    if (index + 1 < scopes.length) yield index;
   }
 
   const findings = [...local.findings, ...[...completed.values()].flat()];

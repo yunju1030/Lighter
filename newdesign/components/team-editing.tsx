@@ -1,5 +1,6 @@
 "use client";
 
+import { Check, Pencil, Undo2 } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { HistoryId } from "../lib/domain";
 import type { SavedProject } from "../lib/import-project";
@@ -137,13 +138,12 @@ export function useSharedTeamEditing(id: string, original: SavedProject): TeamEd
 }
 
 export function TeamEditingControls({ editing, undo, undoDisabled }: { editing: TeamEditing; undo: () => void; undoDisabled: boolean }) {
+  const note = !editing.ready ? "공유 작업본 동기화 중" : editing.editorName && !editing.ownsLock ? editing.editorName + "님이 편집 중" : undefined;
   return <div className="team-editing-controls">
-    {editing.editorName && <span role="status">{editing.editorName}님이 편집 중</span>}
-    {!editing.ready && <span role="status">공유 작업본 동기화 중</span>}
-    {editing.ownsLock ? <button type="button" className="import-secondary" disabled={editing.busy} onClick={editing.release}>편집 종료</button>
-      : <button type="button" className="import-secondary" disabled={editing.busy || !!editing.editorName || !editing.ready}
-        onClick={editing.acquire}>편집 시작</button>}
-    <button type="button" className="import-secondary" disabled={undoDisabled || !editing.canEdit} onClick={undo}>되돌리기</button>
-    {editing.status && <span role="alert">{editing.status}</span>}
+    {editing.ownsLock ? <button type="button" className="studio-tool studio-edit" data-owned aria-label="편집 종료"
+      disabled={editing.busy} onClick={editing.release} title="편집 종료"><Check size={15} aria-hidden="true" /><span>편집 종료</span></button>
+      : <button type="button" className="studio-tool studio-edit" disabled={editing.busy || !!editing.editorName || !editing.ready}
+        onClick={editing.acquire} title={note || "편집 시작"} aria-label="편집 시작"><Pencil size={14} aria-hidden="true" /><span>편집 시작</span></button>}
+    <button type="button" className="studio-tool" disabled={undoDisabled || !editing.canEdit} title="되돌리기" aria-label="되돌리기" onClick={undo}><Undo2 size={15} aria-hidden="true" /></button>
   </div>;
 }

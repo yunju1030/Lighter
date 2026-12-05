@@ -19,26 +19,40 @@ function createCursorChannel(endpoint: string) {
   let queued: ReturnType<typeof setTimeout> | undefined;
   let nextSend = 0;
   let connected = false;
+  let inFlight = false;
+  let dirty = false;
 
-  function send() {
+  function schedule() {
+    if (connected && dirty && !inFlight && queued === undefined) {
+      queued = setTimeout(send, Math.max(0, nextSend - performance.now()));
+    }
+  }
+  async function send() {
     queued = undefined;
     if (!connected) return;
+    dirty = false;
+    inFlight = true;
     nextSend = performance.now() + cursorInterval;
-    void fetch(endpoint, { method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, sequence: ++sequence, point }), keepalive: true,
-    }).catch(() => {});
+    try {
+      await fetch(endpoint, { method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, sequence: ++sequence, point }), keepalive: true, signal: AbortSignal.timeout(4000),
+      });
+    } catch { /* The next move or heartbeat sends the latest point. */ }
+    finally { inFlight = false; schedule(); }
   }
   function publish(next: CursorPoint | null, leavingFrame?: ScreenId) {
     if (!next && (!point || (leavingFrame && point.frameId !== leavingFrame))) return;
     point = next;
-    if (connected && queued === undefined) queued = setTimeout(send, Math.max(0, nextSend - performance.now()));
+    dirty = true;
+    schedule();
   }
   return {
     publish,
     identity() { return id ||= crypto.randomUUID(); },
     opened() {
       connected = true;
-      if (queued === undefined) queued = setTimeout(send, Math.max(0, nextSend - performance.now()));
+      if (point) dirty = true;
+      schedule();
     },
     disconnected() { connected = false; clearTimeout(queued); queued = undefined; },
     heartbeat() { if (point) publish(point); },

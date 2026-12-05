@@ -23,44 +23,42 @@
   pointer-events: none;
 }
 .trace {
+  --sweep-time: 1.85s;
+  --scan-inset: 3%;
   position: absolute;
   left: var(--spot-x);
-  top: 4%;
   width: var(--spot-width);
   height: 2px;
   transform: translate(-50%, -50%);
   color: var(--trace);
   background: linear-gradient(90deg, transparent, currentColor 5%, currentColor 95%, transparent);
   filter: drop-shadow(0 1px 3px currentColor);
-  animation: local-read 1.42s ease-in-out var(--scan-offset) alternate infinite;
+  animation: scan-pass var(--sweep-time) cubic-bezier(.42, 0, .58, 1) var(--scan-offset) infinite alternate both,
+    scan-ignite .24s ease-out var(--lamp-delay) both;
 }
 .trace::before {
   content: "";
   position: absolute;
-  inset: -24px 2% 0;
-  opacity: .15;
-  background: linear-gradient(to top, currentColor, transparent);
+  inset: -14px 1%;
+  opacity: .12;
+  background: linear-gradient(transparent, currentColor 50%, transparent);
 }
 .trace[data-entry-scan-point="blue"] { --trace: #16bad7; }
-.trace[data-entry-scan-point="green"] { --trace: #29ba85; }
-.trace[data-entry-scan-point="red"] { --trace: #f36e70; }
+.trace[data-entry-scan-point="green"] { --trace: #29ba85; --sweep-time: 1.72s; }
+.trace[data-entry-scan-point="red"] { --trace: #f36e70; --sweep-time: 2s; }
 .trace[data-full] {
+  --scan-inset: 1px;
   left: 50%;
   width: 100%;
-  height: 2px;
-  background: #36c1d9;
-  animation: full-read 1.43s linear forwards;
+  background: linear-gradient(90deg, #36c1d990, #36c1d9 9%, #36c1d9 91%, #36c1d990);
 }
-.trace[data-full]::before { inset: -27px 0 0; }
-@keyframes local-read {
-  from { top: 4%; }
-  to { top: 96%; }
+@keyframes scan-pass {
+  from { top: var(--scan-inset); }
+  to { top: calc(100% - var(--scan-inset)); }
 }
-@keyframes full-read {
-  0% { top: 1px; opacity: 0; }
-  10% { opacity: 1; }
-  83% { top: calc(100% - 1px); opacity: 1; }
-  100% { top: calc(100% - 1px); opacity: 0; }
+@keyframes scan-ignite {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .folder {
   display: grid;

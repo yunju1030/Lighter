@@ -2,15 +2,16 @@
 
 import {
   Background, Handle, MarkerType, MiniMap, Panel, Position, ReactFlow, ReactFlowProvider,
-  useReactFlow, useViewport,
+  useNodesInitialized, useReactFlow, useViewport,
   type Edge, type Node, type NodeProps, type Viewport, type XYPosition,
 } from "@xyflow/react";
-import { ChevronsUpDown, Expand, Focus, Minus, Plus } from "lucide-react";
+import { ChevronsUpDown, Expand, Focus, GripVertical, Minus, Plus } from "lucide-react";
 import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, hide, offset, safePolygon, shift, size, useDismiss,
   useFloating, useFocus, useHover, useInteractions, useRole,
 } from "@floating-ui/react";
 import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ReviewRevisionPreview, type ReviewComparison } from "./review-revision-preview";
 import { TeamCanvasCursors, usePublishTeamCursor } from "./team-presence";
 import { FrameCommentCount } from "./team-comments";
@@ -23,6 +24,8 @@ import type { PickedPreviewElement, PreviewRect } from "../lib/preview-selection
 import type { CodeLink } from "../lib/journey-analysis";
 import { edgeLabel } from "../lib/journey-layout";
 import { cameraDuration } from "../lib/canvas-motion";
+import { studioViewport, type StudioView } from "../lib/studio-viewport";
+import "./review-canvas.css";
 
 export const frameWidth = 480;
 export type OpenFrame = { screenId: ScreenId; position: XYPosition; hash: string };
@@ -128,6 +131,7 @@ const ScreenFrame = memo(function ScreenFrame({ data, selected }: NodeProps<Scre
       {!!data.reviewFacts?.length && <FrameReviewBadge key={data.reviewComparison?.revision.id ?? "inspection"} label={data.stageLabel ?? screen.title} items={data.reviewFacts}
         comparison={data.reviewComparison} editing={data.editing} apply={data.applyRevision} applyBlock={data.reviewApplyBlock} openReview={() => data.openFrameReview(screen.id)} />}
       <div className="frame-caption frame-drag">
+        {!record.project.figma && <GripVertical aria-hidden="true" className="frame-grip" size={15} />}
         {data.stageLabel ? <button type="button" className="stage-focus nodrag nopan" title={screen.title}
           aria-label={data.stageLabel + " 화면 맞춤"} onClick={(event) => { event.stopPropagation(); data.focus(screen.id); }}>{data.stageLabel}</button>
           : <span title={screen.title}>{screen.title}</span>}
@@ -154,37 +158,45 @@ const ScreenFrame = memo(function ScreenFrame({ data, selected }: NodeProps<Scre
 const nodeTypes = { screen: ScreenFrame };
 const zoomKeys = ["Meta", "Control"];
 
-function CanvasGrid() {
+function CanvasGrid({ studio }: { studio: boolean }) {
   const { zoom } = useViewport();
   const gap = zoom < 0.35 ? 80 : zoom < 0.65 ? 44 : 23;
-  return <Background color="#DADDE4" gap={gap} size={zoom < 0.35 ? 0.7 : 0.85} />;
+  return <Background color={studio ? "#c1cdd0" : "#DADDE4"} gap={gap} size={zoom < 0.35 ? 0.7 : 0.85} />;
 }
 
-function CanvasTools({ selectedId }: { selectedId: ScreenId }) {
+function CanvasTools({ selectedId, frameView }: { selectedId: ScreenId; frameView?: (view: StudioView) => void }) {
   const { zoomIn, zoomOut, fitView } = useReactFlow<ScreenNode>();
   const { zoom } = useViewport();
-  return (
-    <Panel position="bottom-center" className="canvas-tools">
+  const controls = <>
       <button type="button" className="icon-button" aria-label="축소" title="축소" onClick={() => void zoomOut()}><Minus size={16} /></button>
       <output aria-label="캔버스 배율">{Math.round(zoom * 100)}%</output>
       <button type="button" className="icon-button" aria-label="확대" title="확대" onClick={() => void zoomIn()}><Plus size={16} /></button>
       <span className="tool-divider" />
+      {frameView ? <>
+        <button type="button" className="frame-view-button" aria-label="선택 화면 실제 크기로 보기" title="선택 화면을 100% 크기로 보기"
+          onClick={() => frameView("selected")}><Focus size={15} /><span>선택 100%</span></button>
+        <button type="button" className="frame-view-button" aria-label="전체 보기" title="열린 화면 전체 보기"
+          onClick={() => frameView("overview")}><Expand size={15} /><span>전체 보기</span></button>
+      </> : <>
       <button type="button" className="icon-button" aria-label="전체 보기" title="전체 보기"
         onClick={() => void fitView({ padding: "24px", maxZoom: 1, duration: cameraDuration() })}><Expand size={16} /></button>
       <button type="button" className="icon-button" aria-label="선택 화면 맞춤" title="선택 화면 맞춤"
         onClick={() => void fitView({ nodes: [{ id: selectedId }], padding: "18px", maxZoom: 1.2, duration: cameraDuration() })}><Focus size={16} /></button>
-    </Panel>
-  );
+      </>}
+  </>;
+  return frameView
+    ? <div className="canvas-tools studio-view-tools" role="group" aria-label="캔버스 보기 도구">{controls}</div>
+    : <Panel position="bottom-center" className="canvas-tools" role="group" aria-label="캔버스 보기 도구">{controls}</Panel>;
 }
 
 function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLinks, select, navigate, move,
   codeLinks, stageLabels, reviewItems, openFrameReview, reviewComparison, applyRevision, reviewApplyBlock, focus, openEvidence,
-  initialViewport, savePositions, saveViewport, selectionMode, pickedId, patch, onComparisonResult,
+  initialViewport, dockHost, previewMove, saveViewport, selectionMode, pickedId, patch, onComparisonResult,
   onPick, onRect, onDismiss, editing, onApplyFinding }: ElementControls & {
   record: SavedProject;
   frames: OpenFrame[];
   selectedId: ScreenId;
-  focusRequest: { screenId?: ScreenId } | null;
+  focusRequest: { screenId?: ScreenId; overview?: boolean } | null;
   codeLinks?: CodeLink[];
   stageLabels?: Partial<Record<ScreenId, string>>;
   reviewItems?: ReadonlyMap<ScreenId, readonly { fact: string }[]>;
@@ -200,10 +212,12 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
   navigate: ScreenNode["data"]["navigate"];
   move: (positions: Partial<Record<ScreenId, XYPosition>>) => void;
   initialViewport?: Viewport;
-  savePositions: (positions: Partial<Record<ScreenId, XYPosition>>) => void;
+  dockHost?: HTMLDivElement | null;
+  previewMove?: (positions: Partial<Record<ScreenId, XYPosition>>) => void;
   saveViewport: (viewport: Viewport) => void;
 }) {
   const { project } = record;
+  const studio = !project.figma;
   const [activeRoute, setActiveRoute] = useState<string | null>(null);
   const [previewRoute, setPreviewRoute] = useState<{ from: ScreenId; path: string } | null>(null);
   const [dragPositions, setDragPositions] = useState<Partial<Record<ScreenId, XYPosition>>>({});
@@ -242,7 +256,9 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
       return previous?.from === from && previous.path === path ? previous : { from, path };
     });
   }, []);
-  const { fitView, getViewport, screenToFlowPosition } = useReactFlow<ScreenNode>();
+  const { fitView, getViewport, getInternalNode, getNodesBounds, setViewport, viewportInitialized, screenToFlowPosition } = useReactFlow<ScreenNode>();
+  const nodesReady = useNodesInitialized();
+  const pane = useRef<HTMLDivElement>(null);
   const publishCursor = usePublishTeamCursor();
   useEffect(() => () => publishCursor?.(null), [publishCursor]);
   const pendingViewport = useRef<Viewport | null>(null);
@@ -256,13 +272,35 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
     return () => window.removeEventListener("pagehide", onPageHide);
   }, []);
 
-  // React Flow queues this until the newly opened node has been measured.
-  const focusFrame = useEffectEvent((id?: ScreenId) => {
-    void fitView({ nodes: id ? [{ id }] : undefined, maxZoom: 1, padding: "24px", duration: cameraDuration() });
+  function frameView(view: StudioView, id = selectedId, duration = cameraDuration()) {
+    if (!pane.current || !viewportInitialized || !nodesReady) return false;
+    const ids = frames.map(frame => frame.screenId);
+    if (!ids.length || !ids.includes(id) || ids.some(key => !getInternalNode(key)?.measured.height)) return false;
+    const { width, height } = pane.current.getBoundingClientRect();
+    if (!width || !height) return false;
+    const viewport = studioViewport({ width, height }, getNodesBounds(ids), getNodesBounds([id]), view);
+    void setViewport(viewport, { duration });
+    return true;
+  }
+  const cameraStarted = useRef(false);
+  const lastRequest = useRef<typeof focusRequest>(null);
+  const syncCamera = useEffectEvent(() => {
+    if (cameraStarted.current && lastRequest.current === focusRequest) return;
+    if (studio) {
+      if (!nodesReady || !viewportInitialized) return;
+      const restore = !cameraStarted.current && initialViewport && !focusRequest?.screenId && !focusRequest?.overview;
+      const view = focusRequest?.overview ? "overview" : focusRequest?.screenId ? "selected" : "entry";
+      if (!restore && !frameView(view, focusRequest?.screenId, cameraStarted.current ? cameraDuration() : 0)) return;
+    } else if (focusRequest) {
+      void fitView({ nodes: focusRequest.screenId ? [{ id: focusRequest.screenId }] : undefined,
+        maxZoom: 1, padding: "24px", duration: cameraDuration() });
+    }
+    lastRequest.current = focusRequest;
+    cameraStarted.current = true;
   });
   useEffect(() => {
-    if (focusRequest) focusFrame(focusRequest.screenId);
-  }, [focusRequest]);
+    syncCamera();
+  }, [focusRequest, nodesReady, viewportInitialized, measurements]);
 
   const { byId, byPath } = useMemo(() => {
     const filePaths = new Map(project.files.map((file) => [file.id, file.path]));
@@ -332,10 +370,10 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
   }));
 
   return (
-    <ReactFlow
+    <ReactFlow ref={pane}
       nodes={nodes} edges={edges} nodeTypes={nodeTypes} onlyRenderVisibleElements={false}
       zIndexMode="manual"
-      className={shieldPreviews ? "is-canvas-gesture" : undefined}
+      className={[studio && "review-canvas", shieldPreviews && "is-canvas-gesture"].filter(Boolean).join(" ")}
       onPointerMoveCapture={publishCursor ? (event) => {
         if (event.isPrimary && event.pointerType !== "touch" && event.target instanceof Element &&
             event.target.closest(".react-flow") === event.currentTarget) {
@@ -371,7 +409,10 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
           if (change.type === "select" && change.selected && change.id !== selectedId) select(change.id as ScreenId);
         }
         if (Object.keys(resized).length) setMeasurements((previous) => ({ ...previous, ...resized }));
-        if (Object.keys(positions).length) setDragPositions((previous) => ({ ...previous, ...positions }));
+        if (Object.keys(positions).length) {
+          setDragPositions((previous) => ({ ...previous, ...positions }));
+          previewMove?.(positions);
+        }
         if (Object.keys(finished).length) {
           move(finished);
           setDragPositions((previous) => {
@@ -379,7 +420,6 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
             for (const id of Object.keys(finished) as ScreenId[]) delete next[id];
             return next;
           });
-          savePositions(finished);
         }
       }}
       onNodeClick={(_, node) => select(node.data.screen.id)}
@@ -403,7 +443,7 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
         saveViewport(viewport);
       }}
       defaultViewport={initialViewport}
-      fitView={!initialViewport} fitViewOptions={{ padding: "24px", maxZoom: 1 }}
+      fitView={!studio && !initialViewport} fitViewOptions={{ padding: "24px", maxZoom: 1 }}
       minZoom={0.01} maxZoom={2}
       nodeDragThreshold={0} nodesConnectable={false} elementsSelectable multiSelectionKeyCode={null} deleteKeyCode={null}
       autoPanOnNodeDrag={false}
@@ -411,11 +451,14 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
       forceColorMode="light" proOptions={{ hideAttribution: true }}
       aria-label="사용자 동선 캔버스"
     >
-      <CanvasGrid />
+      <CanvasGrid studio={studio} />
       {publishCursor && <TeamCanvasCursors />}
-      <CanvasTools selectedId={selectedId} />
+      {studio
+        ? dockHost && createPortal(<CanvasTools selectedId={selectedId} frameView={frameView} />, dockHost)
+        : <CanvasTools selectedId={selectedId} />}
       <MiniMap pannable zoomable nodeStrokeWidth={0} nodeBorderRadius={4}
-        nodeColor={(node) => node.id === routeDestination ? "#5A91C5" : node.selected ? "#7F8B9D" : "#D5DAE2"}
+        nodeColor={(node) => studio ? (node.selected || node.id === routeDestination ? "#338987" : "#adbfc6")
+          : node.id === routeDestination ? "#5A91C5" : node.selected ? "#7F8B9D" : "#D5DAE2"}
         ariaLabel="동선 미니맵" />
     </ReactFlow>
   );

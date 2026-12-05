@@ -25,6 +25,9 @@ const { inspectPersonalPages, inspectJourneyConditions, inspectCancellationContr
 const { rankCases } = await import("../lib/case-ranking.ts");
 const { analyzeProject } = await import("../lib/analyze-project.ts");
 const { buildInspectionInput } = await import("../lib/inspection-input.ts");
+const { inspectImportScopes } = await import("../lib/personal-import-review.ts");
+const { proposeFindingRevision } = await import("../lib/finding-revision.ts");
+const { previewReviewRevision, stageReviewRevision, restoreAppliedEdit } = await import("../lib/project-edits.ts");
 const { buildPersonalFlowContext, cancellationChecks, citesDirectCancellationOnly, flowBehavior } = await import("../lib/personal-flow-context.ts");
 const examples = JSON.parse(readFileSync(new URL("../data/pattern-cases.json", import.meta.url), "utf8")) as
   { id: string; type: string; typeId: string; summary: string; color: string }[];
@@ -35,6 +38,111 @@ async function record(pages: Record<string, string>) {
   const draft = await readProject(new File([await zip.close()], "fixture.zip"), () => {});
   return { ...draft, openedAt: 0, lastScreen: draft.project.screens[0].id };
 }
+
+test("paid-option revision changes the working checkout defaults, then restores the archived bytes on undo", async () => {
+  const bytes = readFileSync(new URL("../../public/samples/afternoon-shop.zip", import.meta.url));
+  const draft = await readProject(new File([bytes], "afternoon-shop.zip"), () => {});
+  const saved = { ...draft, openedAt: 0, lastScreen: draft.project.screens[0].id };
+  const finding = (await inspectPersonalPages(saved, null)).findings.find((f) => f.audit?.ruleIds.includes("static:3"))!;
+  assert.ok(finding);
+  const signal = new AbortController().signal;
+  const answer = await proposeFindingRevision(saved, finding, signal);
+  assert.equal(answer.kind, "revision");
+  if (answer.kind !== "revision") return;
+  const { revision } = answer;
+  assert.match(revision.itemId, /^review:[0-9a-f]{64}$/);
+  assert.equal(revision.edits.length, 4);
+  const target = saved.project.files.find((f) => f.path === finding.file)!;
+  const original = saved.project.versions.find((v) => v.id === target.originalVersionId)!;
+  const preview = await previewReviewRevision(saved, revision);
+  const staged = await stageReviewRevision(saved, revision);
+  for (const view of [preview, staged]) {
+    const file = view.project.files.find((f) => f.id === target.id)!;
+    const version = view.project.versions.find((v) => v.id === file.workingVersionId)!;
+    const html = await view.blobs[version.bytesRef].text();
+    assert.doesNotMatch(html, /type="checkbox" checked/);
+    assert.match(html, /id="gift-price">0원</);
+    assert.match(html, /id="total" aria-live="polite">28,000원</);
+    assert.match(html, /disabled>28,000원 결제하기</);
+    assert.match(html, /선물 포장 추가 \(\+3,000원\)/);
+    assert.equal(view.blobs[original.bytesRef], saved.blobs[original.bytesRef]);
+    assert.equal((await proposeFindingRevision(view, finding, signal)).kind, "insufficient");
+  }
+  await assert.rejects(stageReviewRevision(staged, revision), /원문|버전/);
+  const restored = restoreAppliedEdit(staged, staged.project.history.at(-1)!.id);
+  const regenerated = await proposeFindingRevision(restored, finding, signal);
+  assert.equal(regenerated.kind, "revision");
+  if (regenerated.kind === "revision") assert.equal(regenerated.revision.itemId, revision.itemId);
+});
+
+test("a one-line checkout with an ambiguous total changes only the verified checkbox", async () => {
+  const html = fixtures.checked.replace("</main>", "<output>19,500원</output></main>");
+  const saved = await record({ "index.html": html });
+  const finding = (await inspectPersonalPages(saved, null)).findings[0];
+  const answer = await proposeFindingRevision(saved, finding, new AbortController().signal);
+  assert.equal(answer.kind, "revision");
+  if (answer.kind === "revision") {
+    assert.deepEqual(answer.revision.edits.map((e) => e.after), [html.replace(" checked", "")]);
+    assert.match(answer.revision.reason, /가격 계산/);
+  }
+});
+
+test("flow findings use the existing revision API with cited working lines and refuse stale evidence", async (t) => {
+  const saved = await record({ "index.html": fixtures.gated, "other.html": fixtures.unchecked });
+  const screen = saved.project.screens[0].id;
+  const [finding] = inspectJourneyConditions({ index: 0, name: "해지 흐름",
+    steps: [{ screen, label: "해지 사유", file: "index.html" }], transitions: [], branches: [] },
+  [{ screen, file: "index.html", source: fixtures.gated }]);
+  assert.ok(finding);
+  let requests = 0;
+  const signal = new AbortController().signal;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    requests++;
+    assert.equal(url, "/api/inspection/revision?source=finding");
+    const body = JSON.parse(String(init.body));
+    assert.deepEqual(body.ranges.map((range: { path: string }) => range.path), ["index.html"]);
+    const range = body.ranges[0];
+    return Response.json({ kind: "revision", reason: "사유를 선택 입력으로 바꿉니다.", edits: [{
+      fileId: range.fileId, path: range.path, versionId: range.versionId, startLine: 1, endLine: 1,
+      before: range.lines[0], after: range.lines[0].replace(" required", ""),
+    }] });
+  });
+  const result = await proposeFindingRevision(saved, finding, signal);
+  assert.equal(result.kind, "revision");
+  if (result.kind !== "revision") return;
+  const staged = await stageReviewRevision(saved, result.revision);
+  const stale = await proposeFindingRevision(staged, finding, signal);
+  assert.equal(stale.kind, "insufficient");
+  assert.equal(requests, 1);
+});
+
+test("interrupted ZIP review resumes at the next scope and invalidates old evidence", async () => {
+  const pages: Record<string, string> = {};
+  for (let i = 0; i < 7; i++) pages[i ? `page-${i}.html` : "index.html"] = `<h1>화면 ${i + 1}</h1>`;
+  const saved = await record(pages);
+  const checkpoint = { completed: new Map(), limitations: new Map() };
+  const visited: number[] = [];
+  let evidence = "first";
+  const service = {
+    version: async () => evidence,
+    inspect: async ({ input }: { input: { journey: { index: number } } }) => {
+      visited.push(input.journey.index);
+      return Response.json({ result: { status: "complete", coverage: "complete", observations: [], missing: [] } });
+    },
+  };
+  const first = inspectImportScopes(saved, checkpoint, service);
+  assert.deepEqual(await first.next(), { value: 0, done: false });
+  const resumed = await inspectImportScopes(saved, checkpoint, service).next();
+  assert.equal(resumed.done, true);
+  assert.deepEqual(visited, [0, 1]);
+  evidence = "updated";
+  const refreshed = inspectImportScopes(saved, checkpoint, service);
+  assert.equal((await refreshed.next()).done, false);
+  const final = await refreshed.next();
+  assert(final.done);
+  assert.equal(final.value.evidenceVersion, "updated");
+  assert.deepEqual(visited, [0, 1, 0, 1]);
+});
 
 test("local Lemon archive places the survey finding on the gated control", { skip: !process.env.LIGHTER_TEST_LEMON }, async () => {
   const source = readFileSync(process.env.LIGHTER_TEST_LEMON!);

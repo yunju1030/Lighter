@@ -141,11 +141,11 @@ Neon SQL Editor에서 `lib/server/team-schema.sql`을 실행합니다. 팀 조�
 
 현재 Node.js 실행 환경에서 팀 ZIP은 최대 20 MB를 받습니다. Neon에 원본 ZIP과 화면·동선·초기 작업본 버전 정보를 한 트랜잭션으로 보관합니다. 초기 작업본은 원본과 바이트가 같아서 두 버전 ID가 같은 ZIP 바이트를 참조합니다. 숨김 파일과 비공개 설정 파일이 든 ZIP은 팀 가져오기 전에 정리해야 합니다. Functions나 프록시를 앞에 두는 배포에서는 해당 서비스의 업로드·다운로드 한도가 우선합니다.
 
-팀 URL은 멤버십이 있는 브라우저에서 다시 열 수 있습니다. 참여 코드는 합류 요청에만 쓰이고, 프로젝트 메타데이터와 ZIP은 각 조회마다 서버가 게스트 세션과 팀 멤버십을 확인합니다. 공유 작업본은 편집권을 가진 탭에서만 바꿀 수 있으며 캔버스 위치와 확대 상태는 각 브라우저에만 저장됩니다.
+팀 URL은 멤버십이 있는 브라우저에서 다시 열 수 있습니다. 참여 코드는 합류 요청에만 쓰이고, 프로젝트 메타데이터와 ZIP은 각 조회마다 서버가 게스트 세션과 팀 멤버십을 확인합니다. 공유 작업본은 편집권을 가진 탭에서 바꿀 수 있습니다. 페이지 프레임을 옮기면 같은 팀 캔버스에 위치가 동기화되고, 다시 열면 저장된 배치가 복원됩니다. 캔버스의 시점과 확대 상태는 브라우저별로 저장됩니다.
 
 ### 팀 프레임 댓글
 
-Neon SQL Editor에서 `lib/server/team-comment-schema.sql`을 실행합니다. 댓글은 프레임 ID와 미리보기 문서 내 좌표로 저장하며 팀 멤버십의 표시 이름을 읽습니다. Next.js의 Node.js 팀 댓글 API는 SSE 연결로 약 1초마다 Neon의 댓글 변경 버전을 확인하고, 바뀐 경우에만 스냅샷을 전송합니다. 재연결마다 최신 스냅샷을 다시 읽습니다. 리버스 프록시를 사용한다면 이 경로에서 응답 버퍼링을 끕니다.
+Neon SQL Editor에서 `lib/server/team-comment-schema.sql`을 실행합니다. 댓글은 프레임 ID와 미리보기 문서 내 좌표로 저장하며 팀 멤버십의 표시 이름을 읽습니다. Next.js의 Node.js 팀 댓글 API는 SSE 연결로 Neon의 댓글 변경 버전을 확인하고, 바뀐 경우에만 스냅샷을 전송합니다. 재연결마다 최신 스냅샷을 다시 읽습니다. 리버스 프록시를 사용한다면 이 경로에서 응답 버퍼링을 끕니다.
 
 ### 팀 편집권과 공유 작업본
 
@@ -155,12 +155,12 @@ Neon SQL Editor에서 `lib/server/team-editing-schema.sql`을 실행합니다. �
 
 ### 팀원 커서
 
-팀원 커서는 댓글 SSE로 함께 전달합니다. 빈 캔버스에서는 캔버스 좌표를, 미리보기 안에서는 프레임 ID와 문서 좌표를 사용합니다. 커서 상태는 Next.js Node 프로세스의 메모리에만 머무르므로 같은 프로젝트의 SSE와 커서 갱신 요청을 같은 프로세스로 보내야 합니다. 댓글과 작업본은 기존대로 Neon에서 동기화됩니다.
+팀원 커서는 댓글 SSE로 함께 전달합니다. 빈 캔버스에서는 캔버스 좌표를, 미리보기 안에서는 프레임 ID와 문서 좌표를 사용합니다. 프로젝트 멤버의 탭별 위치를 PostgreSQL에서 공유해 서로 다른 서버에 연결된 브라우저에서도 표시합니다. 마지막 갱신에서 5.5초가 지나면 해당 커서의 표시가 만료됩니다.
 ## 통합 워크스페이스 로컬 설정
 
 저장소 루트와 `newdesign/`에서 각각 `npm ci`를 실행한 뒤, `newdesign/`에서 `npm run dev -- --hostname 127.0.0.1 --port 3100`으로 실행합니다. 루트 앱은 기존 Figma API 및 검토 규칙을 제공하고, 로봇 앱이 사용자 화면을 제공합니다.
 
-격리된 로컬 PostgreSQL에 루트의 `migrations/001_account.sql`, `migrations/008_password_accounts.sql`과 `newdesign/lib/server/`의 `team-schema.sql`, `team-comment-schema.sql`, `team-editing-schema.sql`, `figma-schema.sql`, `review-history-schema.sql`을 이 순서로 적용합니다. 기존 로컬 팀 DB에서는 갱신된 `team-schema.sql`을 다시 적용하면 하위 검토 작업을 저장할 수 있습니다. 연결 정보와 인증 설정은 `newdesign/.env.example`을 참고해 로컬 환경 파일에 넣습니다.
+격리된 로컬 PostgreSQL에 루트의 `migrations/001_account.sql`, `migrations/008_password_accounts.sql`과 `newdesign/lib/server/`의 `team-schema.sql`, `team-layout-schema.sql`, `team-comment-schema.sql`, `team-editing-schema.sql`, `figma-schema.sql`, `review-history-schema.sql`을 이 순서로 적용합니다. 기존 로컬 팀 DB에서는 갱신된 `team-schema.sql`을 다시 적용하면 하위 검토 작업을 저장할 수 있습니다. 연결 정보와 인증 설정은 `newdesign/.env.example`을 참고해 로컬 환경 파일에 넣습니다.
 
 Google 로그인은 Lighter 계정용이며, 로컬 Google 콜백은 `http://127.0.0.1:3100/api/auth/callback/google`입니다. Figma는 별도의 OAuth 앱과 HTTPS 콜백 `/api/figma/callback`이 필요합니다. 로컬 중계가 필요하면 기존 `scripts/figma-callback-relay.mjs`를 사용해 이 로봇 앱의 포트로 전달합니다. Figma 프레임 분석에는 OpenRouter 설정이 필요합니다. 분석 서비스에 연결되지 않아도 프레임을 저장해 수동으로 검토할 수 있습니다.
 # 개인 ZIP 판정 기준과 검증

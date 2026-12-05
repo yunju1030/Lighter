@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { lightRobotStudio, studioPixelRatio } from "../../lib/robot-studio";
 import { buildRobotCast, glowTexture, releaseModel } from "./robot-model";
-import { createUploadLight, uploadSpot } from "./upload-scan";
+import { createUploadLight } from "./upload-scan";
 
 const { clamp, damp, smoothstep } = THREE.MathUtils;
 let teamArrivalPlayed = false;
@@ -72,8 +72,6 @@ export function mountEntryRobots(root: HTMLDivElement, canvas: HTMLCanvasElement
     let previousBlue: HTMLElement | null = null;
     let enteredAt = 0;
     let lastFrame = 0;
-    let currentScan: HTMLElement | null = null;
-    let sinceScan = 0;
     let playArrival = false;
     const direction = new THREE.Vector3();
     const target = new THREE.Vector3();
@@ -100,13 +98,6 @@ export function mountEntryRobots(root: HTMLDivElement, canvas: HTMLCanvasElement
       const drop = upload ? root.querySelector("[data-entry-drop]") : null;
       const scan = drop?.querySelector<HTMLElement>("[data-entry-scan]") ?? null;
       const sweep = scan && !reduced ? drop!.getBoundingClientRect() : null;
-      if (scan !== currentScan) {
-        currentScan = scan ?? null;
-        sinceScan = 0;
-      } else if (scan) {
-        // A slow GPU frame should not skip the entire pass while the read is still active.
-        sinceScan += Math.min(elapsed, .14);
-      }
       const onList = mode === "team";
       const joinField = mode === "team-join" ?
         root.querySelector("[data-entry-join] input:focus") ?? root.querySelector("[data-entry-join] input") : null;
@@ -141,10 +132,12 @@ export function mountEntryRobots(root: HTMLDivElement, canvas: HTMLCanvasElement
         const drift = Math.sin(age * 1.24 + variant.phase);
         look.set(drift * .15, Math.sin(age * .87 + variant.phase) * .10);
         const line = scan?.querySelector<HTMLElement>(`[data-entry-scan-point="${variant.name}"]`);
-        const spot = line && sweep ? uploadSpot(line, sweep, sinceScan, mode === "team-upload") : null;
-        if (spot || focus || pointAtCursor) {
-          const aimX = (spot?.x ?? (focus ? focus.left + focus.width / 2 : pointer.x)) - canvasLeft;
-          const aimY = (spot?.y ?? (focus ? focus.top + focus.height / 2 : pointer.y)) - canvasTop;
+        // Aim both eyes and the fan at the painted contact line, even mid-pass on a late GL mount.
+        const spot = line && sweep ? line.getBoundingClientRect() : null;
+        const aim = spot ?? focus;
+        if (aim || pointAtCursor) {
+          const aimX = (aim ? aim.left + aim.width / 2 : pointer.x) - canvasLeft;
+          const aimY = (aim ? aim.top + aim.height / 2 : pointer.y) - canvasTop;
           look.set(clamp((aimX - x) / 270, -1, 1), clamp((y - aimY) / 210, -1, 1));
         }
         if (reduced || (onList && !pointAtCursor)) look.set(0, 0);
@@ -158,7 +151,8 @@ export function mountEntryRobots(root: HTMLDivElement, canvas: HTMLCanvasElement
         let pitch = .048 - turn.y * .17 + correction * .10;
         let yaw = turn.x * .20;
         if (spot) {
-          target.set(spot.x - canvasLeft, canvasTop - spot.y, Math.max(245, sweep!.width * .43));
+          target.set(spot.left + spot.width / 2 - canvasLeft, canvasTop - (spot.top + spot.height / 2),
+            Math.max(245, sweep!.width * .43));
           // Solve gaze from the moving optical center toward the exact glass contact.
           actor.updateMatrixWorld(true);
           eyePosition.copy(robot.opticalCenter).add(eyes.position);
@@ -180,8 +174,8 @@ export function mountEntryRobots(root: HTMLDivElement, canvas: HTMLCanvasElement
 
         actor.updateMatrixWorld(true);
         const aligned = spot ? smoothstep(actor.getWorldDirection(forward).dot(direction), .965, .997) : 0;
-        uploadLight.aim(index, robot.emitters, target, spot?.halfWidth ?? 0,
-          (spot?.power ?? 0) * aligned, mode === "team-upload");
+        const power = spot && line ? Number(getComputedStyle(line).opacity) * aligned : 0;
+        uploadLight.aim(index, robot.emitters, target, (spot?.width ?? 0) / 2, power, mode === "team-upload");
 
         const braking = arrival ? smoothstep(sinceDrop, .54, .89) * (1 - smoothstep(sinceDrop, 1.15, 1.41)) : 0;
         if (braking > 0) {
