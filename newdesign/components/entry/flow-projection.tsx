@@ -10,7 +10,7 @@ import { previewDocument } from "../../lib/preview-document";
 import blocking from "../../lib/projection-blocking.json";
 import { wallTransform } from "./wall-transform";
 import { useEntryRobots } from "./entry-shell";
-import { hasProjection, meetProjectionWall, takeProjection } from "./project-projection";
+import { dismissHandoff, hasProjection, meetProjectionWall, takeProjection } from "./project-projection";
 import styles from "./entry.module.css";
 
 const pageSize = 3;
@@ -56,7 +56,7 @@ export function FlowProjection({ record, journeys, team, open, openProject }: {
   useEntryRobots(section, canvas, "room");
 
   useEffect(() => {
-    if (!animate) takeProjection(path);
+    if (!animate) dismissHandoff(path);
   }, [animate, path]);
 
   useEffect(() => {

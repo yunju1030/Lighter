@@ -56,33 +56,3 @@ export function createUploadLight(world: THREE.Scene) {
     dispose() { lights.forEach(({ material, geometry }) => { material.dispose(); geometry.dispose(); }); },
   };
 }
-
-export function uploadSpot(line: HTMLElement, bounds: DOMRect, age: number, team: boolean) {
-  const localTime = age - Number(line.dataset.delay || 0);
-  if (localTime < 0) {
-    line.style.opacity = "0";
-    return null;
-  }
-  const wide = !team;
-  const sweep = THREE.MathUtils.clamp(localTime / 1.18, 0, 1);
-  const span = Number(line.dataset.span);
-  const phase = localTime * 2.24 + Number(line.dataset.phase);
-  const x = wide ? .5 : Number(line.dataset.x) + span * .014 * Math.sin(phase);
-  // A continuous down-and-back pass, easing at both ends and staying in the assigned lane.
-  const y = wide ? sweep : .5 - .46 * Math.cos(phase);
-  const on = THREE.MathUtils.smoothstep(localTime, 0, .17);
-  const power = wide ? on * (1 - THREE.MathUtils.smoothstep(localTime, 1.18, 1.43)) : on;
-  line.style.opacity = String(power);
-  line.style.left = x * 100 + "%";
-  line.style.top = `calc(1px + (100% - 2px) * ${y})`;
-  line.style.animation = "none";
-  // After the single full pass, the personal robot keeps reading the file status.
-  const reading = wide ? THREE.MathUtils.smoothstep(localTime, 1.43, 2.05) : 0;
-  return {
-    x: bounds.left + bounds.width * (x + reading * Math.sin(age * 1.3) * .036),
-    y: bounds.top + 1 + (bounds.height - 2) * THREE.MathUtils.lerp(y, .52, reading),
-    // The team fan meets the exact endpoints of the DOM contact line (96% of the lane).
-    halfWidth: bounds.width * (wide ? .19 : span * .48),
-    power,
-  };
-}

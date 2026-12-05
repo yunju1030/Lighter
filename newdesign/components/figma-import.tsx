@@ -1,11 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, ChevronRight, Link2, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { loginHref } from "../lib/auth-return";
-import styles from "../app/auth/auth.module.css";
+import styles from "./figma-import.module.css";
 
 type Frame = { id: string; name: string; path: string };
+
+function FigmaMark() {
+  return <span className={styles.mark} aria-hidden="true"><svg width="16" height="24" viewBox="0 0 20 30">
+    <path fill="#F24E1E" d="M5 0h5v10H5A5 5 0 0 1 5 0Z" />
+    <path fill="#FF7262" d="M10 0h5a5 5 0 0 1 0 10h-5Z" />
+    <path fill="#A259FF" d="M5 10h5v10H5a5 5 0 0 1 0-10Z" />
+    <circle fill="#1ABCFE" cx="15" cy="15" r="5" />
+    <path fill="#0ACF83" d="M5 20h5v5a5 5 0 1 1-5-5Z" />
+  </svg></span>;
+}
+
+export function FigmaImportButton({ ref, disabled, onClick }: {
+  ref: Ref<HTMLButtonElement>; disabled: boolean; onClick: () => void;
+}) {
+  return <button ref={ref} type="button" className={styles.launch} disabled={disabled} onClick={onClick} aria-label="Figma에서 가져오기">
+    <FigmaMark /><span className={styles.launchText}><strong>Figma에서 가져오기</strong><small>파일 링크로 프레임 선택</small></span>
+    <ChevronRight size={17} aria-hidden="true" className={styles.forward} />
+  </button>;
+}
 
 export async function figmaCall(input: Record<string, unknown>, signal = AbortSignal.timeout(95_000)) {
   const response = await fetch("/api/figma", {
@@ -18,7 +38,9 @@ export async function figmaCall(input: Record<string, unknown>, signal = AbortSi
   return response;
 }
 
-export function FigmaImport({ next, team, accept }: { next: string; team?: string; accept: (file: File) => Promise<void> }) {
+export function FigmaImport({ next, team, processing, focusHeading, onBack, accept }: {
+  next: string; team?: string; processing: string; focusHeading: boolean; onBack: () => void; accept: (file: File) => Promise<void>;
+}) {
   const [status, setStatus] = useState<{ configured: boolean; connected: boolean }>();
   const [link, setLink] = useState("");
   const [frames, setFrames] = useState<Frame[]>([]);
@@ -27,6 +49,13 @@ export function FigmaImport({ next, team, accept }: { next: string; team?: strin
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [loggedOut, setLoggedOut] = useState(false);
+  const [statusAttempt, setStatusAttempt] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const activity = processing || busy;
+
+  useEffect(() => {
+    if (focusHeading) heading.current?.focus({ preventScroll: true });
+  }, [focusHeading]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -36,7 +65,7 @@ export function FigmaImport({ next, team, accept }: { next: string; team?: strin
       else setError(reason.message);
     });
     return () => controller.abort();
-  }, [team]);
+  }, [team, statusAttempt]);
 
   async function run(label: string, action: () => Promise<void>) {
     setBusy(label);
@@ -60,43 +89,61 @@ export function FigmaImport({ next, team, accept }: { next: string; team?: strin
     });
   }
 
-  return <section className={styles.card} aria-label="Figma 가져오기">
-    <h2>Figma에서 가져오기</h2>
-    {loggedOut && <Link className="import-primary" href={loginHref(next)}>Lighter에 로그인</Link>}
-    {!status && !loggedOut && !error && <p role="status">Figma 연결 확인 중</p>}
-    {status && !status.configured && <p>이 환경에 Figma 앱과 HTTPS 콜백을 설정하면 연결할 수 있어요.</p>}
-    {status?.configured && !status.connected && <>
-      <p>파일을 읽으려면 Figma 계정을 별도로 연결해 주세요.</p>
-      <button type="button" disabled={!!busy} onClick={() => void run("Figma 연결 중", async () => {
-        const { url } = await (await figmaCall({ action: "connect", next, team })).json();
-        window.location.assign(url);
-      })}>Figma 계정 연결</button>
-    </>}
-    {status?.connected && <>
-      <form onSubmit={list}>
-        <label>Figma 파일 또는 프레임 링크<input type="url" required value={link} maxLength={2048} onChange={(event) => {
-          setLink(event.target.value); setFrames([]); setNode(""); setError("");
-        }} disabled={!!busy} placeholder="https://www.figma.com/design/…" /></label>
-        <button disabled={!!busy}>프레임 목록 불러오기</button>
-      </form>
-      {!!frames.length && <>
-        <label>검토할 프레임<select value={node} disabled={!!busy} onChange={(event) => setNode(event.target.value)}>
-          {frames.map((frame) => <option key={frame.id} value={frame.id}>{frame.path ? frame.path + " / " : ""}{frame.name}</option>)}
-        </select></label>
-        <button type="button" disabled={!node || !!busy} onClick={() => void run("프레임 가져오기 및 분석 중", async () => {
-          const response = await figmaCall({ action: "import", link, node, version, team });
-          const encoded = response.headers.get("X-Lighter-Frame");
-          const name = encoded ? decodeURIComponent(encoded).replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").slice(0, 100) : "Figma";
-          await accept(new File([await response.blob()], (name || "Figma") + ".zip", { type: "application/zip" }));
-        })}>프레임 가져오기 및 분석</button>
+  return <section className={styles.panel} aria-labelledby="figma-import-heading">
+    <header className={styles.header}>
+      <FigmaMark /><h2 id="figma-import-heading" tabIndex={-1} ref={heading}>Figma에서 가져오기</h2>
+      <button type="button" className={styles.back} disabled={!!activity} onClick={onBack}>
+        <ArrowLeft size={15} aria-hidden="true" /> ZIP으로 돌아가기
+      </button>
+    </header>
+    <div className={styles.body}>
+      {loggedOut && <>
+        <p>Lighter에 로그인하면 Figma 계정을 연결해 프레임을 가져올 수 있어요.</p>
+        <Link className={styles.primary} href={loginHref(next)}>Lighter에 로그인 <ArrowRight size={15} aria-hidden="true" /></Link>
       </>}
-      <button type="button" disabled={!!busy} onClick={() => void run("연결 해제 중", async () => {
+      {!status && !loggedOut && !error && <p role="status" className={styles.activity}><LoaderCircle size={16} aria-hidden="true" /> Figma 연결 확인 중</p>}
+      {status && !status.configured && <p>현재 이 환경에서는 Figma 계정을 연결할 수 없어요. ZIP 파일로 프로젝트를 가져올 수 있어요.</p>}
+      {status?.configured && !status.connected && <>
+        <p>파일을 읽으려면 Figma 계정을 별도로 연결해 주세요.</p>
+        <button type="button" className={styles.primary} disabled={!!activity} onClick={() => void run("Figma 연결 중", async () => {
+          const { url } = await (await figmaCall({ action: "connect", next, team })).json();
+          window.location.assign(url);
+        })}>Figma 계정 연결 <ArrowRight size={15} aria-hidden="true" /></button>
+      </>}
+      {status?.connected && <>
+        <form className={styles.form} onSubmit={list}>
+          <label htmlFor="figma-import-link">파일 또는 프레임 링크</label>
+          <div className={styles.row}><div className={styles.linkField}><Link2 size={16} aria-hidden="true" />
+            <input id="figma-import-link" type="url" required value={link} maxLength={2048} autoComplete="off" spellCheck={false} onChange={(event) => {
+              setLink(event.target.value); setFrames([]); setNode(""); setError("");
+            }} disabled={!!activity} placeholder="https://www.figma.com/design/…" /></div>
+          <button className={styles.secondary} disabled={!!activity || !link.trim()}>프레임 목록 불러오기</button></div>
+        </form>
+        {!!frames.length && <div className={styles.form}>
+          <label htmlFor="figma-import-frame">검토할 프레임</label>
+          <div className={styles.row}><select id="figma-import-frame" value={node} disabled={!!activity} onChange={(event) => setNode(event.target.value)}>
+            {frames.map((frame) => <option key={frame.id} value={frame.id}>{frame.path ? frame.path + " / " : ""}{frame.name}</option>)}
+          </select>
+          <button type="button" className={styles.primary} disabled={!node || !!activity} onClick={() => void run("프레임 가져오기 및 분석 중", async () => {
+            const response = await figmaCall({ action: "import", link, node, version, team });
+            const encoded = response.headers.get("X-Lighter-Frame");
+            const name = encoded ? decodeURIComponent(encoded).replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").slice(0, 100) : "Figma";
+            await accept(new File([await response.blob()], (name || "Figma") + ".zip", { type: "application/zip" }));
+          })}>프레임 가져오기 및 분석 <ArrowRight size={15} aria-hidden="true" /></button></div>
+        </div>}
+      </>}
+      {activity && <p className={styles.activity} role="status"><LoaderCircle size={16} aria-hidden="true" /> {activity}</p>}
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {error && !status && !loggedOut && <button className={styles.secondary} type="button" onClick={() => {
+        setError(""); setStatusAttempt((value) => value + 1);
+      }}>연결 다시 확인하기</button>}
+    </div>
+    {status?.connected && <footer className={styles.footer}><span>Figma 계정 연결됨</span>
+      <button type="button" disabled={!!activity} onClick={() => void run("연결 해제 중", async () => {
         await figmaCall({ action: "disconnect" });
         setStatus({ configured: true, connected: false });
         setNode(""); setFrames([]);
       })}>Figma 연결 해제</button>
-    </>}
-    {busy && <p role="status">{busy}</p>}
-    {error && <p role="alert">{error}</p>}
+    </footer>}
   </section>;
 }

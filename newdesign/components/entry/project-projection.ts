@@ -20,6 +20,7 @@ function polygon(points: number[][]) {
 }
 
 export function prepareProjection(team: boolean) {
+  preload("/projection/loader-robot.webp", { as: "image" });
   if (!matchMedia("(min-width: 900px)").matches) return;
   const plate = "/projection/room-" + (team ? "team" : "personal");
   preload(plate + ".webp", { as: "image" });
@@ -59,9 +60,14 @@ export function enterProjection(path: string, surface: HTMLElement | null, messa
       { transform: `translateY(${bottom - lastY}px)`, opacity: 0 }],
     { duration: 220, fill: "forwards", easing: "ease-out" });
   }
-  const receipt = document.createElement("span");
+  const receipt = document.createElement("div");
   receipt.className = styles.receipt;
-  receipt.textContent = message;
+  const signal = document.createElement("span");
+  signal.className = styles.signal;
+  signal.setAttribute("aria-hidden", "true");
+  const label = document.createElement("span");
+  label.setAttribute("role", "status");
+  receipt.append(signal, label);
   layer.append(matte, light, receipt);
   document.body.append(layer);
 
@@ -69,14 +75,24 @@ export function enterProjection(path: string, surface: HTMLElement | null, messa
   const stageWidth = Math.min(innerWidth, 1640, Math.max(1, innerHeight - 60) * ratio);
   const stageLeft = (innerWidth - stageWidth) / 2;
   const expected = blocking.screen.projected.map(([x, y]) => [stageLeft + x * stageWidth, 60 + y * stageWidth / ratio]);
-  const center = (axis: number) => expected.reduce((sum, point) => sum + point[axis] / 4, 0);
+  const center = (axis: number) => expected.reduce((sum, point) => sum + point[axis] / expected.length, 0);
   receipt.style.left = center(0) + "px";
   receipt.style.top = center(1) + "px";
   light.animate([{ clipPath: polygon(source), opacity: .2 }, { clipPath: polygon(expected), opacity: 1 }],
     { duration: 680, easing: "cubic-bezier(.25,.63,.25,1)", fill: "forwards" });
 
+  // Route loading, IndexedDB and a team's shared snapshot can each outlast the
+  // dissolve. Follow the mounted destination instead of expiring the light on a timer.
+  const destination = new MutationObserver(() => {
+    if (location.pathname !== from && location.pathname !== path) { cancel(); return; }
+    const waiting = document.querySelector<HTMLElement>("[data-project-wait]");
+    // The destination's status takes over screen-reader announcements once mounted.
+    layer.setAttribute("aria-hidden", String(!!waiting || layer.hasAttribute("data-arrived")));
+    if (waiting?.textContent && waiting.textContent !== label.textContent) label.textContent = waiting.textContent;
+    if (!surface.isConnected && !waiting && !document.querySelector("[data-entry-projection-screen]")) cancel();
+  });
   function clear() {
-    clearTimeout(timer);
+    destination.disconnect();
     window.removeEventListener("popstate", cancel);
     window.removeEventListener("pagehide", cancel);
     layer.remove();
@@ -86,7 +102,6 @@ export function enterProjection(path: string, surface: HTMLElement | null, messa
     takeProjection(path);
     clear();
   }
-  const timer = window.setTimeout(clear, 8500);
   window.addEventListener("popstate", cancel);
   window.addEventListener("pagehide", cancel);
   handoff = { path, layer, matte, light, clear };
@@ -99,11 +114,15 @@ export function enterProjection(path: string, surface: HTMLElement | null, messa
     if (handoff?.layer !== layer) return;
     if (location.pathname !== from || !surface.isConnected) { cancel(); return; }
     layer.dataset.covered = "";
+    layer.removeAttribute("aria-hidden");
+    label.textContent = message;
+    destination.observe(document.body, { subtree: true, childList: true, characterData: true });
     navigate(path);
   }, clear);
 }
 
 export function dismissHandoff(path: string) {
+  takeProjection(path);
   if (handoff?.path === path) handoff.clear();
 }
 
@@ -119,6 +138,7 @@ export function meetProjectionWall(path: string, room: HTMLElement, wall: HTMLEl
     .map(({ x, y, w }) => [origin.left + x / w, origin.top + y / w]) :
     [[rect.left, rect.top], [rect.right, rect.top], [rect.right, rect.bottom], [rect.left, rect.bottom]];
   transfer.layer.dataset.arrived = "";
+  transfer.layer.setAttribute("aria-hidden", "true");
   transfer.matte.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: "ease-out", fill: "forwards" });
   const current = getComputedStyle(transfer.light);
   transfer.light.animate([

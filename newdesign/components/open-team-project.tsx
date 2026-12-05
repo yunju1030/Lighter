@@ -6,6 +6,7 @@ import { readProject, type SavedProject } from "../lib/import-project";
 import { restoreProjectView } from "../lib/project-storage";
 import type { TeamInspection, TeamProject } from "../lib/team-project";
 import { dismissHandoff } from "./entry/project-projection";
+import { ProjectWait } from "./entry/project-wait";
 import { TeamSurface } from "./team-entry";
 import { useSharedTeamEditing } from "./team-editing";
 import { TeamCommentProvider } from "./team-comments";
@@ -53,7 +54,7 @@ export function OpenTeamProject({ id }: { id: string }) {
       <button type="button" className="import-secondary" onClick={() => { setError(""); setRetry((value) => value + 1); }}>다시 시도</button>
     </div>
   </TeamSurface>;
-  if (!team) return <TeamSurface><p role="status">공유 프로젝트를 여는 중입니다.</p></TeamSurface>;
+  if (!team) return <ProjectWait message="팀 프로젝트를 여는 중이에요" />;
   return <TeamCommentProvider key={id} id={id}>
     <SharedWorkspace id={id} original={team.record} metadata={team.metadata} />
   </TeamCommentProvider>;
@@ -96,6 +97,6 @@ function SharedWorkspace({ id, original, metadata }: { id: string; original: Sav
     state: current?.review ? "done" : current?.error ? "failed" : "running",
     review: current?.review, error: current?.error, retry: () => setAttempt((n) => n + 1),
   } : undefined;
-  if (editing.version === "-1") return <TeamSurface><p role="status">공유 작업본을 불러오는 중입니다.</p></TeamSurface>;
+  if (editing.version === "-1") return <ProjectWait message="팀의 최신 작업본을 불러오고 있어요" />;
   return <Workspace record={original} team={metadata} teamEditing={editing} teamInspection={teamInspection} />;
 }

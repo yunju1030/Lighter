@@ -9,15 +9,60 @@
 .matte, .light { position: absolute; inset: 0; }
 .matte { background: radial-gradient(ellipse at 50% 35%, #f5f9fb, #e9f2f6); }
 .light { background: linear-gradient(168deg, #f6fdff, #e6f7fc 72%, #d1edf5); }
+.waitPage {
+  position: relative;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 50% 35%, #f5f9fb, #e9f2f6);
+}
 .receipt {
   position: absolute;
+  inset: 43% auto auto 50%;
   transform: translate(-50%, -50%);
-  color: #355770;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  color: #294b5b;
+  font-family: inherit;
   font-size: 15px;
   font-weight: 600;
-  opacity: 0;
+  line-height: 1.6;
+  letter-spacing: -.025em;
+  text-align: center;
+  word-break: keep-all;
 }
-.handoff[data-covered]:not([data-arrived]) .receipt { animation: receipt 160ms 380ms ease-out both; }
-@keyframes receipt { to { opacity: 1; } }
+.signal { display: block; position: relative; width: 88px; height: 74px; }
+.signal::before, .signal::after { content: ""; position: absolute; }
+.signal::before {
+  inset: 0 8px auto;
+  height: 59px;
+  background: url("/projection/loader-robot.webp") center / contain no-repeat;
+  transform-origin: 50% 78%;
+  animation: follow-light 3.8s ease-in-out infinite;
+}
+.signal::after {
+  inset: auto 10px 2px;
+  height: 3px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, #38aec6 0%, #81cdd9 32%, transparent 70%) center / 40% 100% no-repeat, #ccdee455;
+  animation: scan-track 3.8s ease-in-out infinite;
+}
+@keyframes follow-light {
+  0%, 100% { transform: translate(-2px, 0) rotate(-5deg); }
+  48% { transform: translate(2px, -3px) rotate(5deg); }
+  71% { transform: translate(1px, 1px) rotate(2deg); }
+  81% { transform: translate(0, -1px); }
+}
+@keyframes scan-track {
+  0%, 100% { background-position: 4% center; }
+  48% { background-position: 96% center; }
+}
+.handoff .receipt { opacity: 0; }
+.handoff[data-covered]:not([data-arrived]) .receipt, .waitPage .receipt { animation: receipt 180ms 280ms ease-out both; }
+@keyframes receipt { from { opacity: 0; } to { opacity: 1; } }
 .afterglow { position: absolute; height: 2px; background: #62d5e9; box-shadow: 0 -3px 12px #69d8ed99; }
 @media (max-width: 899px), (prefers-reduced-motion: reduce) { .handoff { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .signal::before, .signal::after, .waitPage .receipt { animation: none; }
+}
