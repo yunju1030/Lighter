@@ -96,7 +96,7 @@ export function ProjectEntry({ reason, team = false, entryLayout = false }: { re
       }
       await saveProject(record);
       retryImport.current = null;
-      router.push("/projects/" + project.id.slice(8));
+      enterProjection("/projects/" + project.id.slice(8), drop.current, "파일 읽기 완료", router.push);
     } catch (failure) {
       setError(`${stage} 단계에서 문제가 생겼어요. ${failure instanceof Error ? failure.message : ""}`);
       setStatus("");
@@ -168,7 +168,7 @@ export function ProjectEntry({ reason, team = false, entryLayout = false }: { re
       const message = personalImportMessage(analysis?.journeys.map(({ name }) => name) ?? []);
       const record: SavedProject = {
         project, blobs: draft.blobs, directories: draft.directories, analysis, lastScreen: screen.id,
-        openedAt: Date.now(), openScreenIds: project.screens.map(({ id }) => id), canvasView: { journeyIndex: null },
+        openedAt: Date.now(), openScreenIds: project.screens.map(({ id }) => id), canvasView: { journeyIndex: "summary" },
       };
       retryImport.current = { record, message, parent, checkpoint: { completed: new Map(), limitations: new Map() } };
       await finishPersonalImport();
