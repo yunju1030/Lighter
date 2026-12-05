@@ -2,8 +2,8 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useViewport } from "@xyflow/react";
-import { GitFork, Layers, ScanLine } from "lucide-react";
-import { useEntryRobots } from "./entry/entry-shell";
+import { ArrowRight, ChevronRight, FileCode2, GitFork, Layers, PanelLeft, RotateCw, ScanLine } from "lucide-react";
+import styles from "./review-rails.module.css";
 import { buildInspectionInput } from "../lib/inspection-input";
 import { adjudicatePersonalFlow, inspectCancellationControls, inspectJourneyConditions, inspectPersonalPages, type PersonalFinding, type PersonalImportReview, type PersonalResult } from "../lib/personal-inspection";
 import { buildPersonalFlowContext } from "../lib/personal-flow-context";
@@ -140,43 +140,101 @@ export function usePersonalInspection(record: SavedProject, index: number | null
   return { attempt: entries[identity], retry: run };
 }
 
-function StudioRobot() {
-  const root = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEntryRobots(root, canvas);
-  return <div className="studio-robot" ref={root} aria-hidden="true">
-    <span data-entry-robot="blue"><ScanLine size={24} /></span><canvas ref={canvas} />
-  </div>;
+function FindingEvidence({ item }: { item: PersonalFinding }) {
+  const audit = item.audit;
+  if (!audit) return null;
+  return <details className={styles.evidence}>
+    <summary>판정 근거와 출처</summary>
+    <p>{audit.rationale}</p>
+    <dl className={styles.metadata}>
+      <dt>공식 유형</dt><dd>{audit.typeId}</dd>
+      <dt>판정 기준</dt><dd>{audit.criterionVersion}</dd>
+      <dt>분석 방식</dt><dd>{audit.contributions.map((source) => source === "static" ? "정적 검사" : "AI").join(" + ")}</dd>
+    </dl>
+    {audit.evidence.map(({ file, line, text }, i) => <div className={styles.codeEvidence} key={i}>
+      <span>{file} · {line}행</span><code>{text}</code>
+    </div>)}
+    <dl className={styles.metadata}>
+      <dt>적용 기준</dt><dd>{audit.ruleIds.join(", ") || "없음"}</dd>
+      <dt>검색 사례</dt><dd>{audit.comparedCaseIds.join(", ") || "없음"}</dd>
+      <dt>인용 사례</dt><dd>{audit.citedCaseIds.join(", ") || "없음"}</dd>
+    </dl>
+  </details>;
 }
 
-export function PersonalDetails({ right, studio, team }: { right?: boolean; studio?: boolean; team?: boolean }) {
+function inspectionStatus(state: Attempt["state"] | undefined, limited: boolean) {
+  if (state === "running") return "검사 중";
+  if (state === "failed") return "검사 미완료";
+  if (state === "done") return limited ? "일부 확인 필요" : "검사 완료";
+  return "검사 전";
+}
+
+export function PersonalDetails({ right, studio, team, record, screen, attempt, limitations = [], retry }: {
+  right?: boolean; studio?: boolean; team?: boolean; record?: SavedProject; screen?: ScreenId;
+  attempt?: Attempt; limitations?: string[]; retry?: () => void;
+}) {
   const review = usePersonalReview();
   const item = review?.selected;
-  if (!item) return right ? <aside className={studio ? "rail-section studio-inspector studio-empty" : "rail-section"}>
-    {studio && <StudioRobot />}
-    <p>{studio ? "마커를 선택하면 검토 내용을 볼 수 있어요" : "마커 또는 발견 항목을 선택하세요."}</p>
-  </aside> : null;
-  if (right && !team) {
-    const revision = review.revisions?.get(item);
-    const reason = revision && "comparison" in revision ? revision.comparison.revision.reason : undefined;
-    return <aside className="rail-section"><h2>{reason ? "수정안" : "확인할 점"}</h2><p>{reason || item.check}</p></aside>;
+  if (!studio) {
+    if (!item) return right ? <aside className="rail-section"><p>마커 또는 발견 항목을 선택하세요.</p></aside> : null;
+    if (right) return <aside className="rail-section"><h2>확인할 점</h2><p>{item.check}</p></aside>;
+    return <section className="rail-section" aria-label="선택한 발견 설명"><h3>{item.title}</h3><p>{item.fact}</p>
+      {!!item.steps?.length && <ol>{item.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>}<FindingEvidence item={item} />
+    </section>;
   }
-  return <section className={team ? "rail-section team-finding-detail" : "rail-section"} aria-label="선택한 발견 설명">
-    {team && <span className={`studio-finding-symbol ${item.severity}`}>{item.severity === "red" ? "경고" : "주의"}</span>}
-    <h3 data-drawer-heading={team || undefined} tabIndex={team ? -1 : undefined}>{item.title}</h3><p>{item.fact}</p>
-    {team && <><h4>확인할 점</h4><p>{item.check}</p></>}
-    {item.steps && <ol>{item.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>}
-    {item.audit && <details>
-      <summary>판정 근거와 출처</summary>
-      <p>공식 유형 {item.audit.typeId} · {item.audit.criterionVersion}</p>
-      <p>{item.audit.contributions.map((source) => source === "static" ? "정적 검사" : "AI").join(" + ")}</p>
-      <p>{item.audit.rationale}</p>
-      <ul>{item.audit.evidence.map(({ file, line, text }, index) =>
-        <li key={index}>{file}:{line} <code>{text}</code></li>)}</ul>
-      <p>적용 기준 {item.audit.ruleIds.join(", ") || "없음"}</p>
-      <p>검색에서 전달한 사례 {item.audit.comparedCaseIds.join(", ") || "없음"}</p>
-      <p>판정에서 인용한 사례 {item.audit.citedCaseIds.join(", ") || "없음"}</p>
-    </details>}
+  if (!item) {
+    const page = record?.project.screens.find(({ id }) => id === screen);
+    const path = record?.analysis?.graph.screens.find(({ id }) => id === screen)?.path;
+    const all = review?.findings ?? [];
+    const pageItems = all.filter((finding) => finding.screen === screen);
+    const nextItems = pageItems.length ? pageItems : all.slice(0, 1);
+    const done = attempt?.state === "done";
+    const limited = limitations.length > 0;
+    const red = pageItems.filter(({ severity }) => severity === "red").length;
+    return <section className={styles.inspector} aria-label="페이지 검사 개요">
+      {page && <header className={styles.inspectorTitle}>
+        <p className={styles.kicker}><FileCode2 aria-hidden="true" size={14} /> 현재 페이지</p>
+        <h3>{page.title}</h3>{path && <p className={styles.filePath}>{path}</p>}
+      </header>}
+      <section className={styles.detailBlock}><h4>페이지 검사</h4>
+        <p className={styles.progress} role="status" data-state={limited && done ? "limited" : attempt?.state}>
+          {inspectionStatus(attempt?.state, limited)}</p>
+        {done && <dl className={styles.totals} aria-label="현재 페이지 심각도별 발견 수">
+          <div><dt><span data-tone="red" />경고</dt><dd>{red}</dd></div>
+          <div><dt><span data-tone="yellow" />주의</dt><dd>{pageItems.length - red}</dd></div>
+        </dl>}
+        {attempt?.state === "failed" && <><p>{attempt.error || "검사 결과를 불러오지 못했습니다."}</p>
+          {retry && <button type="button" className={styles.action} onClick={retry}><RotateCw size={14} />다시 검사</button>}</>}
+        {limited && done && <div className={styles.limits}>
+          <h5>확인이 필요한 이유</h5><p>{limitations[0]}</p>
+          {limitations.length > 1 && <details><summary>추가 사유 {limitations.length - 1}개</summary>
+            <ul>{limitations.slice(1).map((reason, i) => <li key={i}>{reason}</li>)}</ul>
+          </details>}
+        </div>}
+      </section>
+      {!!nextItems.length && review && <section className={styles.detailBlock}>
+        <h4>{pageItems.length ? "현재 페이지의 발견" : "이 범위의 발견"}</h4>
+        {nextItems.map((finding) => <button key={finding.id} type="button" className={styles.jump} onClick={() => review.pick(finding)}>
+          <span className={styles.severityMark} data-tone={finding.severity} aria-hidden="true">{finding.severity === "red" ? "!" : "?"}</span>
+          <span>{finding.title}</span><ArrowRight size={15} aria-hidden="true" />
+        </button>)}
+      </section>}
+    </section>;
+  }
+  return <section className={`${styles.inspector} ${team ? "team-finding-detail" : ""}`} aria-label="선택한 발견 설명">
+    <header className={styles.inspectorTitle}>
+      <span className={styles.severityLabel} data-tone={item.severity}>{item.severity === "red" ? "경고" : "주의"}</span>
+      <h3 data-drawer-heading tabIndex={-1}>{item.title}</h3>
+      {item.file && <p className={styles.filePath}><FileCode2 aria-hidden="true" size={13} />{item.file}</p>}
+    </header>
+    <section className={styles.detailBlock}><h4>발견 내용</h4><p>{item.fact}</p></section>
+    <section className={styles.detailBlock}><h4>확인할 점</h4><p>{item.check}</p>
+      {review.revisions && <FindingRevisionTrigger className={styles.action} item={item} controls={review.revisions}
+        select={() => review.pick(item)}><ScanLine size={15} aria-hidden="true" />수정안 비교<ArrowRight size={14} aria-hidden="true" /></FindingRevisionTrigger>}
+    </section>
+    {!!item.steps?.length && <section className={styles.detailBlock}><h4>검토 순서</h4>
+      <ol>{item.steps.map((step, index) => <li key={index}>{step}</li>)}</ol></section>}
+    <FindingEvidence item={item} />
   </section>;
 }
 
@@ -192,33 +250,51 @@ export function PersonalNavigation({ record, report, index, choose, screen, pick
   const decisions = (report?.decisions ?? []).filter((item) => index === null || item.index === index);
   const criterion = !record.project.figma && report && <p>{report.criterionVersion
     ? `판정 기준 ${report.criterionVersion}` : "이전 기준으로 저장된 결과"}</p>;
-  const criterionInAudit = detailsInPanel && decisions.length > 0;
   const steps = index === null ? record.project.screens.map(({ id, title }) => ({ screen: id, label: title })) : journeys[index]?.steps ?? [];
-  return <aside className="rail-content navigation" aria-label="프로젝트 흐름" inert={collapsed}>
-    <div className="rail-heading">{!record.project.figma && <GitFork size={16} aria-hidden="true" />}<h2>{record.project.figma ? "Figma 프레임" : "흐름 목록"}</h2></div>
-    <section className="rail-section studio-flows">
-      {!!journeys.length && <button className="nav-item studio-all-pages" type="button" aria-pressed={index === null} onClick={() => choose(null)}>
-        <Layers size={15} aria-hidden="true" /> 전체 페이지</button>}
-      {journeys.map(({ name }, i) => <button className="nav-item" key={i} type="button" aria-pressed={index === i}
-        onClick={() => choose(i)}>{i < 20 ? String.fromCodePoint(0x2460 + i) : `${i + 1}.`} {name}</button>)}
+  const paths = new Map(record.analysis?.graph.screens.map(({ id, path }) => [id, path]));
+  const zip = !record.project.figma;
+  const findingCount = review?.findings.length ?? 0;
+  return <aside className={`rail-content navigation ${zip ? styles.navigation : ""}`} aria-label="프로젝트 흐름" inert={collapsed}>
+    <header className={zip ? styles.navHeader : "rail-heading"}>
+      {zip && <PanelLeft size={16} aria-hidden="true" />}<h2>{zip ? "프로젝트 탐색" : "Figma 프레임"}</h2>
+    </header>
+    {journeys.length > 0 && <section className={zip ? styles.section : "rail-section studio-flows"} aria-label="흐름 목록">
+      {zip && <div className={styles.label}><h3>흐름 목록</h3><span>{journeys.length}</span></div>}
+      <div className={styles.scopeList}>
+        <button className={`${styles.row} nav-item studio-all-pages`} type="button" aria-pressed={index === null} onClick={() => choose(null)}>
+          <Layers size={15} aria-hidden="true" /><span>전체 페이지</span></button>
+        {journeys.map(({ name, steps }, i) => <button className={`${styles.row} nav-item`} key={i} type="button" aria-label={name}
+          aria-pressed={index === i} onClick={() => choose(i)}><GitFork size={14} aria-hidden="true" /><span>{name}</span>
+          <small className={styles.stepCount}>{steps.length}단계</small></button>)}
+      </div>
+    </section>}
+    <section className={zip ? styles.section : "rail-section studio-pages"} aria-label="페이지 목록">
+      {zip && <div className={styles.label}><h3>페이지</h3><span>{steps.length}</span></div>}
+      <ol className={`${styles.pageList} nav-list`}>{steps.map((step, i) => <li key={step.screen + i}>
+        <button className={`${styles.row} nav-item`} type="button" aria-current={screen === step.screen ? "step" : undefined}
+          aria-label={step.label} aria-description={zip ? paths.get(step.screen) : undefined} onClick={() => pickScreen(step.screen)}>
+          {zip && <FileCode2 size={15} aria-hidden="true" />}<span className={styles.pageLabel}>{step.label}
+            {zip && paths.get(step.screen) && <small>{paths.get(step.screen)}</small>}</span>
+        </button>
+      </li>)}</ol>
     </section>
-    <section className="rail-section studio-pages" aria-label="페이지 목록">
-      {!record.project.figma && <div className="section-label"><h3>페이지</h3><span>{steps.length}</span></div>}
-      <ol className="nav-list">{steps.map((step, i) => <li key={step.screen + i}><button className="nav-item" type="button"
-        aria-current={screen === step.screen ? "step" : undefined} onClick={() => pickScreen(step.screen)}>{step.label}</button></li>)}</ol>
-    </section>
-    <section className="rail-section" aria-label="검사 결과">
-      <h3>발견 항목</h3>
-      {!criterionInAudit && criterion}
-      {!record.project.figma && <p role="status">{attempt?.state === "running" ? "검사 중" : attempt?.state === "failed" ? "검사 미완료 · " + attempt.error
-        : attempt?.state === "done" ? `${limitations.length ? (attempt.findings.length ? "일부 확인 필요" : "확인 필요") : "검사 완료"} · 발견 ${attempt.findings.length}건` : "아직 검사하지 않음"}</p>}
-      {review?.findings.map((item) => {
-        const label = <><span className={`studio-finding-symbol ${item.severity}`} aria-hidden="true">{item.severity === "red" ? "!" : "?"}</span> {item.title}</>;
-        const props = { className: "nav-item studio-finding", "aria-pressed": review.selected?.id === item.id };
+    <section className={zip ? styles.section : "rail-section"} aria-label="검사 결과">
+      <div className={styles.label}><h3>발견 항목</h3>{(findingCount > 0 || attempt?.state === "done") && <span>{findingCount}</span>}</div>
+      {zip && (attempt?.state !== "done" || !findingCount || limitations.length > 0) && <p className={styles.progress} role="status" data-state={limitations.length && attempt?.state === "done" ? "limited" : attempt?.state}>
+        {inspectionStatus(attempt?.state, !!limitations.length)}</p>}
+      {attempt?.state === "failed" && <><p className={styles.note}>{attempt.error || "검사 결과를 불러오지 못했습니다."}</p>
+        <button className={styles.action} type="button" onClick={retry}><RotateCw size={14} />다시 검사</button></>}
+      {zip && !findingCount && attempt?.state === "done" && <p className={styles.note}>{limitations.length
+        ? "자동 판정된 경고·주의는 없습니다." : "이 범위에서 발견된 항목이 없습니다."}</p>}
+      <div className={styles.findings}>{review?.findings.map((item) => {
+        const label = <><span className={styles.severityMark} data-tone={item.severity} aria-hidden="true">{item.severity === "red" ? "!" : "?"}</span>
+          <span>{item.title}</span><ChevronRight className={styles.chevron} aria-hidden="true" size={13} /></>;
+        const props = { className: `${styles.row} nav-item studio-finding`, "aria-pressed": review.selected?.id === item.id };
         return review.revisions ? <FindingRevisionTrigger key={item.id} {...props} item={item} controls={review.revisions}
           select={() => review.pick(item)}>{label}</FindingRevisionTrigger> :
           <button type="button" key={item.id} {...props} onClick={() => review.pick(item)}>{label}</button>;
-      })}
+      })}</div>
+      <div className={styles.audit}>
       {!!navigation.length && <details>
         <summary>코드에서 확인한 해지 동선</summary>
         <ul>{navigation.map(({ file, action, destination, outcome, alternative, incomplete, evidence }, i) =>
@@ -239,7 +315,7 @@ export function PersonalNavigation({ record, report, index, choose, screen, pick
       </details>}
       {!!decisions.length && <details>
         <summary>자동 검사 판정 기록</summary>
-        {criterionInAudit && criterion}
+        {criterion}
         {decisions.map(({ index: scope, entries, initialCaseIds, comparedCaseIds, discardedObservations, coverage }) =>
           <div key={scope}>
             <strong>{journeys[scope]?.name ?? "개별 페이지 검사"} · {coverage === "limited" ? "근거 일부 확인" : "응답 검증 완료"}</strong>
@@ -251,9 +327,10 @@ export function PersonalNavigation({ record, report, index, choose, screen, pick
             </li>)}</ul>
           </div>)}
       </details>}
+      {!!criterion && !decisions.length && <details><summary>검사 기준</summary>{criterion}</details>}
+      </div>
       {record.project.figma?.status === "unavailable" && <p role="status">Figma 분석 결과를 받지 못했습니다.</p>}
-      {attempt?.state === "failed" && <button className="import-secondary" type="button" onClick={retry}>다시 검사</button>}
     </section>
-    {!detailsInPanel && <PersonalDetails />}
+    {!zip && !detailsInPanel && <PersonalDetails />}
   </aside>;
 }

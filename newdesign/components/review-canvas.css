@@ -1,0 +1,106 @@
+.personal-studio .canvas-surface .review-canvas {
+  container: review-canvas / inline-size;
+  background-color: #f1f4f5;
+  --xy-background-color: transparent;
+}
+
+.review-canvas .imported-frame {
+  background: #fff;
+  border-color: #cad3d8;
+  border-radius: 12px;
+  box-shadow: 0 2px 5px #2039470d, 0 10px 22px -12px #29455032;
+}
+
+.personal-studio .review-canvas .imported-frame.is-selected {
+  border-color: #318f91;
+  box-shadow: 0 0 0 2px #4fa7a52b, 0 10px 26px -12px #24585a3b;
+}
+.review-canvas .imported-frame.is-route-destination { border-color: var(--route-accent); }
+/* A preview can gain a one-line resource notice when its document finishes loading. */
+.review-canvas .preview-status[role="status"] { margin-bottom: calc(5px + 2 * var(--space-2) + 1.5em); }
+
+.review-canvas .imported-frame .frame-caption {
+  height: 42px;
+  justify-content: flex-start;
+  padding-inline: 11px;
+  gap: 7px;
+  color: #263a46;
+}
+
+.review-canvas .frame-caption > .frame-grip { color: #7b8c94; flex: none; }
+.review-canvas .frame-caption > :is(span, .stage-focus) {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 650;
+}
+.review-canvas .frame-caption > code {
+  flex: 0 1 auto;
+  max-width: 36%;
+  color: #556a74;
+  font: 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.review-canvas .frame-caption > .frame-comment-count { flex: none; }
+.review-canvas .frame-caption > .stage-focus { flex: 0 1 auto; max-width: 58%; }
+.review-canvas .stage-focus + :is(.frame-comment-count, code) { margin-inline-start: auto; }
+.review-canvas .is-selected .frame-grip { color: #257c7b; }
+.review-canvas .imported-frame .react-flow__handle {
+  box-sizing: border-box;
+  width: 6px;
+  height: 6px;
+  border: 1px solid white;
+  background: #84979d;
+}
+.review-canvas .imported-frame:is(.is-selected, .is-route-destination) .react-flow__handle { background: #277e80; }
+.review-canvas .react-flow__node:focus-visible { outline-color: #237e82; }
+
+.studio-dock-host .studio-view-tools {
+  display: inline-flex;
+  gap: 1px;
+  padding: 0;
+  min-height: 32px;
+  border: 0;
+  color: #2c414d;
+  background: transparent;
+  box-shadow: none;
+}
+.studio-view-tools output { min-width: 38px; color: #40545f; font-size: 12px; }
+.studio-dock-host .studio-view-tools .tool-divider { display: block; margin-inline: 5px; background: #d9e0e3; }
+.studio-view-tools .icon-button { width: 30px; height: 30px; color: #495f69; }
+.studio-view-tools .frame-view-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #334b55;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.studio-view-tools button:hover { color: #116768; background: #edf5f4; }
+.studio-view-tools button:focus-visible { outline: 2px solid #26797d; outline-offset: -2px; }
+.canvas-surface .review-canvas .react-flow__minimap {
+  width: 112px;
+  height: 72px;
+  border: 1px solid #c7d2d6;
+  border-radius: 10px;
+  box-shadow: 0 3px 12px #2a465510;
+  --xy-minimap-mask-background-color: #e1e9ebad;
+  --xy-minimap-mask-stroke-color: #77999c;
+}
+
+@container review-canvas (max-width: 650px) {
+  .review-canvas .react-flow__minimap { display: none; }
+}
+@container review-pane (max-width: 430px) {
+  .studio-view-tools .frame-view-button { padding-inline: 5px; }
+  .studio-view-tools .frame-view-button svg { display: none; }
+}

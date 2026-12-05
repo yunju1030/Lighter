@@ -151,14 +151,11 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
 export function TeamCommentMode() {
   const comments = useTeamComments();
   if (!comments) return null;
-  return <div className="team-comment-toolbar">
-    <button type="button" className="import-secondary team-comment-mode" aria-pressed={comments.mode}
+  return <button type="button" className="studio-tool team-comment-mode" aria-pressed={comments.mode}
+      title="댓글 모드" aria-label="댓글 모드"
       disabled={comments.connection === "denied"} onClick={comments.toggleMode}>
-      <MessageCircle size={15} aria-hidden="true" /> 댓글 모드
-    </button>
-    {comments.mode && <span role="status">프레임 안을 클릭해 댓글 위치를 정하세요.</span>}
-    {comments.connection !== "live" && <span role="status">{comments.connection === "denied" ? "댓글 연결을 열 수 없습니다." : "댓글 연결 중"}</span>}
-  </div>;
+      <MessageCircle size={15} aria-hidden="true" /><span>댓글 모드</span>
+    </button>;
 }
 
 function useCommentPopup(open: boolean, close: () => void) {
@@ -300,6 +297,8 @@ function CommentPin({ thread, frameId, position, open, comments }: {
   </>;
 }
 
+const commentTime = new Intl.DateTimeFormat("ko-KR", { dateStyle: "short", timeStyle: "short" });
+
 function CommentThreadBody({ thread, comments }: { thread: CommentThread; comments: CommentsContext }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -315,7 +314,15 @@ function CommentThreadBody({ thread, comments }: { thread: CommentThread; commen
       <button type="button" className="icon-button" aria-label="댓글 닫기" onClick={() => comments.show(null)}><X size={16} /></button>
     </div>
     <ol className="team-comment-messages">
-      {thread.messages.map((message) => <li key={message.id}><strong>{message.author}</strong><p>{message.body}</p></li>)}
+      {thread.messages.map((message) => {
+        const date = Date.parse(message.createdAt);
+        return <li key={message.id}>
+          <div className="team-message-author"><strong>{message.author}</strong>
+            {Number.isFinite(date) && <time dateTime={message.createdAt}>{commentTime.format(date)}</time>}
+          </div>
+          <p>{message.body}</p>
+        </li>;
+      })}
     </ol>
     {error && <p className="import-error" role="alert">{error}</p>}
     {!thread.resolved && <CommentInput label="답글 내용" action="답글 달기"

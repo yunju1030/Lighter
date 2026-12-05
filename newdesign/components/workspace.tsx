@@ -1,11 +1,12 @@
 "use client";
 
 import {
-  Check, ChevronDown, ChevronRight, FileCode2, GitFork, Layers2, PanelLeft, PanelRight, Zap,
+  Check, ChevronDown, ChevronRight, Download, FileCode2, FolderOpen, GitFork, Info, Layers2, PanelLeft, PanelRight, ScanSearch, Undo2, UserRound, UsersRound, Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { FigmaFindings, FigmaReviewPanel } from "./figma-review";
 import { ProjectImportLinks } from "./project-import-links";
+import { StudioInspectionStatus, StudioToolbar } from "./studio-toolbar";
 import "./personal-studio.css";
 import { PersonalDetails, PersonalNavigation, PersonalReviewProvider, usePersonalInspection } from "./personal-review";
 import { useFindingRevisions } from "./use-finding-revisions";
@@ -28,7 +29,6 @@ import { FlowInspection, type FlowInspectionState } from "./flow-inspection";
 import type { ReviewComparison } from "./review-revision-preview";
 import type { ReviewRevision } from "../lib/review-revision";
 import type { FlowInspectionResult } from "../lib/inspection-result";
-import { InspectionSummary } from "./inspection-summary";
 import { TeamCommentMode, useTeamComments } from "./team-comments";
 import { useTeamFrameLayout } from "./team-layout";
 import { TeamEditingControls, type TeamEditing } from "./team-editing";
@@ -86,16 +86,15 @@ function Navigation({ project, selection, pick, collapsed = false }: {
   );
 }
 
-function Review({ project, selection, evidence, flowInspection, collapsed = false, team = false }: {
-  project: Project; selection: NonNullable<Selection>; evidence?: React.ReactNode; flowInspection?: React.ReactNode; collapsed?: boolean; team?: boolean;
+function Review({ project, selection, evidence, flowInspection, origin, team }: {
+  project: Project; selection: NonNullable<Selection>; evidence?: React.ReactNode; flowInspection?: React.ReactNode; origin?: string; team: boolean;
 }) {
   const screen = project.screens.find(({ id }) => id === selection.screenId);
   const page = project.pages.find(({ id }) => id === screen?.pageId);
   const file = project.files.find(({ id }) => id === page?.entryFileId);
 
   return (
-    <aside className="rail-content review" aria-label="선택한 페이지 정보" inert={collapsed}>
-      <div className="rail-heading"><FileCode2 size={17} /><h2>페이지 정보</h2></div>
+    <aside className="rail-content review" aria-label="선택한 페이지 정보">
       <div className="review-body">
         <h3>{screen?.title}</h3>
         {file && (
@@ -105,7 +104,8 @@ function Review({ project, selection, evidence, flowInspection, collapsed = fals
           </section>
         )}
         {flowInspection}
-        {evidence ?? <InspectionSummary />}
+        {origin && <p className="studio-page-origin"><GitFork size={14} aria-hidden="true" />{origin}</p>}
+        {evidence}
       </div>
       <div className="rail-footer"><span className="status-dot" /> {team ? "팀 공유 프로젝트" : "이 브라우저에 저장된 프로젝트"}</div>
     </aside>
@@ -152,13 +152,12 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const attempt = currentInspection ? { state: currentInspection.state, error: currentInspection.error, findings }
     : importedReview ? { state: "done" as const, findings } : localInspection.attempt;
   const retryDetection = currentInspection?.retry ?? localInspection.retry;
-  const studioFindings = importedReview?.findings ?? findings;
-  const studioWarnings = studioFindings.filter(({ severity }) => severity === "red").length;
-  const studioNeedsReview = Boolean(importedReview?.limitations?.length || localInspection.attempt?.followUp?.length);
+  const studioWarnings = findings.filter(({ severity }) => severity === "red").length;
+  const scopeLimitations = [...new Set(importedReview ? importedReview.limitations
+    ?.filter((limit) => findingScope === null || findingScope === limit.index).flatMap((limit) => limit.items)
+    : localInspection.attempt?.followUp)];
   const [findingSelection, setFindingSelection] = useState<{ flow: number | null; id: string }>();
   const [reviewSection, setReviewSection] = useState<"finding" | "page">("finding");
-  const selectedFinding = findingSelection?.flow === findingScope
-    ? findings.find(({ id }) => id === findingSelection.id) : undefined;
   function pickFinding(item: PersonalFinding) {
     const outsideFlow = !!(item.screen && journey && layout && !layout[item.screen]);
     if (outsideFlow) changeJourneyView(null);
@@ -207,6 +206,8 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     screenId: project.screens.find(({ id }) => id === record.lastScreen)?.id
       ?? project.screens.find(({ pageId }) => pageId === project.entryPageId)!.id,
   });
+  const selectedFinding = findingSelection?.flow === findingScope
+    ? findings.find((item) => item.id === findingSelection.id && (!item.screen || item.screen === selection.screenId)) : undefined;
   const [frames, setFrames] = useState<OpenFrame[]>(() => {
     const valid = new Set(project.screens.map(({ id }) => id));
     return [...new Set([...(record.openScreenIds ?? []), selection.screenId])]
@@ -225,10 +226,11 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const lastViewport = useRef(initialViewport);
   const [canvasSaveIssue, setCanvasSaveIssue] = useState(false);
   const [links, setLinks] = useState<Partial<Record<ScreenId, string[]>>>({});
-  const [focusRequest, setFocusRequest] = useState<{ screenId?: ScreenId } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ screenId?: ScreenId; overview?: boolean } | null>(null);
   const [saveIssue, setSaveIssue] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [canvasBoundary, setCanvasBoundary] = useState<HTMLDivElement | null>(null);
+  const [canvasDock, setCanvasDock] = useState<HTMLDivElement | null>(null);
   const [comparison, setComparison] = useState<{ patch: CopyPatch; accepted: boolean } | null>(null);
   const compared = comparison?.patch === selection.patch ? comparison : null;
   const compareError = compared?.accepted === false
@@ -351,7 +353,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   function autoArrange() {
     if (!layout) return;
     placeFrames(layout);
-    setFocusRequest({});
+    setFocusRequest({ overview: true });
   }
 
   function closeElement() {
@@ -714,15 +716,25 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   }
 
   const rightCollapsed = !mobile && !rightOpen;
-  const rightPanel = personal ? <PersonalDetails right studio={zipStudio} /> :
-    project.figma ? <FigmaReviewPanel review={project.figma} teamId={project.id.slice(8)} /> :
+  const title = project.screens.find(({ id }) => id === selection.screenId)?.title ?? project.name;
+  function openInspectionResults() {
+    const first = selectedFinding ?? findings.find((item) => item.screen === selection.screenId) ?? findings[0];
+    if (first) pickFinding(first);
+    setReviewSection("finding");
+    if (mobile) setDrawer("review");
+    else review.current?.expand();
+  }
+  const rightPanel = !zipStudio ? personal ? <PersonalDetails right /> :
+    <FigmaReviewPanel review={project.figma!} teamId={project.id.slice(8)} /> :
     <div className="team-inspector" inert={rightCollapsed}>
       <div className="team-review-sections" role="group" aria-label="상세 검토 보기">
-        <button type="button" aria-pressed={reviewSection === "finding"} onClick={() => setReviewSection("finding")}>발견 상세</button>
-        <button type="button" aria-pressed={reviewSection === "page"} onClick={() => setReviewSection("page")}>페이지 정보</button>
+        <button type="button" aria-pressed={reviewSection === "finding"} onClick={() => setReviewSection("finding")}><ScanSearch size={15} aria-hidden="true" />발견 상세</button>
+        <button type="button" aria-pressed={reviewSection === "page"} onClick={() => setReviewSection("page")}><Info size={15} aria-hidden="true" />페이지 정보</button>
       </div>
-      {reviewSection === "finding" ? <PersonalDetails right studio team /> :
-        <Review project={project} selection={selection} evidence={evidence} flowInspection={flowInspection} team />}
+      {reviewSection === "finding" ? <PersonalDetails right studio team={!!team} record={record} screen={selection.screenId}
+        attempt={attempt} limitations={scopeLimitations} retry={() => void retryDetection()} /> :
+        <Review project={project} selection={selection} evidence={evidence} flowInspection={flowInspection} team={!!team}
+          origin={analysis ? analysis.status === "ai" ? "코드에서 확인 · AI 분류" : "코드에서 확인 · 기본 분류" : undefined} />}
     </div>;
 
   return (
@@ -735,7 +747,9 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
         {zipStudio ? <Link href="/start" className="brand studio-home" aria-label="Lighter · 시작 화면">
           <span className="brand-mark"><Zap size={17} fill="currentColor" aria-hidden="true" /></span><strong>Lighter</strong>
         </Link> : <div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div>}
-        <ChevronRight className="breadcrumb-arrow" size={15} />
+        <ChevronRight className="breadcrumb-arrow" size={15} aria-hidden="true" />
+        {zipStudio && <span className="studio-space">{team ? <UsersRound size={14} aria-hidden="true" /> : <UserRound size={14} aria-hidden="true" />}
+          {team ? "팀" : "개인"}</span>}
         {team && zipStudio ? <details className="team-project-menu" onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
         }} onKeyDown={(event) => {
@@ -747,27 +761,25 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
           <summary aria-label={project.name + " 프로젝트 작업"} title="프로젝트 작업">
             <span className="project-name">{project.name}</span><ChevronDown size={14} aria-hidden="true" />
           </summary>
-          <ProjectImportLinks project={project} team={team} />
+          <div className="studio-project-flyout">
+            <TeamProjectAccess member={team.member} code={team.code} />
+            <ProjectImportLinks project={project} team={team} />
+          </div>
         </details> : <span className="project-name">{project.name}</span>}
 
         <div className="top-actions">
           {personal && zipStudio && !!project.history.length && <div className="working-actions">
             {!!record.pendingReviewHistory?.length && <button type="button" className="import-secondary" disabled={editing}
               onClick={() => void editProject(() => syncHistory(record, "작업본 저장됨"), "이력 기록에 실패했습니다.")}>이력만 다시 기록</button>}
-            <button className="import-secondary" type="button" disabled={editing || !undoTarget} onClick={undo}>되돌리기</button>
-            <button className="import-secondary" type="button" disabled={editing} onClick={download}>수정본 ZIP 받기</button>
+            <button className="import-secondary" type="button" disabled={editing || !undoTarget} aria-label="되돌리기" title="되돌리기" onClick={undo}><Undo2 size={15} /></button>
+            <button className="import-secondary" type="button" disabled={editing} aria-label="수정본 ZIP 받기" title="수정본 ZIP 받기" onClick={download}><Download size={15} /><span>수정본 ZIP 받기</span></button>
           </div>}
-          {zipStudio && <div className="studio-status" role="status">
-            <strong>{attempt?.state === "done" ? studioNeedsReview ? "일부 확인 필요" : "검사 완료"
-              : attempt?.state === "running" ? "검사 중" : attempt?.state === "failed" ? "검사 미완료" : "검사 전"}</strong>
-            {attempt?.state === "done" && <>
-              <span className="studio-warning">경고 {studioWarnings}</span>
-              <span className="studio-caution">주의 {studioFindings.length - studioWarnings}</span>
-            </>}
-          </div>}
-          <Link className={zipStudio ? "sample-link studio-import" : "sample-link"}
+          {zipStudio && <StudioInspectionStatus state={attempt?.state} limited={scopeLimitations.length > 0}
+            warnings={studioWarnings} cautions={findings.length - studioWarnings} open={openInspectionResults} />}
+          <Link className={zipStudio ? "sample-link studio-import" : "sample-link"} aria-label={team ? "팀 프로젝트 목록" : zipStudio ? "프로젝트 목록" : "프로젝트 가져오기"}
             href={team ? "/teams" : zipStudio ? "/personal#personal-projects-title" : "/personal"}>
-            {team ? "팀 프로젝트 목록" : zipStudio ? "프로젝트 목록" : "프로젝트 가져오기"}
+            {zipStudio && <FolderOpen size={15} aria-hidden="true" />}
+            <span>{team ? "팀 프로젝트 목록" : zipStudio ? "프로젝트 목록" : "프로젝트 가져오기"}</span>
           </Link>
           <span className="tool-divider" />
           <button ref={navigationToggle} className="icon-button" type="button" onClick={() => togglePanel("navigation")}
@@ -779,7 +791,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
       {!zipStudio && <ProjectImportLinks project={project} team={team} />}
       <Group className="workspace-group" orientation="horizontal">
         {!mobile && [
-          <Panel key="navigation" id="navigation" panelRef={nav} defaultSize={zipStudio ? 228 : 252} minSize={208} maxSize={390}
+          <Panel key="navigation" id="navigation" panelRef={nav} defaultSize={zipStudio ? 230 : 252} minSize={208} maxSize={390}
             collapsible groupResizeBehavior="preserve-pixel-size" onResize={({ inPixels }) => setLeftOpen(inPixels > 0)}>
             {navigationPanel(false)}
           </Panel>,
@@ -787,35 +799,34 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
         ]}
         <Panel key="canvas" id="journey" minSize={mobile ? 0 : 360}>
           <main className="canvas-layout">
-            <header className="canvas-header">
-              <div><span className="canvas-kicker"><GitFork size={15} /> 프로젝트 미리보기</span><h1>{project.screens.find(({ id }) => id === selection.screenId)?.title}</h1></div>
-              <div className="canvas-actions">
-                {!project.figma && <button type="button" className="import-secondary journey-summary-link" onClick={showSummary}>동선 요약</button>}
-                {team && !project.figma && <TeamCommentMode />}
-                {!personal && !project.figma && (teamEditing ? <TeamEditingControls editing={teamEditing} undo={undo} undoDisabled={editing || !undoTarget} /> : <div className="preview-mode" role="group" aria-label="미리보기 모드">
-                  <button type="button" aria-pressed={!selectionMode} onClick={() => {
-                    setSelectionMode(false);
-                    closeElement();
-                  }}>동작 모드</button>
-                  <button type="button" aria-pressed={selectionMode} onClick={() => setSelectionMode(true)}>선택 모드</button>
-                </div>)}
-                <span className="screen-count">열린 화면 {visibleFrames.length}개</span>
-              </div>
-            </header>
-            {analysis && <div className="journey-toolbar">
-                {!showFindingPanels && <div className="journey-tabs" role="group" aria-label="사용자 흐름">
+            {zipStudio ? <StudioToolbar title={title} scope={journey?.name} frameCount={visibleFrames.length}
+              summary={showSummary} arrange={layout && visibleFrames.length > 1 ? autoArrange : undefined}
+              inspect={team && journey ? () => void inspectFlow() : undefined} inspecting={inspectionAttempt?.status === "running"}>
+              {team && <div className="studio-tool-group studio-collab" role="group" aria-label="팀 협업">
+                <TeamCommentMode />
+                {teamEditing ? <TeamEditingControls editing={teamEditing} undo={undo} undoDisabled={editing || !undoTarget} /> :
+                  <div className="preview-mode" role="group" aria-label="미리보기 모드">
+                    <button type="button" aria-pressed={!selectionMode} onClick={() => { setSelectionMode(false); closeElement(); }}>동작 모드</button>
+                    <button type="button" aria-pressed={selectionMode} onClick={() => setSelectionMode(true)}>선택 모드</button>
+                  </div>}
+              </div>}
+            </StudioToolbar> : <header className="canvas-header">
+              <div><span className="canvas-kicker"><GitFork size={15} /> 프로젝트 미리보기</span><h1>{title}</h1></div>
+              <span className="screen-count">열린 화면 {visibleFrames.length}개</span>
+            </header>}
+            {!zipStudio && analysis && <div className="journey-toolbar">
+              {!showFindingPanels && <div className="journey-tabs" role="group" aria-label="사용자 흐름">
                 {analysis.journeys.map((item, index) => <button key={index} type="button" aria-pressed={index === journeyIndex}
                   onClick={() => showJourney(index)}>{item.name}</button>)}
                 <button type="button" aria-pressed={journeyIndex === null} onClick={() => showJourney(null)}>전체 페이지</button>
                 </div>}
               <span className="journey-origin">{analysis.status === "ai" ? "코드에서 확인 · AI 분류" : "코드에서 확인 · 기본 분류"}</span>
               <button type="button" className="import-secondary" onClick={autoArrange}>자동 정렬</button>
-              {!personal && journey && <button type="button" className="import-primary flow-inspect-action"
-                disabled={inspectionAttempt?.status === "running"} onClick={() => void inspectFlow()}>이 흐름 검사</button>}
             </div>}
             <div className="canvas-surface" ref={setCanvasBoundary}>
               <JourneyCanvas record={record} frames={visibleFrames} selectedId={selection.screenId} focusRequest={focusRequest}
-                initialViewport={initialViewport} previewMove={comments?.layout.publish} move={placeFrames}
+                initialViewport={initialViewport} dockHost={zipStudio ? canvasDock : undefined}
+                previewMove={comments?.layout.publish} move={placeFrames}
                 saveViewport={persistViewport} codeLinks={codeLinks} stageLabels={stageLabels} openEvidence={openEvidence}
                 reviewItems={personal ? undefined : reviewItems} openFrameReview={openFrameReview}
                 reviewComparison={revision?.status === "ready" && revision.flow === journeyIndex ? revision : undefined}
@@ -848,14 +859,18 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
             <footer className="canvas-footer"><span role="status">
               {appliedCopy ? <span className="canvas-save-receipt"><Check size={14} aria-hidden="true" /> 작업 사본에 저장됨
                 <span title={appliedCopy}>{appliedCopy.length > 45 ? `${appliedCopy.slice(0, 45)}…` : appliedCopy}</span>
-              </span> : editing ? "작업 처리 중…" : sharedLayout.error || compareError || editStatus || (record.pendingReviewHistory?.length ? "작업본 저장됨 · 이력 기록 실패" : "") || (canvasSaveIssue
-                ? "캔버스 배치를 저장하지 못했습니다." : saveIssue ? "열린 화면과 선택을 저장하지 못했습니다." : "격리된 정적 미리보기")}
-            </span><CanvasHint /></footer>
+              </span> : editing ? "작업 처리 중…" : sharedLayout.error || compareError || teamEditing?.status ||
+                (record.pendingReviewHistory?.length ? "작업본 저장됨 · 이력 기록 실패" : "") || (canvasSaveIssue ? "캔버스 배치를 저장하지 못했습니다." :
+                saveIssue ? "열린 화면과 선택을 저장하지 못했습니다." : comments?.connection === "denied" ? "팀 연결을 열 수 없습니다." :
+                comments?.connection === "connecting" ? "팀에 연결 중…" : teamEditing && !teamEditing.ready ? "공유 작업본 동기화 중" :
+                comments?.mode ? "페이지에서 댓글을 남길 위치를 선택하세요." : editStatus ||
+                (teamEditing?.editorName ? teamEditing.editorName + "님이 편집 중" : team && zipStudio ? "팀 캔버스 연결됨" : "격리된 정적 미리보기"))}
+            </span>{zipStudio && <div ref={setCanvasDock} className="studio-dock-host" />}<CanvasHint /></footer>
           </main>
         </Panel>
         {!mobile && [
           <Separator key="right-separator" className="panel-separator" aria-label="상세 검토 패널 크기 조절" />,
-          <Panel key="review" id="review" panelRef={review} defaultSize={zipStudio ? 248 : 300} minSize={zipStudio ? 216 : 252} maxSize={425}
+          <Panel key="review" id="review" panelRef={review} defaultSize={zipStudio ? 272 : 300} minSize={zipStudio ? 232 : 252} maxSize={425}
             collapsible groupResizeBehavior="preserve-pixel-size" onResize={({ inPixels }) => setRightOpen(inPixels > 0)}>
             {rightPanel}
           </Panel>,
