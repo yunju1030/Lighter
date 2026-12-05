@@ -19,7 +19,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (!initial) return teamJson(denied, 404);
     if (request.nextUrl.searchParams.get("stream") !== "1") return teamJson(initial);
     const cursorId = request.nextUrl.searchParams.get("cursor");
-    const session = teamSessionHash(request);
+    const session = await teamSessionHash(request);
     const control = new AbortController();
     const rotation = AbortSignal.timeout(25_000);
     const deadline = AbortSignal.any([request.signal, control.signal, rotation]);
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = teamSessionHash(request);
+  const session = await teamSessionHash(request);
   if (!session || !teamWriteAllowed(request) || !idPattern.test(id)) return teamJson(denied, 403);
   const input = await boundedJson(request, 768);
   if (!input || typeof input !== "object" || !("id" in input) || typeof input.id !== "string" ||

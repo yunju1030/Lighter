@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowDown, ArrowRight, Zap } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { nextRoute, type DesktopAction, type DesktopRoute } from "./desktop-screen";
 import { CrtExplorer } from "./crt-explorer";
@@ -35,10 +35,14 @@ export function Intro({ signedIn = false }: { signedIn?: boolean }) {
     });
   }
 
-  function dispatch(action: DesktopAction) {
+  const dispatch = useCallback((action: DesktopAction) => {
     if (action === "start") scene.current?.launch();
-    else setRoute((previous) => nextRoute(previous, action));
-  }
+    else if (action === "open") {
+      if (navigating.current) return;
+      navigating.current = true;
+      router.push("/library");
+    } else setRoute((previous) => nextRoute(previous, action));
+  }, [router]);
 
   useEffect(() => { scene.current?.setExplorer(route); }, [route]);
 
@@ -65,10 +69,7 @@ export function Intro({ signedIn = false }: { signedIn?: boolean }) {
         if (navigating.current) return;
         navigating.current = true;
         router.push(startPath);
-      }, (action) => {
-        if (action === "start") scene.current?.launch();
-        else setRoute((previous) => nextRoute(previous, action));
-      });
+      }, dispatch);
       watchScroll();
     }).catch(() => { if (active) setPhase("fallback"); });
     return () => {
@@ -78,7 +79,7 @@ export function Intro({ signedIn = false }: { signedIn?: boolean }) {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [router]);
+  }, [dispatch, router]);
   const explorerOpen = route !== null;
   const ready = phase === "ready" || phase === "fallback";
   const entrance = phase === "loading" || phase === "idle";
@@ -117,6 +118,7 @@ export function Intro({ signedIn = false }: { signedIn?: boolean }) {
             <CrtExplorer route={route} onAction={dispatch} onFocusItem={(action) => scene.current?.focusDesktop(action)} />
           </div>}
         </div>
+        {phase === "fallback" && <Link className={styles.libraryFallback} href="/library">실제 사례</Link>}
         <span className={styles.srOnly} role="status">
           {phase === "scanning" ? "로봇이 모니터를 스캔하고 있습니다." : ready && !explorerOpen ? "프로젝트 시작 버튼을 사용할 수 있습니다." : ""}
         </span>

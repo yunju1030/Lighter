@@ -98,6 +98,20 @@
 .start:hover { background: var(--intro-blue-hover); }
 .start:focus-visible { outline-color: #12467e; outline-offset: 3px; }
 
+.libraryFallback {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - 72px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  border: 1px solid #d3e3f0;
+  border-radius: 8px;
+  background: #e9f1fc;
+  color: #24497d;
+  text-decoration: none;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

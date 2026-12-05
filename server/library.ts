@@ -1,10 +1,11 @@
-﻿import { readFile } from "node:fs/promises";
+﻿import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 
 export type Pattern = { id: string; title: string; question: string; body: string };
 export type Category = { name: string; patterns: Pattern[] };
 
-export async function libraryContent() {
-  const source = (await readFile("Lighter-library.md", "utf8")).replace(/\r\n/g, "\n");
+export async function libraryContent(base = ".") {
+  const source = (await readFile(join(base, "Lighter-library.md"), "utf8")).replace(/\r\n/g, "\n");
   const sections = [...source.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)];
   const categories: Category[] = sections.filter((section) => section[1].endsWith("형")).map(([, name, content]) => ({
     name,

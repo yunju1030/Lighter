@@ -23,6 +23,29 @@ export function runPreview(scripts: string[], channel: string, elementSelector: 
   let request = 0;
   let lastRect = "";
   let nextId = 2 ** 32;
+  let reviewOffsets: number[] = [];
+  function reportReviewOffsets() {
+    if (!reviewOffsets.length) return;
+    const points = reviewOffsets.flatMap((offset) => {
+      const target = document.querySelector(`[data-lighter-offset="${offset}"]`);
+      if (!target) return [];
+      const rect = target.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth) return [];
+      return [{ offset, x: Math.max(0, Math.min(innerWidth - 13, rect.right)), y: Math.max(13, rect.top) }];
+    });
+    parent.postMessage({ channel, type: "personal-review-points", points }, "*");
+  }
+  document.addEventListener("scroll", reportReviewOffsets, true);
+  window.addEventListener("resize", reportReviewOffsets);
+  window.addEventListener("message", (event) => {
+    if (event.source !== parent || event.data?.channel !== channel || event.data?.type !== "personal-review-offsets") return;
+    const offsets = event.data.offsets;
+    if (!Array.isArray(offsets) || offsets.length > 200 || !offsets.every((offset) => Number.isSafeInteger(offset) && offset >= 0)) return;
+    const selected = event.data.selectedOffset ?? (!reviewOffsets.length ? offsets[0] : undefined);
+    reviewOffsets = offsets;
+    if (offsets.includes(selected)) document.querySelector(`[data-lighter-offset="${selected}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    reportReviewOffsets();
+  });
   const ids = new WeakMap<HTMLElement, number>();
   const tabStops = new Map<HTMLElement, string | null>();
 

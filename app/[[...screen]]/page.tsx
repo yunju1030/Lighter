@@ -1,6 +1,7 @@
 ﻿import { libraryContent } from "../../server/library";
 import { notFound, redirect } from "next/navigation";
 import { LibraryDetail, LibraryHome } from "../library";
+import { StitchHeader } from "../stitch-templates";
 import { libraryFolders, libraryPatterns } from "../library-content";
 import { Home, NewProject, Project, Studio, Workspace } from "../screens";
 import { workHref } from "../website/archive";
@@ -94,7 +95,7 @@ export default async function Page({ params, searchParams }: {
     }
   }
   if (area === "library" && screen.length <= 2) {
-    if (!id) return <LibraryHome />;
+    if (!id) return <LibraryHome header={<StitchHeader />} />;
     const folder = libraryFolders.find((folder) => folder.slug === id);
     const selected = folder ? libraryPatterns.find((pattern) => pattern.group === folder.name) : libraryPatterns.find((pattern) => pattern.routeId === id);
     if (!selected) notFound();
@@ -153,7 +154,7 @@ export default async function Page({ params, searchParams }: {
       context.set("from","image"); context.set("project",project); context.set("work",work);
       settings.forEach((value,key) => context.set(key,value));
     }
-    return <LibraryDetail selected={selected} back={back} context={context.toString()} />;
+    return <LibraryDetail selected={selected} back={back} context={context.toString()} header={<StitchHeader />} />;
   }
   notFound();
 }

@@ -1,0 +1,11 @@
+.frame { position: relative; line-height: 0; background: white; }
+.frame img { display: block; width: 100%; height: auto; }
+.marker { position: absolute; transform: translate(-50%, -50%); width: 27px; height: 27px; border: 2px solid white; border-radius: 50%; color: white; background: #15477f; cursor: pointer; }
+.marker[aria-pressed="true"] { background: #8d3b10; outline: 3px solid #ffc587; z-index: 1; }
+.review { display: grid; gap: 12px; max-height: 100%; overflow-y: auto; padding: 16px; }
+.review textarea { width: 100%; margin-top: 6px; padding: 8px; border: 1px solid #b7c7dc; border-radius: 8px; font: inherit; }
+.review ol { padding-left: 0; list-style: none; }
+.findings button { padding: 7px 9px; border: 0; background: #edf3fa; color: #184879; border-radius: 6px; text-align: left; cursor: pointer; }
+.findings button[aria-pressed="true"] { color: white; background: #184879; }
+.detail { padding: 10px; border-radius: 8px; background: #f4f7fb; overflow-wrap: anywhere; }
+.detail blockquote { margin: 7px 0; }

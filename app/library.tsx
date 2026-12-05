@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ArrowLeft, Check, X } from "lucide-react";
-import { StitchHeader } from "./stitch-templates";
+import type { ReactNode } from "react";
 import { libraryFolders, libraryPatterns, librarySources, type LibraryPattern } from "./library-content";
 import { LibraryPicker } from "./library-picker";
 import "./library.css";
 
-export function LibraryHome() {
-  return <div className="stitch"><StitchHeader />
+export function LibraryHome({ header }: { header?: ReactNode }) {
+  return <div className="stitch">{header}
     <main className="pattern-library">
       <div className="pattern-wrap">
         <h1 className="pattern-heading">다크패턴 라이브러리</h1>
@@ -52,14 +52,14 @@ function PatternScene({ asset }: { asset: LibraryPattern["assets"]["case"] }) {
   </figure>;
 }
 
-export function LibraryDetail({ selected, back, context }: {
-  selected: LibraryPattern; back?: string; context: string;
+export function LibraryDetail({ selected, back, context, header }: {
+  selected: LibraryPattern; back?: string; context: string; header?: ReactNode;
 }) {
   const siblings = libraryPatterns.filter((pattern) => pattern.group === selected.group);
   const { good, bad } = selected.assets;
   const needsPhoneMask = selected.id === "renewal" || selected.id === "drip";
   const suffix = context ? "?" + context : "";
-  return <div className="stitch"><StitchHeader />
+  return <div className="stitch">{header}
     <main className="pattern-library">
       <div className="pattern-wrap">
         <div className="pattern-detail-navigation">

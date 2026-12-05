@@ -156,3 +156,33 @@ Neon SQL Editor에서 `lib/server/team-editing-schema.sql`을 실행합니다. �
 ### 팀원 커서
 
 팀원 커서는 댓글 SSE로 함께 전달합니다. 빈 캔버스에서는 캔버스 좌표를, 미리보기 안에서는 프레임 ID와 문서 좌표를 사용합니다. 커서 상태는 Next.js Node 프로세스의 메모리에만 머무르므로 같은 프로젝트의 SSE와 커서 갱신 요청을 같은 프로세스로 보내야 합니다. 댓글과 작업본은 기존대로 Neon에서 동기화됩니다.
+## 통합 워크스페이스 로컬 설정
+
+저장소 루트와 `newdesign/`에서 각각 `npm ci`를 실행한 뒤, `newdesign/`에서 `npm run dev -- --hostname 127.0.0.1 --port 3100`으로 실행합니다. 루트 앱은 기존 Figma API 및 검토 규칙을 제공하고, 로봇 앱이 사용자 화면을 제공합니다.
+
+격리된 로컬 PostgreSQL에 루트의 `migrations/001_account.sql`, `migrations/008_password_accounts.sql`과 `newdesign/lib/server/`의 `team-schema.sql`, `team-comment-schema.sql`, `team-editing-schema.sql`, `figma-schema.sql`, `review-history-schema.sql`을 이 순서로 적용합니다. 기존 로컬 팀 DB에서는 갱신된 `team-schema.sql`을 다시 적용하면 하위 검토 작업을 저장할 수 있습니다. 연결 정보와 인증 설정은 `newdesign/.env.example`을 참고해 로컬 환경 파일에 넣습니다.
+
+Google 로그인은 Lighter 계정용이며, 로컬 Google 콜백은 `http://127.0.0.1:3100/api/auth/callback/google`입니다. Figma는 별도의 OAuth 앱과 HTTPS 콜백 `/api/figma/callback`이 필요합니다. 로컬 중계가 필요하면 기존 `scripts/figma-callback-relay.mjs`를 사용해 이 로봇 앱의 포트로 전달합니다. Figma 프레임 분석에는 OpenRouter 설정이 필요합니다. 분석 서비스에 연결되지 않아도 프레임을 저장해 수동으로 검토할 수 있습니다.
+# 개인 ZIP 판정 기준과 검증
+
+`personal-zip-2026-12-05-v2`는 팀 엑셀의 정의·사례를 그대로 보존하고, 실제 ZIP에는 별도 판정기준표의 적용·확인·예외 조건을 함께 사용한다. 라이브러리 문구는 용어와 설명을 연결한다. 아래 표의 SQLite 열은 기존 상세 규칙이며 공란은 기존 상세 규칙이 없다는 뜻이다. 공란인 유형도 공식 판정기준표를 모델 입력에 포함한다.
+
+| 엑셀 ID / 앱 ID | 기존 SQLite 상세 규칙 | 엑셀·라이브러리 설명을 적용할 때 확인할 조건 |
+| --- | --- | --- |
+| 1.1 / renewal | | 실제 갱신과 사전 고지·동의 확인. 체험 문구만으로는 불충분 |
+| 1.2 / drip | | 필수 비용과 최초 고지 시점 비교. 결제 화면의 수수료 문구만으로는 불충분. 정적 ID `2` |
+| 2.1 / preselect | | 조작 전에 선택돼 있었는지, 유료 선택의 해제가 가능한지 확인. 정적 ID `3` |
+| 2.2 / hierarchy | `choice_hierarchy` | 버튼의 위계 차이와 선택을 바꿀 정도의 시각적 불균형 구분 |
+| 2.3 / discount | | 표시된 타이머와 실제 가격·할인 종료 조건 구분 |
+| 2.4 / reviews | | 별점 표시와 조작·선별 노출 구분 |
+| 2.5 / bait | | 가격·상품 변경과 실제 구매 가능성 및 전환 조건 확인 |
+| 2.6 / ad | | 광고 여부와 광고라는 사실의 식별 가능성 확인 |
+| 2.7 / trick | | 질문 문구와 클릭의 실제 결과 비교 |
+| 3.1 / cancel | `cancel_channel`, `cancel_friction`, `cancel_discoverability` | 설문 존재와 건너뛰기 불가 구분. 가입과 해지 단계, 입력 필요성 비교 |
+| 3.2 / hidden | `withdrawal_disclosure`, `withdrawal_misstatement` | 개별 화면의 문구와 전체 흐름의 구체적 고지 구분 |
+| 3.3 / compare | | 가격 비교에 필요한 단위·조건의 동일성 확인 |
+| 4.1 / repeat | `repeated_interference` | 이전 거절이 있었는지, 재노출 시점과 예외 확인 |
+
+엑셀 위치가 저장소 옆일 때 `python scripts/import-pattern-workbook.py ../../Lighter-pattern-dataset.xlsx`로 가져온다. 첫 시트와 사례 셀 위치, 메모의 출처, 워크북 해시는 생성 데이터에 남는다. 앱의 개인 ZIP 검사 API가 버전 변경을 감지할 때에만 개인 근거 테이블을 다시 채운다. 기존 출처 DB의 연결 테이블은 유지한다. 정적 규칙과 검색 비교를 실행하려면 `node --experimental-strip-types --test scripts/personal-review.test.mts`를 사용한다.
+
+후속 설계에서 논문·가이드 문단을 문서 버전, 쪽수, 유형 ID와 함께 보조 근거로 색인한다. 사용자 사례는 동의 범위를 기록하고 비식별 처리한 뒤 별도 검토 테이블에 저장한다. 중복 확인, 정정, 팀 승인 이력을 거쳐 승인된 버전만 검색에 추가한다. 보조 근거의 개정과 공식 정의·색상 기준 개정을 각기 버전으로 관리하며 검사마다 사용한 버전을 기록한다.

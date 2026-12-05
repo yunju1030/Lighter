@@ -40,7 +40,7 @@ export function unseal(text: string, binding: string, key = config().key) {
 }
 
 type Token = { access_token: string; refresh_token?: string; user_id_string?: string; expires_in: number };
-async function exchange(path: "/v1/oauth/token"|"/v1/oauth/refresh", params: URLSearchParams): Promise<Token> {
+export async function exchange(path: "/v1/oauth/token"|"/v1/oauth/refresh", params: URLSearchParams): Promise<Token> {
   const {client,secret} = config();
   const response = await fetch(api+path,{ method:"POST", redirect:"error", cache:"no-store", signal:AbortSignal.timeout(12_000),
     headers:{ Authorization:"Basic "+Buffer.from(client+":"+secret).toString("base64"), "Content-Type":"application/x-www-form-urlencoded" },body:params });

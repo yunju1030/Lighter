@@ -25,7 +25,7 @@ export function readCommentMutation(input: unknown): CommentMutation | null {
 type CommentRead = { displayName: string; revision: string; threads: CommentThread[] | null; editing: TeamEditingState };
 
 export async function readTeamComments(request: NextRequest, teamId: string, known?: string, signal = request.signal): Promise<CommentRead | null> {
-  const token = teamSessionHash(request);
+  const token = await teamSessionHash(request);
   if (!token) return null;
   const sql = configuredNeon(signal);
   const [row] = await sql`
@@ -45,7 +45,7 @@ export async function readTeamComments(request: NextRequest, teamId: string, kno
           )) ORDER BY t.created_at, t.id), '[]'::jsonb)
         FROM lighter_comment_threads t WHERE t.team_id = p.id
       ) END AS threads
-    FROM lighter_team_projects p JOIN lighter_team_members m ON p.id = m.team_id
+    FROM lighter_team_projects p JOIN lighter_team_members m ON COALESCE(p.parent_id,p.id) = m.team_id
     JOIN lighter_team_sessions s ON s.id = m.session_id
     LEFT JOIN lighter_team_members editor ON editor.id = p.editor_member_id
     WHERE p.id = ${teamId}::uuid AND s.token_hash = ${token} AND s.expires_at > now()`;
@@ -54,12 +54,13 @@ export async function readTeamComments(request: NextRequest, teamId: string, kno
 }
 
 export async function writeTeamComment(request: NextRequest, teamId: string, command: CommentMutation) {
-  const token = teamSessionHash(request);
+  const token = await teamSessionHash(request);
   if (!token) return "denied";
   const sql = configuredNeon(request.signal);
-  const membership = sql`SELECT m.id, m.team_id FROM lighter_team_members m
+  const membership = sql`SELECT m.id, p.id AS team_id FROM lighter_team_members m
     JOIN lighter_team_sessions s ON s.id = m.session_id
-    WHERE m.team_id = ${teamId}::uuid AND s.token_hash = ${token} AND s.expires_at > now()`;
+    JOIN lighter_team_projects p ON m.team_id = COALESCE(p.parent_id,p.id)
+    WHERE p.id = ${teamId}::uuid AND s.token_hash = ${token} AND s.expires_at > now()`;
 
   if (command.kind === "create") {
     const [row] = await sql`WITH member AS (${membership}),

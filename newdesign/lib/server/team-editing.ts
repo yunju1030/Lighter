@@ -44,12 +44,13 @@ const lockLost = "편집권이 만료되었거나 다른 팀원이 편집 중입
 const stale = "공유 작업본이 바뀌었습니다. 최신 버전에서 다시 시도해 주세요.";
 
 export async function teamEditingCommand(request: NextRequest, id: string, command: TeamEditCommand) {
-  const hash = teamSessionHash(request);
+  const hash = await teamSessionHash(request);
   if (!hash) throw new TeamEditError("팀 편집에 접근할 수 없습니다.", 404);
   const sql = configuredNeon(request.signal);
   const member = sql`SELECT m.id, m.display_name FROM lighter_team_members m
     JOIN lighter_team_sessions s ON m.session_id = s.id
-    WHERE m.team_id = ${id}::uuid AND s.token_hash = ${hash} AND s.expires_at > now()`;
+    JOIN lighter_team_projects p ON m.team_id = COALESCE(p.parent_id,p.id)
+    WHERE p.id = ${id}::uuid AND s.token_hash = ${hash} AND s.expires_at > now()`;
   const verifyMember = async () => {
     if (!(await member).length) throw new TeamEditError("팀 편집에 접근할 수 없습니다.", 404);
   };
@@ -158,7 +159,7 @@ export async function teamEditingCommand(request: NextRequest, id: string, comma
 }
 
 export async function readTeamWorktree(request: NextRequest, id: string): Promise<TeamWorktree | null> {
-  const hash = teamSessionHash(request);
+  const hash = await teamSessionHash(request);
   if (!hash) return null;
   const sql = configuredNeon(request.signal);
   const [row] = await sql`SELECT p.work_version::text AS version, p.snapshot->'project' AS project, COALESCE((
@@ -167,7 +168,7 @@ export async function readTeamWorktree(request: NextRequest, id: string): Promis
       JOIN jsonb_array_elements(p.snapshot->'project'->'versions') v ON v->>'id' = f->>'workingVersionId'
       JOIN lighter_team_version_blobs b ON b.team_id = p.id AND b.bytes_ref = v->>'bytesRef'
     ), '{}'::jsonb) AS files
-    FROM lighter_team_projects p JOIN lighter_team_members m ON m.team_id = p.id
+    FROM lighter_team_projects p JOIN lighter_team_members m ON m.team_id = COALESCE(p.parent_id,p.id)
     JOIN lighter_team_sessions s ON s.id = m.session_id
     WHERE p.id = ${id}::uuid AND s.token_hash = ${hash} AND s.expires_at > now()`;
   return row ? { version: row.version, project: row.project, files: row.files } : null;

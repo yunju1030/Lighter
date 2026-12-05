@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { analyzeProject } from "../../../lib/analyze-project";
 import { hasControl, privatePath, readProject, zipLimit } from "../../../lib/import-project";
 import { groupJourneys } from "../../../lib/server/journey-ai";
-import { createTeam, listTeams, teamJson, teamWriteAllowed } from "../../../lib/server/team-projects";
+import { createTeam, createTeamReview, getTeamProject, idPattern, listTeams, teamJson, teamWriteAllowed } from "../../../lib/server/team-projects";
 import { displayNameError } from "../../../lib/team-project";
 
 export const runtime = "nodejs";
@@ -36,8 +36,12 @@ export async function POST(request: NextRequest) {
   const input = await readUpload(request).catch(() => null);
   if (!input) return teamJson({ error: "20 MB 이하 ZIP을 다시 선택해 주세요." }, 400);
   const name = String(input.get("displayName") ?? "").trim();
+  const parent = input.get("parent");
+  if (parent !== null && (typeof parent !== "string" || !idPattern.test(parent) || !await getTeamProject(request, parent).catch(() => null))) {
+    return teamJson({ error: "팀 프로젝트에 접근할 수 없습니다." }, 404);
+  }
   const nameError = displayNameError(name);
-  if (nameError || hasControl(name)) return teamJson({ error: nameError || "표시 이름을 다시 입력해 주세요." }, 400);
+  if (!parent && (nameError || hasControl(name))) return teamJson({ error: nameError || "표시 이름을 다시 입력해 주세요." }, 400);
   const file = input.get("archive");
   if (!(file instanceof File) || file.name.length > 255 || hasControl(file.name)) {
     return teamJson({ error: "프로젝트 ZIP을 선택해 주세요." }, 400);
@@ -55,11 +59,12 @@ export async function POST(request: NextRequest) {
   if (!entry) return teamJson({ error: "프로젝트의 시작 페이지를 선택해 주세요." }, 400);
   const project = { ...draft.project, entryPageId: entry.id };
   try {
-    const analysis = await analyzeProject(project, draft.blobs,
+    const analysis = project.figma ? undefined : await analyzeProject(project, draft.blobs,
       (graph) => groupJourneys(graph, AbortSignal.any([request.signal, AbortSignal.timeout(14_000)])));
     const lastScreen = project.screens.find(({ pageId }) => pageId === entry.id)!.id;
-    return await createTeam(request, { project, analysis, lastScreen, openedAt: Date.now(), directories: draft.directories },
-      Buffer.from(await file.arrayBuffer()), name);
+    const snapshot = { project, analysis, lastScreen, openedAt: Date.now(), directories: draft.directories };
+    const archive = Buffer.from(await file.arrayBuffer());
+    return typeof parent === "string" ? await createTeamReview(request, parent, snapshot, archive) : await createTeam(request, snapshot, archive, name);
   } catch {
     return teamJson({ error: "팀 프로젝트를 저장하지 못했습니다. 잠시 뒤 ZIP으로 다시 시도해 주세요." }, 503);
   }

@@ -21,3 +21,6 @@ CREATE TABLE IF NOT EXISTS lighter_team_members (
   UNIQUE (team_id, session_id)
 );
 CREATE INDEX IF NOT EXISTS lighter_team_members_session_idx ON lighter_team_members (session_id);
+
+ALTER TABLE lighter_team_projects ADD COLUMN IF NOT EXISTS parent_id uuid REFERENCES lighter_team_projects(id);
+CREATE INDEX IF NOT EXISTS lighter_team_projects_parent_idx ON lighter_team_projects(parent_id);

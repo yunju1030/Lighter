@@ -145,6 +145,8 @@ export async function previewDocument(record: SavedProject, path: string, channe
       node.attrs = node.attrs.filter(({ name, namespace }) => !namespace && !urlAttributes.has(name.toLowerCase()) &&
         !/^(?:on|data-lighter-)/i.test(name) && !["target", "download", "autofocus", "nonce"].includes(name));
       const copy = sourceFile && literalCopy(node, htmlSource, sourceFile);
+      const elementOffset = node.sourceCodeLocation?.startOffset;
+      if (elementOffset !== undefined) node.attrs.push({ name: "data-lighter-offset", value: String(elementOffset) });
       if (copy) {
         const start = copy.location.start;
         sources[start] = { text: copy.text, location: copy.location };

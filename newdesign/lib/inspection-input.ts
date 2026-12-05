@@ -62,7 +62,7 @@ function projectConnection(edge: CodeLink): InspectionConnection {
   };
 }
 
-function controlLocation(file: string, html: string, trigger: string): SourceLocation | undefined {
+export function controlLocation(file: string, html: string, trigger: string): (SourceLocation & { offset: number }) | undefined {
   const normalized = (text: string) => text.replace(/\s+/g, " ").trim();
   function label(node: Tree.Node): string {
     if ("value" in node) return node.value;
@@ -75,14 +75,14 @@ function controlLocation(file: string, html: string, trigger: string): SourceLoc
     const location = node.sourceCodeLocation?.startTag;
     const text = normalized(attr("aria-label") || attr("value") || label(node));
     return location && text && text === normalized(trigger) ? [{
-      file, line: location.startLine, column: location.startCol,
+      file, line: location.startLine, column: location.startCol, offset: location.startOffset,
     }] : [];
   });
   return matches.length === 1 ? matches[0] : undefined;
 }
 
 /** Build a serializable payload from the same original archive versions used by the import analysis. */
-export async function buildInspectionInput(record: SavedProject, selector: InspectionJourneySelector): Promise<InspectionInput | null> {
+export async function buildInspectionInput(record: SavedProject, selector: InspectionJourneySelector, personal = false): Promise<InspectionInput | null> {
   const { analysis, project, blobs } = record;
   if (!analysis) return null;
   const index = "index" in selector ? selector.index : analysis.journeys.findIndex(({ name }) => name === selector.name);
@@ -110,6 +110,14 @@ export async function buildInspectionInput(record: SavedProject, selector: Inspe
   branches.push(...analysis.graph.links.filter((edge) => !shown.has(edge.id) && edge.to &&
     (edge.role === "forward" || edge.role === "branch") &&
     transitions.some((primary) => primary.from === edge.from && primary.to === edge.to)).slice(0, 16));
+  if (personal) {
+    const existing = new Set([...transitions, ...branches].map(({ id }) => id));
+    const alternatives = analysis.graph.links.filter(({ from, id }) => stepIds.has(from) && !existing.has(id));
+    alternatives.sort((a, b) => Number(/해지|취소|skip|cancel/i.test(b.trigger)) - Number(/해지|취소|skip|cancel/i.test(a.trigger)));
+    const limit = Math.min(32, 48 - transitions.length);
+    branches.splice(limit);
+    branches.push(...alternatives.slice(0, limit - branches.length));
+  }
   const registered = new Set(analysis.graph.files);
   const files = new Map(project.files.filter(({ path, originalPath }) => registered.has(path) &&
     inspectablePath(path) && inspectablePath(originalPath ?? path)).map((file) => [file.path, file]));

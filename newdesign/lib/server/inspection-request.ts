@@ -26,12 +26,12 @@ function location(value: unknown) {
   return object(value) && file(value.file) && positive(value.line) && positive(value.column);
 }
 
-export function readInspectionRequest(value: unknown): InspectionInput | null {
+export function readInspectionRequest(value: unknown, minimumSteps = 2): InspectionInput | null {
   if (!object(value) || !text(value.projectId, 100) || !/^project:[\w-]+$/.test(value.projectId) ||
       !object(value.journey) || !array(value.sources, 48)) return null;
   const { journey } = value;
   if (typeof journey.index !== "number" || !Number.isSafeInteger(journey.index) || journey.index < 0 || !text(journey.name, 160) ||
-      !array(journey.steps, 24) || journey.steps.length < 2 ||
+      !array(journey.steps, 24) || journey.steps.length < minimumSteps ||
       !array(journey.transitions, 23) || !array(journey.branches, 32)) return null;
   const steps = journey.steps;
   const screens = new Set<unknown>();

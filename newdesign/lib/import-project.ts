@@ -4,6 +4,7 @@ import type { JourneyAnalysis } from "./journey-analysis";
 import type { ReviewHistoryEvent } from "./review-history";
 import type { FlowInspectionResult } from "./inspection-result";
 import type { Page, Project, Screen, ScreenId, SourceFile } from "./domain";
+import { figmaReviewFile, parseFigmaReview } from "./figma-review";
 
 export const zipLimit = 20 * 1024 * 1024;
 export const expandedLimit = 80 * 1024 * 1024;
@@ -28,6 +29,8 @@ export type SavedProject = {
   analysis?: JourneyAnalysis;
   pendingReviewHistory?: ReviewHistoryEvent[];
   flowInspections?: Partial<Record<number, FlowInspectionResult>>;
+  personalInspections?: Partial<Record<number, import("./personal-inspection").PersonalResult>>;
+  personalImportReview?: import("./personal-inspection").PersonalImportReview;
 };
 
 type Node = DefaultTreeAdapterTypes.Node;
@@ -172,5 +175,10 @@ export async function readProject(file: File, status: (text: string) => void) {
     origin: "upload", runtime: "static-web", entryPageId: pages[0].id, files, versions,
     pages, screens, transitions: [], elements: [], findings: [], history: [],
   };
+  const figma = archive.get(figmaReviewFile);
+  if (figma && figma.size <= 256_000 && pages.length === 1 && archive.has("figma-frame.png")) {
+    const review = await figma.text().then((value) => parseFigmaReview(JSON.parse(value))).catch(() => undefined);
+    if (review) project.figma = review;
+  }
   return { project, blobs, entry, directories };
 }

@@ -15,6 +15,7 @@ import { ReviewRevisionPreview, type ReviewComparison } from "./review-revision-
 import { TeamCanvasCursors, usePublishTeamCursor } from "./team-presence";
 import { FrameCommentCount } from "./team-comments";
 import { ProjectPreview } from "./project-preview";
+import { FigmaFrame } from "./figma-review";
 import type { SavedProject } from "../lib/import-project";
 import type { Screen, ScreenId } from "../lib/domain";
 import type { CopyPatch } from "../lib/copy-suggestion";
@@ -131,8 +132,9 @@ const ScreenFrame = memo(function ScreenFrame({ data, selected }: NodeProps<Scre
           aria-label={data.stageLabel + " 화면 맞춤"} onClick={(event) => { event.stopPropagation(); data.focus(screen.id); }}>{data.stageLabel}</button>
           : <span title={screen.title}>{screen.title}</span>}
         <FrameCommentCount frameId={screen.id} focus={() => data.focus(screen.id)} />
-        <code title={path}>{path.split("/").at(-1)}</code>
+        <code title={path}>{record.project.figma ? "Figma" : path.split("/").at(-1)}</code>
       </div>
+      {record.project.figma ? <FigmaFrame record={record} activate={() => select(screen.id)} /> :
       <ProjectPreview record={record} path={path} hash={hash} title={screen.title} screenId={screen.id} navigate={navigate}
         onActivate={() => select(screen.id)} onLinks={(paths) => reportLinks(screen.id, paths)}
         onRoute={(path) => data.reportRoute(screen.id, path)}
@@ -140,7 +142,7 @@ const ScreenFrame = memo(function ScreenFrame({ data, selected }: NodeProps<Scre
         onComparisonResult={data.onComparisonResult}
         editing={data.editing} onApplyFinding={data.onApplyFinding}
         onPick={(element) => data.onPick(screen, element)}
-        onRect={(id, rect) => data.onRect(screen.id, id, rect)} onDismiss={data.onDismiss} />
+        onRect={(id, rect) => data.onRect(screen.id, id, rect)} onDismiss={data.onDismiss} />}
       {framePorts.flatMap(([side, position]) => [
         <Handle key={`target-${side}`} id={`target-${side}`} type="target" position={position} isConnectable={false} />,
         <Handle key={`source-${side}`} id={`source-${side}`} type="source" position={position} isConnectable={false} />,

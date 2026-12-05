@@ -504,3 +504,13 @@ svg { flex-shrink: 0; }
 .team-cursor { position: absolute; display: flex; align-items: flex-start; transform-origin: top left; white-space: nowrap; color: #16645a; }
 .team-cursor svg { flex: none; margin: -2px 0 0 -2px; fill: currentColor; stroke: white; stroke-width: 1.5; }
 .team-cursor > span { margin: 12px 0 0 -4px; padding: 3px 6px; border-radius: 5px; background: #16645a; color: white; font-size: 11px; line-height: 1.2; }
+.project-import-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; background: #fafcff; border-bottom: 1px solid #dce5f0; }
+.project-import-links details { position: relative; }
+.project-import-links summary { cursor: pointer; }
+.project-import-links ul { position: absolute; z-index: 8; min-width: 180px; margin: 4px 0; padding: 10px 20px; background: white; border: 1px solid #dce5f0; border-radius: 8px; }
+.personal-review-marker { position: absolute; pointer-events: auto; z-index: 4; width: 28px; height: 28px; padding: 0; border: 2px solid white; border-radius: 50%; font: 800 17px/1 system-ui; cursor: pointer; box-shadow: 0 1px 3px #0005; }
+.personal-review-marker.red { color: #fff; background: #aa211d; }
+.personal-review-marker.yellow { color: #4b3100; background: #ffdc73; }
+.personal-review-marker[aria-pressed="true"] { outline: 2px solid #1759aa; }
+.personal-marker-tip { display: none; position: absolute; z-index: 5; right: 0; bottom: calc(100% + 4px); padding: 5px 8px; border-radius: 5px; background: #172943; color: white; font: 600 12px/1.4 system-ui; white-space: nowrap; pointer-events: none; }
+.personal-review-marker:is(:hover,:focus-visible) .personal-marker-tip { display: block; }

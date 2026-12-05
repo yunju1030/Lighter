@@ -7,3 +7,6 @@
 .card form button { color: white; background: #184879; }
 .card button:disabled { opacity: .55; cursor: default; }
 .card a { color: #184879; }
+.card .google { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; background: white; color: #172943; font-weight: 650; }
+.card .google svg { flex: none; }
+.card .google:hover:enabled { background: #f6f9fd; }

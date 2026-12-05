@@ -10,6 +10,7 @@ import { TeamSurface } from "./team-entry";
 import { useSharedTeamEditing } from "./team-editing";
 import { TeamCommentProvider } from "./team-comments";
 import { Workspace } from "./workspace";
+import { loginHref } from "../lib/auth-return";
 
 export function OpenTeamProject({ id }: { id: string }) {
   const [team, setTeam] = useState<{ metadata: TeamProject; record: SavedProject } | null>(null);
@@ -32,7 +33,7 @@ export function OpenTeamProject({ id }: { id: string }) {
         throw new Error("팀 원본 파일을 읽지 못했습니다.");
       }
       if (!controller.signal.aborted) setTeam({ metadata: shared,
-        record: restoreProjectView({ ...shared.snapshot, blobs: draft.blobs, canvasView: { journeyIndex: "summary" } }) });
+        record: restoreProjectView({ ...shared.snapshot, blobs: draft.blobs, canvasView: { journeyIndex: shared.snapshot.project.figma ? null : "summary" } }) });
     }
     void open().catch((reason: unknown) => {
       if (!controller.signal.aborted) {
@@ -48,6 +49,7 @@ export function OpenTeamProject({ id }: { id: string }) {
     <p className="import-error" role="alert">{error}</p>
     <div className="start-options">
       <Link className="import-secondary" href="/teams/join">코드로 참여하기</Link>
+      <Link className="import-secondary" href={loginHref("/teams/" + id)}>Lighter 계정으로 로그인</Link>
       <button type="button" className="import-secondary" onClick={() => { setError(""); setRetry((value) => value + 1); }}>다시 시도</button>
     </div>
   </TeamSurface>;

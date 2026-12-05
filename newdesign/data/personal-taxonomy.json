@@ -1,0 +1,111 @@
+{
+  "workbook": "Lighter-pattern-dataset.xlsx",
+  "sha256": "92c31b89d021f117bc3a978f92b8857cd05e75d9fbf31dc9c855998bb40720fd",
+  "sheet": "유형 목록",
+  "types": [
+    {
+      "id": "1.1",
+      "category": "편취형",
+      "name": "숨은갱신",
+      "definition": "정기결제 금액이 오르거나 무료에서 유료로 바뀔 때 별도의 동의나 고지 절차 없이 갱신하고 자동 결제한다.",
+      "expectedCases": 117,
+      "row": 7
+    },
+    {
+      "id": "1.2",
+      "category": "편취형",
+      "name": "순차공개 가격책정",
+      "definition": "첫 화면에서 낮은 가격을 보여주고 구매 과정에서 필수 비용을 뒤늦게 공개한다.",
+      "expectedCases": 117,
+      "row": 8
+    },
+    {
+      "id": "2.1",
+      "category": "오도형",
+      "name": "특정옵션의 사전선택",
+      "definition": "사업자에게 유리하거나 소비자 의사와 다를 수 있는 옵션을 미리 선택해 둔다.",
+      "expectedCases": 111,
+      "row": 9
+    },
+    {
+      "id": "2.2",
+      "category": "오도형",
+      "name": "잘못된 계층구조",
+      "definition": "특정 선택지를 시각적으로 강조해 유일하거나 필수인 것처럼 보이게 한다.",
+      "expectedCases": 118,
+      "row": 10
+    },
+    {
+      "id": "2.3",
+      "category": "오도형",
+      "name": "거짓 할인",
+      "definition": "할인 기준가격이나 할인율을 사실과 다르게 표시한다.",
+      "expectedCases": 12,
+      "row": 11
+    },
+    {
+      "id": "2.4",
+      "category": "오도형",
+      "name": "거짓 추천",
+      "definition": "불리한 후기를 가리거나 유리한 후기를 조작·작성한다.",
+      "expectedCases": 12,
+      "row": 12
+    },
+    {
+      "id": "2.5",
+      "category": "오도형",
+      "name": "유인 판매",
+      "definition": "실제로 판매되지 않는 상품을 판매 중인 것처럼 광고해 이용자를 유인한다.",
+      "expectedCases": 14,
+      "row": 13
+    },
+    {
+      "id": "2.6",
+      "category": "오도형",
+      "name": "위장 광고",
+      "definition": "광고를 일반 콘텐츠처럼 보이도록 제공한다.",
+      "expectedCases": 11,
+      "row": 14
+    },
+    {
+      "id": "2.7",
+      "category": "오도형",
+      "name": "속임수 질문",
+      "definition": "모호하거나 복잡한 질문으로 소비자가 의도와 다른 답을 고르게 한다.",
+      "expectedCases": 14,
+      "row": 15
+    },
+    {
+      "id": "3.1",
+      "category": "방해형",
+      "name": "취소·탈퇴 등의 방해",
+      "definition": "취소·해지·탈퇴 절차를 신청보다 복잡하게 만들거나 방법을 제한한다.",
+      "expectedCases": 120,
+      "row": 16
+    },
+    {
+      "id": "3.2",
+      "category": "방해형",
+      "name": "숨겨진 정보",
+      "definition": "구매 결정에 필요한 중요 정보나 거래 조건을 숨기거나 빠뜨리거나 축소한다.",
+      "expectedCases": 117,
+      "row": 17
+    },
+    {
+      "id": "3.3",
+      "category": "방해형",
+      "name": "가격비교 방해",
+      "definition": "가격이나 판매 조건을 상품 간에 비교하기 어렵게 만든다.",
+      "expectedCases": 11,
+      "row": 18
+    },
+    {
+      "id": "4.1",
+      "category": "압박형",
+      "name": "반복간섭",
+      "definition": "이미 선택한 내용을 바꾸라고 팝업 등으로 반복해서 요구한다.",
+      "expectedCases": 114,
+      "row": 19
+    }
+  ]
+}

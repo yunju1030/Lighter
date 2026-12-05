@@ -2,7 +2,7 @@ import type { SavedProject } from "./import-project";
 
 export type TeamSnapshot = Pick<SavedProject, "project" | "analysis" | "directories" | "lastScreen" | "openedAt">;
 export type TeamMember = { id: string; displayName: string; role: "owner" | "member" };
-export type TeamProject = { snapshot: TeamSnapshot; member: TeamMember; code?: string };
+export type TeamProject = { snapshot: TeamSnapshot; member: TeamMember; code?: string; groupId?: string; reviews?: TeamLink[] };
 export type TeamLink = { id: string; name: string };
 
 export const nameRequired = "표시 이름을 입력해 주세요.";

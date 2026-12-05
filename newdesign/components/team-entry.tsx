@@ -32,7 +32,7 @@ export function TeamStart() {
   return <EntryLayout mode="team" title="팀으로 시작">
     <div className={styles.modeActions} data-entry-destination>
       <EntryCard href="/teams/new" icon={<Plus size={23} aria-hidden="true" />}
-        title="새 검토 시작" description="프로젝트 ZIP을 올려 팀 검토를 시작해요." />
+        title="새 검토 시작" description="ZIP 또는 Figma 프레임을 가져와 팀 검토를 시작해요." />
       <EntryCard href="/teams/join" icon={<KeyRound size={22} aria-hidden="true" />}
         title="코드로 참여" description="받은 참여 코드로 진행 중인 팀 검토를 열어요." />
     </div>

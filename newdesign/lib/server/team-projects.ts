@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { configuredNeon } from "./neon";
+import { auth, authConfigured, validAccountId } from "../../server/auth";
 import type { TeamLink, TeamProject, TeamSnapshot } from "../team-project";
 
 export const idPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -15,7 +16,14 @@ function sessionToken(request: NextRequest) {
   return token && tokenPattern.test(token) ? token : null;
 }
 
-export function teamSessionHash(request: NextRequest) {
+async function accountHash() {
+  const id = authConfigured() ? (await auth())?.user?.id : undefined;
+  return validAccountId(id) ? tokenHash("account:" + id) : null;
+}
+
+export async function teamSessionHash(request: NextRequest) {
+  const account = await accountHash();
+  if (account) return account;
   const token = sessionToken(request);
   return token ? tokenHash(token) : null;
 }
@@ -42,14 +50,16 @@ function sessionResponse(request: NextRequest, payload: unknown, token: string, 
 
 export async function createTeam(request: NextRequest, snapshot: TeamSnapshot, archive: Buffer, displayName: string) {
   const sql = configuredNeon(request.signal);
-  const token = sessionToken(request) ?? randomBytes(32).toString("hex");
+  const account = await accountHash();
+  const token = account ? null : sessionToken(request) ?? randomBytes(32).toString("hex");
+  const hash = account ?? tokenHash(token!);
   const id = snapshot.project.id.slice(8);
   const code = randomBytes(8).toString("hex").toUpperCase();
   const expires = new Date(Date.now() + sessionAge * 1000).toISOString();
   // The ZIP, snapshot, invite and creator membership commit together.
   await sql`WITH guest AS (
     INSERT INTO lighter_team_sessions (id, token_hash, expires_at)
-    VALUES (${randomUUID()}::uuid, ${tokenHash(token)}, ${expires}::timestamptz)
+    VALUES (${randomUUID()}::uuid, ${hash}, ${expires}::timestamptz)
     ON CONFLICT (token_hash) DO UPDATE SET expires_at = EXCLUDED.expires_at
     RETURNING id
   ), created AS (
@@ -58,59 +68,78 @@ export async function createTeam(request: NextRequest, snapshot: TeamSnapshot, a
     RETURNING id
   ) INSERT INTO lighter_team_members (id, team_id, session_id, display_name, role)
     SELECT ${randomUUID()}::uuid, created.id, guest.id, ${displayName}, 'owner' FROM created, guest`;
-  return sessionResponse(request, { id }, token, 201);
+  return token ? sessionResponse(request, { id }, token, 201) : teamJson({ id }, 201);
+}
+
+export async function createTeamReview(request: NextRequest, parent: string, snapshot: TeamSnapshot, archive: Buffer) {
+  const hash = await teamSessionHash(request);
+  if (!hash || !idPattern.test(parent)) return teamJson({ error: "팀 프로젝트에 접근할 수 없습니다." }, 404);
+  const sql = configuredNeon(request.signal);
+  const [row] = await sql`INSERT INTO lighter_team_projects (id, parent_id, code, archive, snapshot)
+    SELECT ${snapshot.project.id.slice(8)}::uuid, COALESCE(p.parent_id,p.id), ${randomBytes(8).toString("hex").toUpperCase()},
+      decode(${archive.toString("base64")}, 'base64'), ${JSON.stringify(snapshot)}::jsonb
+    FROM lighter_team_projects p JOIN lighter_team_members m ON m.team_id = COALESCE(p.parent_id,p.id)
+    JOIN lighter_team_sessions s ON s.id = m.session_id
+    WHERE p.id = ${parent}::uuid AND s.token_hash = ${hash} AND s.expires_at > now()
+    RETURNING id::text`;
+  return row ? teamJson({ id: row.id }, 201) : teamJson({ error: "팀 프로젝트에 접근할 수 없습니다." }, 404);
 }
 
 export async function joinTeam(request: NextRequest, code: string, displayName: string) {
   const sql = configuredNeon(request.signal);
-  const token = sessionToken(request) ?? randomBytes(32).toString("hex");
+  const account = await accountHash();
+  const token = account ? null : sessionToken(request) ?? randomBytes(32).toString("hex");
+  const hash = account ?? tokenHash(token!);
   const expires = new Date(Date.now() + sessionAge * 1000).toISOString();
   const [row] = await sql`WITH team AS (
-    SELECT id FROM lighter_team_projects WHERE code = ${code}
+    SELECT id FROM lighter_team_projects WHERE code = ${code} AND parent_id IS NULL
   ), guest AS (
     INSERT INTO lighter_team_sessions (id, token_hash, expires_at)
-    SELECT ${randomUUID()}::uuid, ${tokenHash(token)}, ${expires}::timestamptz FROM team
+    SELECT ${randomUUID()}::uuid, ${hash}, ${expires}::timestamptz FROM team
     ON CONFLICT (token_hash) DO UPDATE SET expires_at = EXCLUDED.expires_at
     RETURNING id
   ) INSERT INTO lighter_team_members (id, team_id, session_id, display_name, role)
     SELECT ${randomUUID()}::uuid, team.id, guest.id, ${displayName}, 'member' FROM team, guest
     ON CONFLICT (team_id, session_id) DO UPDATE SET session_id = EXCLUDED.session_id
     RETURNING team_id::text AS id`;
-  return row ? sessionResponse(request, { id: row.id }, token, 200) : null;
+  return row ? token ? sessionResponse(request, { id: row.id }, token, 200) : teamJson({ id: row.id }) : null;
 }
 
 export async function listTeams(request: NextRequest): Promise<TeamLink[]> {
-  const token = sessionToken(request);
-  if (!token) return [];
+  const hash = await teamSessionHash(request);
+  if (!hash) return [];
   const sql = configuredNeon(request.signal);
   const rows = await sql`SELECT p.id::text, p.snapshot->'project'->>'name' AS name
     FROM lighter_team_projects p JOIN lighter_team_members m ON m.team_id = p.id
     JOIN lighter_team_sessions s ON s.id = m.session_id
-    WHERE s.token_hash = ${tokenHash(token)} AND s.expires_at > now()
+    WHERE s.token_hash = ${hash} AND s.expires_at > now() AND p.parent_id IS NULL
     ORDER BY p.created_at DESC`;
   return rows as TeamLink[];
 }
 
 export async function getTeamProject(request: NextRequest, id: string): Promise<TeamProject | null> {
-  const token = sessionToken(request);
-  if (!token) return null;
+  const hash = await teamSessionHash(request);
+  if (!hash) return null;
   const sql = configuredNeon(request.signal);
-  const [row] = await sql`SELECT p.snapshot, m.id::text, m.display_name, m.role,
-    CASE WHEN m.role = 'owner' THEN p.code END AS code
-    FROM lighter_team_projects p JOIN lighter_team_members m ON m.team_id = p.id
+  const [row] = await sql`SELECT p.snapshot, m.id::text, m.display_name, m.role, root.id::text AS group_id,
+    CASE WHEN m.role = 'owner' THEN root.code END AS code,
+    (SELECT jsonb_agg(jsonb_build_object('id', r.id, 'name', r.snapshot->'project'->>'name') ORDER BY r.created_at)
+      FROM lighter_team_projects r WHERE r.id=root.id OR r.parent_id=root.id) AS reviews
+    FROM lighter_team_projects p JOIN lighter_team_projects root ON root.id = COALESCE(p.parent_id,p.id)
+    JOIN lighter_team_members m ON m.team_id = root.id
     JOIN lighter_team_sessions s ON s.id = m.session_id
-    WHERE p.id = ${id}::uuid AND s.token_hash = ${tokenHash(token)} AND s.expires_at > now()`;
+    WHERE p.id = ${id}::uuid AND s.token_hash = ${hash} AND s.expires_at > now()`;
   return row ? { snapshot: row.snapshot, member: { id: row.id, displayName: row.display_name, role: row.role },
-    code: row.code ?? undefined } : null;
+    code: row.code ?? undefined, groupId: row.group_id, reviews: row.reviews ?? [] } : null;
 }
 
 export async function getTeamArchive(request: NextRequest, id: string) {
-  const token = sessionToken(request);
-  if (!token) return null;
+  const hash = await teamSessionHash(request);
+  if (!hash) return null;
   const sql = configuredNeon(request.signal);
   const [row] = await sql`SELECT encode(p.archive, 'base64') AS archive
-    FROM lighter_team_projects p JOIN lighter_team_members m ON m.team_id = p.id
+    FROM lighter_team_projects p JOIN lighter_team_members m ON m.team_id = COALESCE(p.parent_id,p.id)
     JOIN lighter_team_sessions s ON s.id = m.session_id
-    WHERE p.id = ${id}::uuid AND s.token_hash = ${tokenHash(token)} AND s.expires_at > now()`;
+    WHERE p.id = ${id}::uuid AND s.token_hash = ${hash} AND s.expires_at > now()`;
   return row ? new Uint8Array(Buffer.from(row.archive, "base64")) : null;
 }

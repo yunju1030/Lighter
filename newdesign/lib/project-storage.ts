@@ -1,7 +1,7 @@
 import type { CanvasPoint, CanvasView, SavedProject } from "./import-project";
 import type { ProjectId, ScreenId } from "./domain";
 
-type Summary = { id: ProjectId; name: string; lastScreen: ScreenId; openedAt: number; openScreenIds?: ScreenId[]; canvasView?: CanvasView };
+type Summary = { id: ProjectId; name: string; lastScreen: ScreenId; openedAt: number; openScreenIds?: ScreenId[]; canvasView?: CanvasView; parentProjectId?: ProjectId };
 type ProjectView = { lastScreen?: ScreenId; openScreenIds?: ScreenId[]; canvasView?: CanvasView };
 
 const viewKey = (id: ProjectId) => `lighter:view:${id}`;
@@ -97,7 +97,7 @@ export function saveProject(input: Omit<SavedProject, "openedAt">) {
     tx.objectStore("projects").add(record);
     const summary = tx.objectStore("recent").add({
       id: record.project.id, name: record.project.name, lastScreen: record.lastScreen, openedAt: record.openedAt,
-      openScreenIds: record.openScreenIds, canvasView: record.canvasView,
+      openScreenIds: record.openScreenIds, canvasView: record.canvasView, parentProjectId: record.project.parentProjectId,
     } satisfies Summary);
     return () => summary.result;
   });

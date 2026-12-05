@@ -1,10 +1,11 @@
+import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { libraryContent } from "./library.ts";
 
-export async function reviewCriteria() {
+export async function reviewCriteria(base = ".") {
   const [source, library] = await Promise.all([
-    readFile("LIGHTER_다크패턴_판정기준표.md", "utf8"),
-    libraryContent(),
+    readFile(join(base, "LIGHTER_다크패턴_판정기준표.md"), "utf8"),
+    libraryContent(base),
   ]);
   const patterns = library.categories.flatMap(({ patterns }) => patterns);
   const version = source.match(/^# LIGHTER 다크패턴 판정 기준표 (v\S+)/m)?.[1];

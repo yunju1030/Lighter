@@ -1,0 +1,233 @@
+"use client";
+
+import { createContext, useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { useViewport } from "@xyflow/react";
+import { GitFork, Layers, ScanLine } from "lucide-react";
+import { useEntryRobots } from "./entry/entry-shell";
+import { buildInspectionInput } from "../lib/inspection-input";
+import { adjudicatePersonalFlow, inspectCancellationControls, inspectJourneyConditions, inspectPersonalPages, type PersonalFinding, type PersonalResult } from "../lib/personal-inspection";
+import { buildPersonalFlowContext } from "../lib/personal-flow-context";
+import { updateProjectRecord } from "../lib/project-storage";
+import type { SavedProject } from "../lib/import-project";
+import type { ScreenId } from "../lib/domain";
+
+export const PersonalReview = createContext<{ findings: PersonalFinding[]; selected?: PersonalFinding; pick: (item: PersonalFinding) => void } | null>(null);
+export const usePersonalReview = () => useContext(PersonalReview);
+
+export function ReviewMarker({ item, x, y, selected, pick }: {
+  item: PersonalFinding; x: string | number; y: string | number; selected: boolean; pick: () => void;
+}) {
+  const { zoom } = useViewport();
+  return <button type="button" className={`personal-review-marker ${item.severity} nodrag nopan`}
+    data-review-offset={item.offset}
+    style={{ left: x, top: y, transform: `translate(-50%, -50%) scale(${1 / Math.min(1, Math.max(.05, zoom))})` }}
+    aria-label={item.title} aria-pressed={selected} onPointerDown={(event) => event.stopPropagation()}
+    onClick={(event) => { event.stopPropagation(); pick(); }}>
+    {item.severity === "red" ? "!" : "?"}<span className="personal-marker-tip" role="tooltip">{item.title}</span>
+  </button>;
+}
+
+export function PersonalPreviewMarkers({ frame, channel, screen }: {
+  frame: RefObject<HTMLIFrameElement | null>; channel: string; screen: ScreenId;
+}) {
+  const review = usePersonalReview();
+  const items = review?.findings.filter((item) => item.screen === screen && item.offset !== undefined) ?? [];
+  const offsets = JSON.stringify([...new Set(items.map(({ offset }) => offset))].slice(0, 200));
+  const selectedOffset = review?.selected?.screen === screen ? review.selected.offset : undefined;
+  const [layout, setLayout] = useState<{ channel: string; points: { offset: number; x: number; y: number }[] }>();
+  useEffect(() => {
+    const element = frame.current;
+    if (!element || offsets === "[]") return;
+    function send() { element?.contentWindow?.postMessage({
+      channel, type: "personal-review-offsets", offsets: JSON.parse(offsets), selectedOffset,
+    }, "*"); }
+    function receive(event: MessageEvent) {
+      const { data } = event;
+      if (event.source !== element?.contentWindow || event.origin !== "null" || data?.channel !== channel ||
+        data.type !== "personal-review-points" || !Array.isArray(data.points)) return;
+      setLayout({ channel, points: data.points.filter((point: { offset: number; x: number; y: number }) =>
+        point && Number.isSafeInteger(point.offset) && Number.isFinite(point.x) && Number.isFinite(point.y)) });
+    }
+    window.addEventListener("message", receive);
+    element.addEventListener("load", send);
+    send();
+    return () => { window.removeEventListener("message", receive); element.removeEventListener("load", send); };
+  }, [channel, frame, offsets, selectedOffset]);
+  if (!review || layout?.channel !== channel) return null;
+  return <div className="preview-finding-layer">{layout.points.flatMap(({ offset, x, y }) => items.filter((item) => item.offset === offset)
+    .map((item, index) => <ReviewMarker key={item.id} item={item} x={x - index * 20} y={y}
+      selected={review.selected?.id === item.id} pick={() => review.pick(item)} />))}</div>;
+}
+type Attempt = { state: "running" | "done" | "failed"; findings: PersonalFinding[]; error?: string; followUp?: string[] };
+
+export function usePersonalInspection(record: SavedProject, index: number | null) {
+  const [entries, setEntries] = useState<Record<string, Attempt>>({});
+  const pending = useRef(new Set<string>());
+  const memory = useRef(new Map<string, PersonalResult>());
+  const current = useRef(record);
+  current.current = record;
+  const identity = index === null ? "" : JSON.stringify([record.project.id, index,
+    record.project.files.map(({ originalVersionId, workingVersionId }) => [originalVersionId, workingVersionId]),
+    record.analysis?.journeys[index]]);
+
+  function update(state: Attempt) { setEntries((old) => ({ ...old, [identity]: state })); }
+
+  async function run() {
+    if (index === null || pending.current.has(identity)) return;
+    pending.current.add(identity);
+    const snapshot = current.current;
+    let findings: PersonalFinding[] = [];
+    const previous = entries[identity];
+    if (previous?.state !== "done") update({ state: "running", findings });
+    try {
+      const [{ findings: rules, hashes }, input, configuration] = await Promise.all([
+        inspectPersonalPages(snapshot, index), buildInspectionInput(snapshot, { index }, true),
+        fetch("/api/inspection/personal", { cache: "no-store", signal: AbortSignal.timeout(8000) }),
+      ]);
+      findings = rules;
+      if (!input || !configuration.ok) throw new Error("SQLite 검사 근거 또는 흐름을 열지 못했습니다.");
+      const { version } = await configuration.json();
+      const key = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",
+        new TextEncoder().encode(JSON.stringify([identity, hashes, input])))), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const saved = memory.current.get(identity) ?? snapshot.personalInspections?.[index];
+      if (saved && saved.version === version && saved.key === key && !saved.error) {
+        update({ state: "done", findings: saved.findings, followUp: saved.followUp });
+        return;
+      }
+      const context = snapshot.analysis && buildPersonalFlowContext(snapshot.analysis.graph, input.journey, snapshot.analysis.status);
+      const cancellation = await inspectCancellationControls(snapshot, input.journey, hashes, context);
+      findings = [...findings, ...inspectJourneyConditions(input.journey, hashes), ...cancellation.findings];
+      update({ state: "running", findings });
+      const response = await fetch("/api/inspection/personal", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input, signals: findings, context }), signal: AbortSignal.timeout(62_000) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? "흐름 검사에 실패했습니다.");
+      const decision = adjudicatePersonalFlow(payload.result, input.journey, hashes, findings, payload.caseIds ?? [], context);
+      findings = findings.map((finding) => {
+        const addition = decision.findings.find(({ id }) => id === finding.id)?.audit;
+        return finding.audit && addition ? { ...finding, audit: { ...finding.audit, ...addition,
+          evidence: [...finding.audit.evidence, ...addition.evidence], contributions: ["static", "ai"],
+          ruleIds: [...new Set([...finding.audit.ruleIds, ...addition.ruleIds])] } } : finding;
+      });
+      const followUp = [...new Set([...decision.followUp, ...cancellation.unresolved])];
+      const result = { version: payload.version, key, findings, followUp };
+      memory.current.set(identity, result);
+      void updateProjectRecord(snapshot.project.id, (saved) => ({
+        ...saved, personalInspections: { ...saved.personalInspections, [index]: result },
+      })).catch(() => {});
+      update({ state: "done", findings, followUp });
+    } catch (error) {
+      update({ state: "failed", findings, error: error instanceof Error ? error.message : "흐름 검사에 실패했습니다." });
+    } finally { pending.current.delete(identity); }
+  }
+
+  useEffect(() => {
+    if (identity && entries[identity]?.state !== "failed") void run();
+    // A changed flow/source identity starts a new independent request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identity]);
+  return { attempt: entries[identity], retry: run };
+}
+
+function StudioRobot() {
+  const root = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEntryRobots(root, canvas);
+  return <div className="studio-robot" ref={root} aria-hidden="true">
+    <span data-entry-robot="blue"><ScanLine size={24} /></span><canvas ref={canvas} />
+  </div>;
+}
+
+export function PersonalDetails({ right, studio }: { right?: boolean; studio?: boolean }) {
+  const item = usePersonalReview()?.selected;
+  if (!item) return right ? <aside className={studio ? "rail-section studio-inspector studio-empty" : "rail-section"}>
+    {studio && <StudioRobot />}
+    <p>{studio ? "마커를 선택하면 검토 내용을 볼 수 있어요" : "마커 또는 발견 항목을 선택하세요."}</p>
+  </aside> : null;
+  if (right) return <aside className="rail-section"><h2>{item.severity === "red" ? "개선안" : "확인할 점"}</h2>
+    <p>{item.severity === "red" ? "준비중입니다" : item.check}</p></aside>;
+  return <section className="rail-section" aria-label="선택한 발견 설명"><h3>{item.title}</h3><p>{item.fact}</p>
+    {item.steps && <ol>{item.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>}
+    {item.audit && <details>
+      <summary>판정 근거와 출처</summary>
+      <p>공식 유형 {item.audit.typeId} · {item.audit.criterionVersion}</p>
+      <p>{item.audit.contributions.map((source) => source === "static" ? "정적 검사" : "AI").join(" + ")}</p>
+      <p>{item.audit.rationale}</p>
+      <ul>{item.audit.evidence.map(({ file, line, text }, index) =>
+        <li key={index}>{file}:{line} <code>{text}</code></li>)}</ul>
+      <p>적용 기준 {item.audit.ruleIds.join(", ") || "없음"}</p>
+      <p>검색에서 전달한 사례 {item.audit.comparedCaseIds.join(", ") || "없음"}</p>
+      <p>판정에서 인용한 사례 {item.audit.citedCaseIds.join(", ") || "없음"}</p>
+    </details>}
+  </section>;
+}
+
+export function PersonalNavigation({ record, index, choose, screen, pickScreen, attempt, retry, collapsed }: {
+  record: SavedProject; index: number | null; choose: (index: number | null) => void; screen: ScreenId; pickScreen: (id: ScreenId) => void;
+  attempt?: Attempt; retry: () => void; collapsed?: boolean;
+}) {
+  const review = usePersonalReview();
+  const journeys = record.analysis?.journeys ?? [];
+  const limitations = record.personalImportReview?.limitations?.filter((item) => index === null || item.index === index) ??
+    (attempt?.followUp?.length ? [{ index: index ?? 0, name: journeys[index ?? 0]?.name ?? "흐름 검사", items: attempt.followUp }] : []);
+  const navigation = (record.personalImportReview?.navigation ?? []).filter((item) => index === null || item.index === index);
+  const decisions = (record.personalImportReview?.decisions ?? []).filter((item) => index === null || item.index === index);
+  const steps = index === null ? record.project.screens.map(({ id, title }) => ({ screen: id, label: title })) : journeys[index]?.steps ?? [];
+  return <aside className="rail-content navigation" aria-label="프로젝트 흐름" inert={collapsed}>
+    <div className="rail-heading">{!record.project.figma && <GitFork size={16} aria-hidden="true" />}<h2>{record.project.figma ? "Figma 프레임" : "흐름 목록"}</h2></div>
+    <section className="rail-section studio-flows">
+      {!!journeys.length && <button className="nav-item studio-all-pages" type="button" aria-pressed={index === null} onClick={() => choose(null)}>
+        <Layers size={15} aria-hidden="true" /> 전체 페이지</button>}
+      {journeys.map(({ name }, i) => <button className="nav-item" key={i} type="button" aria-pressed={index === i}
+        onClick={() => choose(i)}>{i < 20 ? String.fromCodePoint(0x2460 + i) : `${i + 1}.`} {name}</button>)}
+    </section>
+    <section className="rail-section studio-pages" aria-label="페이지 목록">
+      {!record.project.figma && <div className="section-label"><h3>페이지</h3><span>{steps.length}</span></div>}
+      <ol className="nav-list">{steps.map((step, i) => <li key={step.screen + i}><button className="nav-item" type="button"
+        aria-current={screen === step.screen ? "step" : undefined} onClick={() => pickScreen(step.screen)}>{step.label}</button></li>)}</ol>
+    </section>
+    <section className="rail-section" aria-label="검사 결과">
+      <h3>발견 항목</h3>
+      {!record.project.figma && record.personalImportReview && <p>{record.personalImportReview.criterionVersion
+        ? `판정 기준 ${record.personalImportReview.criterionVersion}` : "이전 기준으로 저장된 결과"}</p>}
+      {!record.project.figma && <p role="status">{attempt?.state === "running" ? "검사 중" : attempt?.state === "failed" ? "검사 미완료 · " + attempt.error
+        : attempt?.state === "done" ? `${limitations.length ? (attempt.findings.length ? "일부 확인 필요" : "확인 필요") : "검사 완료"} · 발견 ${attempt.findings.length}건` : "아직 검사하지 않음"}</p>}
+      {review?.findings.map((item) => <button className="nav-item studio-finding" type="button" key={item.id} aria-pressed={review.selected?.id === item.id}
+        onClick={() => review.pick(item)}><span className={`studio-finding-symbol ${item.severity}`}>{item.severity === "red" ? "!" : "?"}</span> {item.title}</button>)}
+      {!!navigation.length && <details>
+        <summary>코드에서 확인한 해지 동선</summary>
+        <ul>{navigation.map(({ file, action, destination, outcome, alternative, incomplete, evidence }, i) =>
+          <li key={i}>{file} · {action} → {destination} ({evidence}) · {outcome === "redirect" ? "해지 선택과 목적지가 다름" : "완료 화면 연결"}
+            {alternative ? " · 코드에 있는 다른 완료 화면 경로 " + alternative : outcome === "redirect" ? " · 확인한 범위에서 직접 완료하는 대체 버튼을 찾지 못함" : ""}
+            {incomplete && " · 일부 경로 미확인"}</li>)}</ul>
+        <p>완료 화면 연결로 서버의 해지 처리나 청구 중단을 확인할 수 없습니다.</p>
+      </details>}
+      {!!limitations.length && <details>
+        <summary>추가 확인이 필요한 항목</summary>
+        {limitations.map(({ name, index, items }) => <div key={index}><strong>{name}</strong>
+          <ul>{items.map((item, i) => <li key={i}>{item}</li>)}</ul></div>)}
+      </details>}
+      {index === null && !!record.personalImportReview?.excluded?.length && <details>
+        <summary>검토 제외 · {record.personalImportReview.excluded.length}건</summary>
+        <ul>{record.personalImportReview.excluded.map(({ file, reason }, i) =>
+          <li key={i}>{file} · {reason}</li>)}</ul>
+      </details>}
+      {!!decisions.length && <details>
+        <summary>자동 검사 판정 기록</summary>
+        {decisions.map(({ index: scope, entries, initialCaseIds, comparedCaseIds, discardedObservations, coverage }) =>
+          <div key={scope}>
+            <strong>{journeys[scope]?.name ?? "개별 페이지 검사"} · {coverage === "limited" ? "근거 일부 확인" : "응답 검증 완료"}</strong>
+            <p>처음 검색한 사례 {initialCaseIds.join(", ") || "없음"}</p>
+            <p>추가 검색 사례 {comparedCaseIds.filter((id) => !initialCaseIds.includes(id)).join(", ") || "없음"}</p>
+            {!!discardedObservations && <p>인용 또는 기준 ID 검증을 통과하지 못한 관찰 {discardedObservations}건</p>}
+            <ul>{entries.map(({ disposition, fact, ruleId, reason }, i) => <li key={i}>
+              {disposition === "finding" ? "발견" : disposition === "excluded" ? "제외" : "추가 확인"} · {ruleId && ruleId + " · "}{fact} · {reason}
+            </li>)}</ul>
+          </div>)}
+      </details>}
+      {record.project.figma?.status === "unavailable" && <p role="status">Figma 분석 결과를 받지 못했습니다.</p>}
+      {attempt?.state === "failed" && <button className="import-secondary" type="button" onClick={retry}>다시 검사</button>}
+    </section>
+    <PersonalDetails />
+  </aside>;
+}

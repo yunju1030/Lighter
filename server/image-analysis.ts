@@ -57,8 +57,8 @@ evidence는 실제 문구, observation은 직접 보이는 상태, element는 �
 시안이나 스크린샷에서 초기 상태, 실제 진행 제한, 결제, 시간 만료, 법 위반을 단정하지 마세요. Figma에서는 제공된 프로토타입 연결만 참고하고 배치나 레이어 이름을 이동 증거로 해석하지 마세요.
 x와 y는 해당 요소 중심을 전체 이미지 크기로 나눈 0~1 좌표입니다. 위치 근거가 없으면 제외하세요. 한국어 JSON으로 응답하세요.`;
 
-export async function imageRules() {
-  const criteria = await reviewCriteria();
+export async function imageRules(base = ".") {
+  const criteria = await reviewCriteria(base);
   const prompt = instructions + "\n핵심 유형 ID는 4, 3, 2, 10입니다. 가격이나 별점만으로 거짓 할인·추천을 추정하지 마세요. 두 선택지가 같은 과업의 대안인지 확인하세요. 반복간섭은 첫 팝업만으로 판단할 수 없으며, '오늘 그만 보기'와 같은 제한된 재노출 차단 표시가 실제로 보일 때만 확인 질문을 제시할 수 있습니다.\n" + JSON.stringify(criteria);
   return { prompt, version: criteria.version, ids: criteria.entries.map(rule => rule.id), hash: createHash("sha256").update("openrouter\n" + rulesVersion + "\n" + prompt).digest("hex"),
     figmaNodes: undefined as Map<string, Set<string>> | undefined };

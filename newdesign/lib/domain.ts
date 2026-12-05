@@ -93,6 +93,8 @@ export type HistoryEntry = {
 );
 
 export type Project = {
+  figma?: import("./figma-review").FigmaReview;
+  parentProjectId?: ProjectId;
   id: ProjectId;
   name: string;
   origin: "fixture" | "upload";

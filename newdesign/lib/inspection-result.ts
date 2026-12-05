@@ -10,6 +10,9 @@ export type InspectionObservation = {
     sources: { id: string; type: string; title: string; url: string; locator: string }[];
     checked: { id: string; type: string; criterion: string }[];
     missing: string[];
+    caseIds?: string[];
+    verdict?: "matched" | "unconfirmed" | "excluded";
+    rationale?: string;
     exception: "unconfirmed" | "not-assessed";
   }[];
 };

@@ -16,20 +16,27 @@ export const authConfig = (): NextAuthConfig => ({
     })] : []),
   ],
   basePath: "/api/auth",
+  pages: { signIn: "/auth", error: "/auth" },
   secret: process.env.AUTH_SECRET,
   trustHost: true,
+  // Local apps on different ports still share cookies for the same hostname.
+  ...(process.env.NODE_ENV === "development" ? {
+    cookies: {
+      sessionToken: {
+        name: (process.env.AUTH_URL?.startsWith("https:") ? "__Secure-" : "") + "lighter-robot.authjs.session-token",
+      },
+    },
+  } : {}),
   session: { strategy: "jwt" },
   logger: {
     error(error) {
-      const detail = (error as { cause?: { err?: { code?: unknown; cause?: { code?: unknown } }; provider?: unknown } }).cause;
+      const detail = (error as { cause?: { err?: { message?: unknown; code?: unknown; cause?: { code?: unknown } }; provider?: unknown } }).cause;
       const code = detail?.err?.code ?? detail?.err?.cause?.code;
       const safeCode = typeof code === "string" && (/^[0-9A-Z]{5}$/.test(code) ||
         /^(?:EACCES|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|OAUTH_[A-Z_]+)$/.test(code)) ? code : undefined;
-      console.error("[LIGHTER auth]", {
-        type: error.name,
-        ...(detail?.provider === "google" ? { provider: "google" } : {}),
-        ...(safeCode ? { code: safeCode } : {}),
-      });
+      const cause = detail?.err?.message === "no matching decryption secret" ? "JWT_KEY_MISMATCH" : safeCode;
+      const provider = detail?.provider === "google" ? " provider=google" : "";
+      console.error(`[LIGHTER auth] ${error.name}${provider}${cause ? " cause=" + cause : ""}`);
     },
   },
   callbacks: {
