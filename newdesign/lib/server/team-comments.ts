@@ -1,5 +1,7 @@
 import "server-only";
 import type { TeamEditingState } from "../team-editing";
+import type { TeamLayout } from "../team-layout";
+import type { TeamCursor } from "../team-presence";
 import type { NextRequest } from "next/server";
 import { isCommentPoint, type CommentMutation, type CommentThread } from "../team-comments";
 import { object } from "./inspection-request";
@@ -22,15 +24,27 @@ export function readCommentMutation(input: unknown): CommentMutation | null {
   return null;
 }
 
-type CommentRead = { displayName: string; revision: string; threads: CommentThread[] | null; editing: TeamEditingState };
+type CommentRead = { displayName: string; revision: string; threads: CommentThread[] | null;
+  editing: TeamEditingState; layout: TeamLayout | null; cursors: TeamCursor[] };
 
-export async function readTeamComments(request: NextRequest, teamId: string, known?: string, signal = request.signal): Promise<CommentRead | null> {
-  const token = await teamSessionHash(request);
-  if (!token) return null;
+export async function readTeamComments(token: string, teamId: string, known: string | undefined, signal: AbortSignal,
+  cursorId?: string, knownLayout?: string): Promise<CommentRead | null> {
   const sql = configuredNeon(signal);
   const [row] = await sql`
     SELECT m.display_name AS "displayName", p.comment_revision::text AS revision, p.work_version::text AS "workVersion",
       p.lock_revision::text AS "lockRevision",
+      CASE WHEN ${cursorId ?? null}::uuid IS NOT NULL THEN (
+        SELECT jsonb_agg(to_jsonb(peer) ORDER BY peer.id) FROM (
+          SELECT c.id, author.display_name AS name, c.point FROM lighter_team_cursors c
+          JOIN lighter_team_members author ON author.id = c.member_id
+          WHERE c.team_id = p.id AND c.id <> ${cursorId ?? null}::uuid AND c.point IS NOT NULL
+            AND c.updated_at > now() - interval '5.5 seconds'
+          ORDER BY c.updated_at DESC LIMIT 100
+        ) peer
+      ) END AS cursors,
+      CASE WHEN COALESCE(layout.revision, 0)::text <> ${knownLayout ?? ""} THEN jsonb_build_object(
+        'revision', COALESCE(layout.revision, 0)::text, 'positions', COALESCE(layout.positions, '{}'::jsonb)
+      ) END AS layout,
       CASE WHEN p.editor_expires_at > clock_timestamp() THEN jsonb_build_object(
         'claimId', p.editor_claim_id, 'memberId', editor.id, 'displayName', editor.display_name
       ) END AS lock,
@@ -48,8 +62,9 @@ export async function readTeamComments(request: NextRequest, teamId: string, kno
     FROM lighter_team_projects p JOIN lighter_team_members m ON COALESCE(p.parent_id,p.id) = m.team_id
     JOIN lighter_team_sessions s ON s.id = m.session_id
     LEFT JOIN lighter_team_members editor ON editor.id = p.editor_member_id
+    LEFT JOIN lighter_team_layouts layout ON layout.team_id = p.id
     WHERE p.id = ${teamId}::uuid AND s.token_hash = ${token} AND s.expires_at > now()`;
-  return row ? { displayName: row.displayName, revision: row.revision, threads: row.threads,
+  return row ? { displayName: row.displayName, revision: row.revision, threads: row.threads, layout: row.layout, cursors: row.cursors ?? [],
     editing: { workVersion: row.workVersion, lockRevision: row.lockRevision, lock: row.lock } } : null;
 }
 

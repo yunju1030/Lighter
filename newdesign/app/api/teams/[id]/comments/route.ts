@@ -5,25 +5,31 @@ import { readCommentMutation, readTeamComments, writeTeamComment } from "../../.
 import { idPattern, teamJson, teamPrivateHeaders, teamSessionHash, teamWriteAllowed } from "../../../../../lib/server/team-projects";
 
 import { isCursorPoint } from "../../../../../lib/team-presence";
-import { connectCursor, moveCursor } from "../../../../../lib/server/team-presence";
+import { moveCursor } from "../../../../../lib/server/team-presence";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
 const denied = { error: "이 팀의 댓글에 접근할 수 없습니다." };
 
+function commentData({ displayName, revision, editing, threads }: NonNullable<Awaited<ReturnType<typeof readTeamComments>>>) {
+  return JSON.stringify({ displayName, revision, editing, threads });
+}
+
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!idPattern.test(id)) return teamJson(denied, 404);
   try {
-    const initial = await readTeamComments(request, id);
-    if (!initial) return teamJson(denied, 404);
-    if (request.nextUrl.searchParams.get("stream") !== "1") return teamJson(initial);
-    const cursorId = request.nextUrl.searchParams.get("cursor");
     const session = await teamSessionHash(request);
+    if (!session) return teamJson(denied, 404);
+    const streamRequested = request.nextUrl.searchParams.get("stream") === "1";
+    const cursorParam = request.nextUrl.searchParams.get("cursor");
+    const cursorId = streamRequested && cursorParam && idPattern.test(cursorParam) ? cursorParam : undefined;
+    const initial = await readTeamComments(session, id, undefined, request.signal, cursorId);
+    if (!initial) return teamJson(denied, 404);
+    if (!streamRequested) return teamJson(initial);
     const control = new AbortController();
     const rotation = AbortSignal.timeout(25_000);
     const deadline = AbortSignal.any([request.signal, control.signal, rotation]);
-    let disconnect: ReturnType<typeof connectCursor> = null;
     const encoder = new TextEncoder();
     return new Response(new ReadableStream<Uint8Array>({
       async start(stream) {
@@ -31,21 +37,35 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         try {
           let revision = initial.revision;
           let editing = JSON.stringify(initial.editing);
-          send(`retry: 700\nid: ${revision}\ndata: ${JSON.stringify(initial)}\n\n`);
-          if (cursorId && idPattern.test(cursorId) && session) {
-            disconnect = connectCursor(id, cursorId, session, initial.displayName,
-              (cursors) => send(`event: cursors\ndata: ${JSON.stringify(cursors)}\n\n`));
-          }
+          send(`retry: 700\nid: ${revision}\ndata: ${commentData(initial)}\n\n`);
+          let layoutRevision = initial.layout?.revision;
+          let activeUntil = 0;
+          if (initial.layout) send(`event: layout\ndata: ${JSON.stringify(initial.layout)}\n\n`);
+          let lastCursors = JSON.stringify(initial.cursors);
+          if (cursorId) send(`event: cursors\ndata: ${lastCursors}\n\n`);
           let nextHeartbeat = Date.now() + 8000;
           while (!deadline.aborted) {
-            await sleep(850, undefined, { signal: deadline });
-            const snapshot = await readTeamComments(request, id, revision, deadline);
+            await sleep(Date.now() < activeUntil ? 160 : 450, undefined, { signal: deadline });
+            const snapshot = await readTeamComments(session, id, revision, deadline, cursorId, layoutRevision);
             if (!snapshot) { send("event: denied\ndata: {}\n\n"); break; }
+            if (cursorId) {
+              const nextCursors = JSON.stringify(snapshot.cursors);
+              if (lastCursors !== nextCursors) {
+                lastCursors = nextCursors;
+                activeUntil = Date.now() + 1800;
+                send(`event: cursors\ndata: ${nextCursors}\n\n`);
+              }
+            }
             const nextEditing = JSON.stringify(snapshot.editing);
+            if (snapshot.layout) {
+              layoutRevision = snapshot.layout.revision;
+              activeUntil = Date.now() + 1800;
+              send(`event: layout\ndata: ${JSON.stringify(snapshot.layout)}\n\n`);
+            }
             if (snapshot.threads || editing !== nextEditing) {
               revision = snapshot.revision;
               editing = nextEditing;
-              send(`id: ${revision}\ndata: ${JSON.stringify(snapshot)}\n\n`);
+              send(`id: ${revision}\ndata: ${commentData(snapshot)}\n\n`);
             } else if (Date.now() >= nextHeartbeat) {
               send(": keepalive\n\n");
               nextHeartbeat = Date.now() + 8000;
@@ -53,7 +73,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           }
         } catch { /* EventSource reconnects and receives the latest authorized snapshot. */ }
         finally {
-          disconnect?.(rotation.aborted && !request.signal.aborted && !control.signal.aborted);
           if (!control.signal.aborted) stream.close();
         }
       },
@@ -86,6 +105,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       (input.point !== null && !isCursorPoint(input.point))) {
     return teamJson({ error: "커서 위치를 확인해 주세요." }, 400);
   }
-  return moveCursor(id, input.id, session, input.sequence, input.point)
-    ? new Response(null, { status: 204, headers: teamPrivateHeaders }) : teamJson(denied, 404);
+  try {
+    return await moveCursor(id, input.id, session, input.sequence, input.point, request.signal)
+      ? new Response(null, { status: 204, headers: teamPrivateHeaders }) : teamJson(denied, 404);
+  } catch { return teamJson({ error: "팀 커서 위치를 공유하지 못했습니다." }, 503); }
 }

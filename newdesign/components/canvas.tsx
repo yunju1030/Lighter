@@ -179,7 +179,7 @@ function CanvasTools({ selectedId }: { selectedId: ScreenId }) {
 
 function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLinks, select, navigate, move,
   codeLinks, stageLabels, reviewItems, openFrameReview, reviewComparison, applyRevision, reviewApplyBlock, focus, openEvidence,
-  initialViewport, savePositions, saveViewport, selectionMode, pickedId, patch, onComparisonResult,
+  initialViewport, previewMove, saveViewport, selectionMode, pickedId, patch, onComparisonResult,
   onPick, onRect, onDismiss, editing, onApplyFinding }: ElementControls & {
   record: SavedProject;
   frames: OpenFrame[];
@@ -200,7 +200,7 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
   navigate: ScreenNode["data"]["navigate"];
   move: (positions: Partial<Record<ScreenId, XYPosition>>) => void;
   initialViewport?: Viewport;
-  savePositions: (positions: Partial<Record<ScreenId, XYPosition>>) => void;
+  previewMove?: (positions: Partial<Record<ScreenId, XYPosition>>) => void;
   saveViewport: (viewport: Viewport) => void;
 }) {
   const { project } = record;
@@ -371,7 +371,10 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
           if (change.type === "select" && change.selected && change.id !== selectedId) select(change.id as ScreenId);
         }
         if (Object.keys(resized).length) setMeasurements((previous) => ({ ...previous, ...resized }));
-        if (Object.keys(positions).length) setDragPositions((previous) => ({ ...previous, ...positions }));
+        if (Object.keys(positions).length) {
+          setDragPositions((previous) => ({ ...previous, ...positions }));
+          previewMove?.(positions);
+        }
         if (Object.keys(finished).length) {
           move(finished);
           setDragPositions((previous) => {
@@ -379,7 +382,6 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
             for (const id of Object.keys(finished) as ScreenId[]) delete next[id];
             return next;
           });
-          savePositions(finished);
         }
       }}
       onNodeClick={(_, node) => select(node.data.screen.id)}

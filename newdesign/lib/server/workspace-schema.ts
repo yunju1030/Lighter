@@ -10,8 +10,10 @@ export function ensureWorkspaceSchema() {
     await db.query("SELECT pg_advisory_xact_lock(45916203)");
     const { rows: [state] } = await db.query<{ ready: boolean }>(`
       SELECT to_regclass('lighter_team_members') IS NOT NULL
+        AND to_regclass('lighter_team_layouts') IS NOT NULL
         AND to_regclass('lighter_team_version_blobs') IS NOT NULL
         AND to_regclass('lighter_comment_messages') IS NOT NULL
+        AND to_regclass('lighter_team_cursors') IS NOT NULL
         AND to_regclass('lighter_workspace_figma_oauth') IS NOT NULL
         AND to_regclass('lighter_workspace_figma_comments') IS NOT NULL
         AND to_regclass('lighter_review_history') IS NOT NULL
@@ -21,6 +23,7 @@ export function ensureWorkspaceSchema() {
     if (state.ready) return;
     for (const source of [
       "team-schema.sql",
+      "team-layout-schema.sql",
       "team-comment-schema.sql",
       "team-editing-schema.sql",
       "figma-schema.sql",

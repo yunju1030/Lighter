@@ -27,6 +27,7 @@ import type { ReviewRevision } from "../lib/review-revision";
 import type { FlowInspectionResult } from "../lib/inspection-result";
 import { InspectionSummary } from "./inspection-summary";
 import { TeamCommentMode, useTeamComments } from "./team-comments";
+import { useTeamFrameLayout } from "./team-layout";
 import { TeamEditingControls, type TeamEditing } from "./team-editing";
 import { TeamProjectAccess } from "./team-project-access";
 import type { TeamInspection, TeamProject } from "../lib/team-project";
@@ -112,6 +113,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   record: SavedProject; team?: TeamProject; teamEditing?: TeamEditing; teamInspection?: TeamInspection;
 }) {
   const comments = useTeamComments();
+  const sharedLayout = useTeamFrameLayout(comments?.layout);
   const [localRecord, setRecord] = useState(initialRecord);
   const record = teamEditing?.record ?? localRecord;
   const [teamInspections, setTeamInspections] = useState<Partial<Record<number, FlowInspectionResult>>>({});
@@ -166,6 +168,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
       ? { index: journeyIndex, status: "done", result: savedInspection } : null;
   }, [inspectionAttempt, journeyIndex, savedInspection]);
   const [manualPositions, setManualPositions] = useState(() => initialRecord.canvasView?.framePositions ?? {});
+  const positions = team ? sharedLayout.positions : manualPositions;
   const [evidenceEdge, setEvidenceEdge] = useState<CodeLink | null>(null);
   const layout = useMemo(() => analysis ? arrangeJourney(analysis.graph, journey) : null, [analysis, journey]);
   const codeLinks = useMemo(() => analysis ? journeyEdges(analysis.graph, journey) : undefined, [analysis, journey]);
@@ -202,14 +205,15 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     return [...new Set([...(record.openScreenIds ?? []), selection.screenId])]
       .filter((id) => valid.has(id))
       .map((screenId, index) => ({ screenId,
-        position: record.canvasView?.framePositions?.[screenId] ?? { x: index * frameSpacing, y: 0 }, hash: "",
+        position: team ? defaultTeamPosition(screenId) :
+          record.canvasView?.framePositions?.[screenId] ?? { x: index * frameSpacing, y: 0 }, hash: "",
       }));
   });
   const visibleFrames = layout ? Object.entries(layout).map(([id, position]) => {
     const screenId = id as ScreenId;
-    return { screenId, position: manualPositions[screenId] ?? position,
+    return { screenId, position: positions[screenId] ?? position,
       hash: frames.find((frame) => frame.screenId === screenId)?.hash ?? "" };
-  }) : frames;
+  }) : frames.map((frame) => ({ ...frame, position: positions[frame.screenId] ?? frame.position }));
   const [initialViewport] = useState(() => initialRecord.canvasView?.viewport);
   const lastViewport = useRef(initialViewport);
   const [canvasSaveIssue, setCanvasSaveIssue] = useState(false);
@@ -247,6 +251,19 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     persistCanvas({ viewport });
   }
 
+  function defaultTeamPosition(id: ScreenId) {
+    return { x: project.screens.findIndex((screen) => screen.id === id) * frameSpacing, y: 0 };
+  }
+
+  function placeFrames(patch: NonNullable<CanvasView["framePositions"]>) {
+    if (comments) {
+      comments.layout.publish(patch, true);
+      return;
+    }
+    setManualPositions((previous) => ({ ...previous, ...patch }));
+    persistCanvas({ framePositions: patch });
+  }
+
   function clearRevision() {
     revisionRequest.current?.abort();
     revisionRequest.current = null;
@@ -275,8 +292,9 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
         if (hash === undefined || frame.hash === hash) return open;
         return open.map((item) => item === frame ? { ...item, hash } : item);
       }
-      const x = Math.max(...open.map((item) => item.position.x)) + frameSpacing;
-      return [...open, { screenId, position: { x, y: 0 }, hash: hash ?? "" }];
+      const position = team ? defaultTeamPosition(screenId) :
+        { x: Math.max(...open.map((item) => positions[item.screenId]?.x ?? item.position.x)) + frameSpacing, y: 0 };
+      return [...open, { screenId, position, hash: hash ?? "" }];
     });
     setEvidenceEdge(null);
     setSelection((previous) => !next.element && previous.screenId === screenId && previous.findingId === next.findingId
@@ -317,8 +335,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
 
   function autoArrange() {
     if (!layout) return;
-    setManualPositions((previous) => ({ ...previous, ...layout }));
-    persistCanvas({ framePositions: layout });
+    placeFrames(layout);
     setFocusRequest({});
   }
 
@@ -792,7 +809,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
             </div>}
             <div className="canvas-surface" ref={setCanvasBoundary}>
               <JourneyCanvas record={record} frames={visibleFrames} selectedId={selection.screenId} focusRequest={focusRequest}
-                initialViewport={initialViewport} savePositions={(framePositions) => persistCanvas({ framePositions })}
+                initialViewport={initialViewport} previewMove={comments?.layout.publish} move={placeFrames}
                 saveViewport={persistViewport} codeLinks={codeLinks} stageLabels={stageLabels} openEvidence={openEvidence}
                 reviewItems={personal ? undefined : reviewItems} openFrameReview={openFrameReview}
                 reviewComparison={revision?.status === "ready" && revision.flow === journeyIndex ? revision : undefined}
@@ -807,14 +824,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
                 selectionMode={selectionMode} pickedId={selection.element?.id ?? null} patch={selection.patch}
                 editing={editing} onApplyFinding={personal || team ? undefined : persistCopy}
                 onComparisonResult={(patch, accepted) => setComparison({ patch, accepted })}
-                onPick={pickElement} onRect={updateElementRect} onDismiss={closeElement}
-                move={(positions) => {
-                  if (analysis) setManualPositions((previous) => ({ ...previous, ...positions }));
-                  else setFrames((open) => open.map((frame) => {
-                    const position = positions[frame.screenId];
-                    return position ? { ...frame, position } : frame;
-                  }));
-                }} />
+                onPick={pickElement} onRect={updateElementRect} onDismiss={closeElement} />
               {!personal && !team && selection.element && target && canvasBoundary && (
                 <ElementCard key={`${selection.screenId}:${selection.element.id}:${target.versionId}`} element={selection.element}
                   path={elementFile?.path ?? ""} boundary={canvasBoundary} onClose={closeElement}
@@ -832,7 +842,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
             <footer className="canvas-footer"><span role="status">
               {appliedCopy ? <span className="canvas-save-receipt"><Check size={14} aria-hidden="true" /> 작업 사본에 저장됨
                 <span title={appliedCopy}>{appliedCopy.length > 45 ? `${appliedCopy.slice(0, 45)}…` : appliedCopy}</span>
-              </span> : editing ? "작업 처리 중…" : compareError || editStatus || (record.pendingReviewHistory?.length ? "작업본 저장됨 · 이력 기록 실패" : "") || (canvasSaveIssue
+              </span> : editing ? "작업 처리 중…" : sharedLayout.error || compareError || editStatus || (record.pendingReviewHistory?.length ? "작업본 저장됨 · 이력 기록 실패" : "") || (canvasSaveIssue
                 ? "캔버스 배치를 저장하지 못했습니다." : saveIssue ? "열린 화면과 선택을 저장하지 못했습니다." : "격리된 정적 미리보기")}
             </span><CanvasHint /></footer>
           </main>

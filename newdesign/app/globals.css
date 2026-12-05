@@ -502,6 +502,9 @@ svg { flex-shrink: 0; }
 .team-canvas-cursors { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
 .team-frame-cursors { z-index: 5; }
 .team-cursor { position: absolute; display: flex; align-items: flex-start; transform-origin: top left; white-space: nowrap; color: #16645a; }
+@media (prefers-reduced-motion: no-preference) {
+  .team-cursor { transition: left 120ms linear, top 120ms linear; }
+}
 .team-cursor svg { flex: none; margin: -2px 0 0 -2px; fill: currentColor; stroke: white; stroke-width: 1.5; }
 .team-cursor > span { margin: 12px 0 0 -4px; padding: 3px 6px; border-radius: 5px; background: #16645a; color: white; font-size: 11px; line-height: 1.2; }
 .project-import-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; background: #fafcff; border-bottom: 1px solid #dce5f0; }

@@ -15,6 +15,7 @@ import type { ScreenId } from "../lib/domain";
 import type { CommentMutation, CommentPoint, CommentSnapshot, CommentThread, CommentViewport } from "../lib/team-comments";
 
 import { TeamPresence, useCursorStream } from "./team-presence";
+import { createTeamLayoutChannel } from "./team-layout";
 
 type CommentPanel =
   | { kind: "draft"; frameId: ScreenId; point: CommentPoint }
@@ -24,6 +25,7 @@ type CommentPanel =
 type TeamEvent = { revision: string; threads: CommentThread[] | null; editing: TeamEditingState };
 type CommentsContext = {
   editing: TeamEditingState;
+  layout: ReturnType<typeof createTeamLayoutChannel>;
   acceptEditing: (state: TeamEditingState) => void;
   threads: CommentThread[];
   mode: boolean;
@@ -46,6 +48,7 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
   const [mode, setMode] = useState(false);
   const [panel, show] = useState<CommentPanel | null>(null);
   const endpoint = "/api/teams/" + encodeURIComponent(id) + "/comments";
+  const layout = useMemo(() => createTeamLayoutChannel("/api/teams/" + encodeURIComponent(id) + "/layout"), [id]);
 
   const { publish, identity, opened, disconnected, cursors, receive, clear } = useCursorStream(endpoint);
   const acceptEditing = useCallback((state: TeamEditingState) => {
@@ -68,6 +71,7 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
       events?.close();
       disconnected();
       clear();
+      layout.clear();
       setConnection("denied");
       setSnapshot({ revision: "-1", threads: [] });
       setEditing({ workVersion: "-1", lockRevision: "-1", lock: null });
@@ -83,6 +87,7 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
         opened();
       };
       source.addEventListener("cursors", receive);
+      source.addEventListener("layout", layout.receive);
       source.onmessage = (event) => {
         try { accept(JSON.parse(event.data) as TeamEvent); }
         catch { /* The next authorized snapshot replaces out-of-date state. */ }
@@ -105,7 +110,7 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
       control.abort(); events?.close(); disconnected();
       clearTimeout(retry); clearTimeout(clearCursors);
     };
-  }, [accept, clear, disconnected, endpoint, identity, opened, receive]);
+  }, [accept, clear, disconnected, endpoint, identity, layout, opened, receive]);
 
   useEffect(() => {
     if (!mode && !panel) return;
@@ -119,7 +124,7 @@ export function TeamCommentProvider({ id, children }: { id: string; children: Re
   }, [mode, panel]);
 
   const value: CommentsContext = {
-    threads: snapshot.threads, mode, panel, connection, show, editing, acceptEditing,
+    threads: snapshot.threads, mode, panel, connection, show, editing, acceptEditing, layout,
     openSavedThread: (frameId, point, id) => show((current) =>
       current?.kind === "draft" && current.frameId === frameId && current.point === point
         ? { kind: "thread", frameId, id } : current),
