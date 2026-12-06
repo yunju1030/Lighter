@@ -1,6 +1,6 @@
 "use client";
 
-import { FileArchive, FolderOpen, Upload, Zap } from "lucide-react";
+import { ArrowLeft, FileArchive, FolderOpen, Upload, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -39,7 +39,18 @@ function makeScan(team: boolean) {
   };
 }
 
-export function ProjectEntry({ reason, team = false, entryLayout = false, account }: { reason?: string; team?: boolean; entryLayout?: boolean; account?: string }) {
+function firstParam(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function projectParent(value: string | null | undefined) {
+  return value && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value) ? value : undefined;
+}
+
+export function ProjectEntry({ reason, team = false, entryLayout = false, account, initialQuery }: {
+  reason?: string; team?: boolean; entryLayout?: boolean; account?: string;
+  initialQuery?: { import?: string | string[]; parent?: string | string[] };
+}) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const drop = useRef<HTMLElement>(null);
@@ -55,10 +66,13 @@ export function ProjectEntry({ reason, team = false, entryLayout = false, accoun
   const [dragging, setDragging] = useState(false);
   const [pending, setPending] = useState<Awaited<ReturnType<typeof readProject>> | null>(null);
   const retryImport = useRef<{ record: SavedProject; message: string; checkpoint: PersonalImportCheckpoint; parent?: string } | null>(null);
-  const [source, setSource] = useState<"zip" | "figma">("zip");
+  const [source, setSource] = useState<"zip" | "figma">(() =>
+    firstParam(initialQuery?.import) === "figma" ? "figma" : "zip");
   const figmaButton = useRef<HTMLButtonElement>(null);
+  const restoreTriggerFocus = useRef(false);
   const [focusFigma, setFocusFigma] = useState(false);
-  const [parent, setParent] = useState<string>();
+  const [importingFrame, setImportingFrame] = useState(false);
+  const [parent, setParent] = useState(() => projectParent(firstParam(initialQuery?.parent)));
   const [recent, setRecent] = useState<Awaited<ReturnType<typeof recentProjects>>>([]);
   const [recentLoading, setRecentLoading] = useState(true);
   const [recentError, setRecentError] = useState("");
@@ -71,12 +85,12 @@ export function ProjectEntry({ reason, team = false, entryLayout = false, accoun
       const query = new URLSearchParams(location.search);
       const figma = query.get("import") === "figma";
       setSource(figma ? "figma" : "zip");
-      const id = query.get("parent");
-      setParent(id && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) ? id : undefined);
+      setParent(projectParent(query.get("parent")));
       if (fromHistory) {
         setFocusFigma(figma);
         setError("");
-        if (!figma) requestAnimationFrame(() => figmaButton.current?.focus({ preventScroll: true }));
+        restoreTriggerFocus.current = !figma;
+        if (!figma) setImportingFrame(false);
       }
     }
     restore(false);
@@ -85,6 +99,13 @@ export function ProjectEntry({ reason, team = false, entryLayout = false, accoun
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, [team]);
+
+  useEffect(() => {
+    if (source === "zip" && restoreTriggerFocus.current) {
+      restoreTriggerFocus.current = false;
+      figmaButton.current?.focus({ preventScroll: true });
+    }
+  }, [source]);
 
   useEffect(() => {
     if (team) return;
@@ -232,14 +253,13 @@ export function ProjectEntry({ reason, team = false, entryLayout = false, accoun
       url.searchParams.delete("import");
       if (window.history.state?.lighterImportReturn === url.href) {
         window.history.back();
-        return;
-      }
-      window.history.replaceState(null, "", url);
+      } else window.history.replaceState(null, "", url);
     }
     setError("");
     setFocusFigma(next === "figma");
+    restoreTriggerFocus.current = next === "zip";
+    setImportingFrame(false);
     setSource(next);
-    if (next === "zip") requestAnimationFrame(() => figmaButton.current?.focus());
   }
 
   async function start(file?: File, sample = false) {
@@ -309,7 +329,7 @@ export function ProjectEntry({ reason, team = false, entryLayout = false, accoun
         <button className="import-secondary" onClick={() => { setPending(null); setFileName(""); locked.current = false; }}>다른 ZIP 선택</button>
       </section>
     ) : source === "figma" ? (
-      <FigmaImport team={team ? parent : undefined} processing={status} focusHeading={focusFigma} onBack={() => chooseSource("zip")}
+      <FigmaImport team={team ? parent : undefined} processing={status} onImporting={setImportingFrame} focusHeading={focusFigma}
         next={(team ? "/teams/new" : "/personal") + "?" + new URLSearchParams({ import: "figma", ...(parent ? { parent } : {}) })}
         accept={async (file) => {
           if (!checkName()) throw new Error("먼저 팀에서 사용할 표시 이름을 입력해 주세요.");
@@ -390,7 +410,13 @@ export function ProjectEntry({ reason, team = false, entryLayout = false, accoun
     </a></li>
   ))}</ul>;
 
-  if (entryLayout) return <EntryLayout mode={team ? "team-upload" : "personal"} title={parent ? "프로젝트에 작업 가져오기" : team ? "팀 프로젝트 만들기" : "프로젝트 가져오기"}>
+  const backToZip = source === "figma" && !pending ? <button type="button" className={styles.back}
+    disabled={!!status || importingFrame} onClick={() => chooseSource("zip")}>
+    <ArrowLeft size={15} aria-hidden="true" /> ZIP으로 돌아가기
+  </button> : undefined;
+
+  if (entryLayout) return <EntryLayout mode={team ? "team-upload" : "personal"} backControl={backToZip}
+    title={parent ? "프로젝트에 작업 가져오기" : team ? "팀 프로젝트 만들기" : "프로젝트 가져오기"}>
     <div className={`${styles.personalActions} ${upload.actions}`}>
       {controls}
     </div>
@@ -411,7 +437,7 @@ export function ProjectEntry({ reason, team = false, entryLayout = false, accoun
   return <main className="import-page">
     <header className="topbar"><div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div></header>
     <div className="import-content">
-      <Link className="sample-link start-back" href={team ? "/teams" : "/"}>시작으로</Link>
+      {backToZip ?? <Link className="sample-link start-back" href={team ? "/teams" : "/"}>시작으로</Link>}
       <h1>{team ? "팀 프로젝트 만들기" : "프로젝트 가져오기"}</h1>
       {controls}
       {!!recent.length && <section className="recent-projects"><h2>최근 프로젝트</h2>{recentList}</section>}

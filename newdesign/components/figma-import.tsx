@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ChevronRight, Link2, LoaderCircle, Mail } from "lucide-react";
+import { ArrowRight, ChevronRight, Link2, LoaderCircle, Mail } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { loginHref, type LoginMethods } from "../lib/auth-return";
 import { GoogleSignInButton, loginAvailabilityNote } from "./google-sign-in";
@@ -44,8 +44,9 @@ export async function figmaCall(input: Record<string, unknown>, signal = AbortSi
   return response;
 }
 
-export function FigmaImport({ next, team, processing, focusHeading, onBack, accept }: {
-  next: string; team?: string; processing: string; focusHeading: boolean; onBack: () => void; accept: (file: File) => Promise<void>;
+export function FigmaImport({ next, team, processing, onImporting, focusHeading, accept }: {
+  next: string; team?: string; processing: string; onImporting: (importing: boolean) => void;
+  focusHeading: boolean; accept: (file: File) => Promise<void>;
 }) {
   const [status, setStatus] = useState<{ configured: boolean; connected: boolean }>();
   const [link, setLink] = useState("");
@@ -76,11 +77,12 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
     return () => controller.abort();
   }, [team, statusAttempt]);
 
-  async function run(label: string, action: (signal: AbortSignal) => Promise<void>) {
+  async function run(label: string, action: (signal: AbortSignal) => Promise<void>, importing = false) {
     operation.current?.abort();
     const controller = new AbortController();
     operation.current = controller;
     setBusy(label);
+    if (importing) onImporting(true);
     setError("");
     try { await action(AbortSignal.any([controller.signal, AbortSignal.timeout(95_000)])); }
     catch (reason) {
@@ -89,6 +91,7 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
       if (operation.current === controller && !controller.signal.aborted) {
         operation.current = null;
         setBusy("");
+        if (importing) onImporting(false);
       }
     }
   }
@@ -110,9 +113,6 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
   return <section className={styles.panel} aria-labelledby="figma-import-heading">
     <header className={styles.header}>
       <FigmaMark /><h2 id="figma-import-heading" tabIndex={-1} ref={heading}>Figma에서 가져오기</h2>
-      <button type="button" className={styles.back} disabled={!!activity} onClick={onBack}>
-        <ArrowLeft size={15} aria-hidden="true" /> ZIP으로 돌아가기
-      </button>
     </header>
     <div className={styles.body}>
       {loginMethods && <>
@@ -160,7 +160,7 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
             const blob = await response.blob();
             signal.throwIfAborted();
             await accept(new File([blob], (name || "Figma") + ".zip", { type: "application/zip" }));
-          })}>프레임 가져오기 및 분석 <ArrowRight size={15} aria-hidden="true" /></button></div>
+          }, true)}>프레임 가져오기 및 분석 <ArrowRight size={15} aria-hidden="true" /></button></div>
         </div>}
       </>}
       {activity && <p className={styles.activity} role="status"><LoaderCircle size={16} aria-hidden="true" /> {activity}</p>}

@@ -148,7 +148,9 @@
   font-size: 14px;
   text-decoration: none;
 }
-.back:hover { text-decoration: underline; }
+button.back { border: 0; padding: 0; background: none; font-family: inherit; cursor: pointer; }
+button.back:disabled { opacity: .55; cursor: default; }
+.back:is(a, :enabled):hover { text-decoration: underline; }
 .modeActions { display: grid; gap: 12px; }
 .modeActions .card { min-height: 92px; padding-inline: 21px; }
 .modeActions .cardIcon { width: 41px; height: 41px; border-radius: 10px; background: #e9f3fc; }

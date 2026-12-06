@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import type { LoginMethods } from "../lib/auth-return";
 
 export function loginAvailabilityNote({ email, google }: LoginMethods) {
@@ -11,16 +12,25 @@ export function GoogleSignInButton({ next, replace, available, busy, className, 
   next: string; replace?: boolean; available: boolean; busy: boolean; className: string; description?: string;
   onBusy: (busy: boolean) => void; onError: (message: string) => void;
 }) {
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
   async function openGoogle() {
     onBusy(true);
     onError("");
     try {
       const { signIn } = await import("next-auth/react");
+      if (!active.current) return;
       const result = await signIn("google", { redirectTo: next, redirect: false });
+      if (!active.current) return;
       if (!result?.ok || !result.url) throw new Error();
       if (replace) window.location.replace(result.url);
       else window.location.assign(result.url);
     } catch {
+      if (!active.current) return;
       onError("Google 로그인을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.");
       onBusy(false);
     }

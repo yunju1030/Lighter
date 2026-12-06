@@ -17,18 +17,19 @@ export function EntryCard({ href, icon, title, description }: {
   </Link>;
 }
 
-export function EntryLayout({ mode, title, children }: {
+export function EntryLayout({ mode, title, backControl, children }: {
   mode: "personal" | "team" | "team-upload" | "team-join";
   title: string;
+  backControl?: ReactNode;
   children: ReactNode;
 }) {
   const teamChild = mode === "team-upload" || mode === "team-join";
   const showGroup = mode === "team" || mode === "team-join";
   return <main className={styles.mode + (showGroup ? " " + journey.teamMode : "")} data-entry-mode={mode}>
     <div className={styles.modeContent}>
-      <Link className={styles.back} href={teamChild ? "/teams" : "/start"}>
+      {backControl ?? <Link className={styles.back} href={teamChild ? "/teams" : "/start"}>
         <ArrowLeft size={15} aria-hidden="true" /> {teamChild ? "팀 프로젝트 목록" : "시작 화면으로"}
-      </Link>
+      </Link>}
       <h1>{title}</h1>
       {children}
     </div>
