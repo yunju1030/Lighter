@@ -69,7 +69,7 @@ function FindingCardBody({ item, controls, close }: {
     <div className={styles.content}>
       <p className={styles.fact}>{item.fact}</p>
       {!comparison && state?.status !== "applied" && item.check && <>
-        <h4 className={styles.sectionTitle}>확인할 점</h4><p>{item.check}</p>
+        <h4 className={styles.sectionTitle}>이렇게 살펴보세요</h4><p>{item.check}</p>
       </>}
       {comparison && <>
         <h4 className={styles.sectionTitle}>수정안</h4><p>{comparison.revision.reason}</p>

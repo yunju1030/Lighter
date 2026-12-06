@@ -12,7 +12,6 @@ export function useWorkingInspection(record: SavedProject, source: string | unde
   const report = source
     ? (record.workingImportReview?.source === source ? record.workingImportReview.review : undefined)
     : record.personalImportReview;
-  const inspectHere = source !== undefined && (!!source || !!report);
   const cached = report?.criterionVersion === personalCriteriaVersion ? report : undefined;
   const [failed, setFailed] = useState<{ key: string; message: string }>();
   const [attempt, retry] = useState(0);
@@ -20,7 +19,7 @@ export function useWorkingInspection(record: SavedProject, source: string | unde
   const snapshot = useEffectEvent(() => record);
   const accept = useEffectEvent(onSaved);
   useEffect(() => {
-    if (!inspectHere || source === undefined || cached) return;
+    if (source === undefined || cached) return;
     let current = true;
     async function inspect() {
       const { inspectPersonalImport } = await import("../lib/personal-import-review");
@@ -39,8 +38,8 @@ export function useWorkingInspection(record: SavedProject, source: string | unde
       if (current) setFailed({ key, message: error instanceof Error ? error.message : "프로젝트를 검사하지 못했습니다." });
     });
     return () => { current = false; };
-  }, [account, cached, inspectHere, key, source]);
-  if (!inspectHere) return undefined;
+  }, [account, cached, key, source]);
+  if (source === undefined) return undefined;
   return { state: cached ? "done" : failed?.key === key ? "failed" : "running",
     review: cached, error: failed?.key === key ? failed.message : undefined, retry: () => retry((n) => n + 1) };
 }

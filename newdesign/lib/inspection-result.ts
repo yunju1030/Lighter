@@ -14,6 +14,7 @@ export type InspectionObservation = {
     verdict?: "matched" | "unconfirmed" | "excluded";
     severity?: "red" | "yellow";
     rationale?: string;
+    nextCheck?: string;
     exception: "unconfirmed" | "not-assessed";
   }[];
 };

@@ -11,7 +11,6 @@ import "./personal-studio.css";
 import { PersonalDetails, PersonalNavigation, PersonalReviewProvider, usePersonalInspection } from "./personal-review";
 import { useFindingRevisions } from "./use-finding-revisions";
 import { useWorkingInspection } from "./use-working-inspection";
-import { personalCriteriaVersion } from "../lib/personal-criteria";
 import { changedInspectionSource } from "../lib/working-inspection";
 import { personalFigmaFindings, type PersonalFinding } from "../lib/personal-inspection";
 import { usePathname } from "next/navigation";
@@ -146,10 +145,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const findingScope = typeof journeyIndex === "number" ? journeyIndex : null;
   const workingSource = useMemo(() => personal && zipStudio ? changedInspectionSource(record.project) : undefined,
     [personal, zipStudio, record.project]);
-  const outdatedReview = record.personalImportReview && record.personalImportReview.criterionVersion !== personalCriteriaVersion;
-  const inspectSource = resume && workingSource && !outdatedReview && record.workingImportReview?.source !== workingSource &&
-    workingSource === changedInspectionSource(initialRecord.project) ? undefined : workingSource;
-  const workingInspection = useWorkingInspection(record, inspectSource, (source, review) => {
+  const workingInspection = useWorkingInspection(record, workingSource, (source, review) => {
     setRecord((latest) => {
       if (changedInspectionSource(latest.project) !== source) return latest;
       return source ? { ...latest, workingImportReview: { source, review } } : { ...latest, personalImportReview: review };
@@ -749,7 +745,9 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const rightCollapsed = !mobile && !rightOpen;
   const title = project.screens.find(({ id }) => id === selection.screenId)?.title ?? project.name;
   function openInspectionResults() {
-    const first = selectedFinding ?? findings.find((item) => item.screen === selection.screenId) ?? findings[0];
+    const pageFindings = findings.filter((item) => item.screen === selection.screenId);
+    const first = selectedFinding ?? pageFindings.find((item) => item.severity === "red") ?? pageFindings[0]
+      ?? findings.find((item) => item.severity === "red") ?? findings[0];
     if (first) pickFinding(first);
     setReviewSection("finding");
     if (mobile) setDrawer("review");

@@ -1,4 +1,4 @@
-export const rulesVersion = "2026-12-03.1";
+export const rulesVersion = "2026-12-06.2";
 export type Severity = "red" | "yellow";
 
 const guide = "온라인 다크패턴 자율관리 가이드라인";
@@ -9,7 +9,7 @@ export const rules = [
   { id: "10", title: "취소·탈퇴 등의 방해", classification: "공정거래위원회", document: guide, locator: "19쪽", url: guideUrl,
     red: "검증된 취소 경로에 불필요한 차단이 있고 가입 경로와 비교할 수 있음", yellow: "취소에 전화·상담·별도 경로가 필요하다는 안내",
     exclude: "분명한 직접 취소 경로 또는 합리적인 보안 확인", normal: "계정 설정에서 직접 해지 및 결과 확인",
-    clue: /(?=.*(?:취소|해지|탈퇴|cancel|unsubscribe))(?=.*(?:전화|상담|문의|별도|불가|해야|call|contact|only))/i,
+    clue: /(?=.*(?:취소|해지|탈퇴|cancel|unsubscribe))(?=.*(?:전화|상담|통화|방문|불가|불가능|할 수 없|되지 않|지원하지 않|call|contact|only))/i,
     question: "가입과 해지의 실제 경로를 비교했나요? 온라인에서 직접 해지할 수 있나요?" },
   { id: "3", title: "특정옵션의 사전선택", classification: "공정거래위원회", document: guide, locator: "19쪽", url: guideUrl,
     red: "같은 유료 옵션의 비용·선택 컨트롤·첫 진입 기본값이 확인됨", yellow: "같은 유료 옵션의 비용과 선택 상태가 보이지만 초기값이나 이전 조작이 미확인",
@@ -67,8 +67,19 @@ export function decide(ruleId: string, evidence: Evidence): Severity | undefined
   }
   const text = evidence.observation.replace(/\s+/g, " ");
   if (!rule.clue.test(text) && !(ruleId === "forced-enrollment" && evidence.verified === "required-enrollment")) return;
-  if (ruleId === "10" && /직접\s*(?:해지|취소|탈퇴)|온라인으로\s*(?:해지|취소|탈퇴)\s*가능|cancel online/i.test(text)) return;
-  if (ruleId === "2" && /선택\s*(?:가능|사항)|선택형|optional|총액에 포함/i.test(text)) return;
+  if (ruleId === "10") {
+    const supportOnly = /(?:해지|취소|탈퇴)(?:에 관한|\s*관련)?\s*(?:문의|안내|상담)(?:는|은|만|의|용)/.test(text);
+    const notRequired = /(?:전화|상담|방문|통화).{0,18}(?:필요.{0,4}없|필요하지 않|없이|안 해도)/.test(text);
+    const requiresContact = !supportOnly && !notRequired &&
+      /(?:전화|통화|상담(?:원|센터)?|고객센터|방문)(?:로|으로|에서|을 통해|를 통해|으로 연락해|하여|해서)?\s*만|(?:전화|상담|통화|방문).{0,12}(?:해야|거쳐야|필수|[이가] 필요)|(?:must|only|have to)\s+(?:call|contact|visit)|(?:only|exclusively)\s+(?:by phone|in person)/i.test(text);
+    const onlineBlocked = /(?:온라인|앱|웹|인터넷).{0,18}(?:해지|취소|탈퇴).{0,9}(?:불가|불가능|할 수 없|되지 않|지원하지 않)|(?:해지|취소|탈퇴).{0,14}(?:온라인|앱|웹)에서(?:는)?\s*(?:불가|불가능|할 수 없)/i.test(text);
+    if (!requiresContact && !onlineBlocked) return;
+  }
+  if (ruleId === "2") {
+    if (/선택\s*(?:가능|사항)|선택형|optional/i.test(text)) return;
+    const included = /(?:가격|총액|금액|요금|합계)(?:에|에는|은|은 이미).{0,50}(?:포함|반영)|(?:수수료|비용|요금).{0,24}(?:포함돼|포함되|포함한|포함됨)|\bfees? (?:are )?included\b/i.test(text);
+    if (included && !/미포함|불포함|포함.{0,5}(?:않|안 됨)|별도|제외|추가로|excluded/i.test(text)) return;
+  }
   if (ruleId === "forced-enrollment" && /비회원\s*(?:구매|결제)|guest checkout/i.test(text)) return;
   if (ruleId === "out-of-context" && !/보안\s*설정|배송\s*설정|security settings|shipping settings|관련 없는|unrelated/i.test(text)) return;
   if (ruleId === "time-limit" && !/마감|종료|남은|남았|할인|특가|제안|ends|remaining|left/i.test(text)) return;

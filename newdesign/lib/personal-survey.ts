@@ -70,7 +70,34 @@ export function verifySurveyGuard(source: string, buttonId: string, radioName: s
       const css = literal(list(queryCall, "arguments")[0]);
       if (child(child(queryCall, "callee"), "property")?.name !== "querySelectorAll" ||
         typeof css !== "string" || css.match(/\[name\s*=\s*['"]([^'"]+)['"]\]/)?.[1] !== radioName) continue;
-      return { line: statement.loc.start.line, text: source.slice(statement.start, statement.end) };
+      // A disabled button alone cannot show that answering unlocks it. Trace the
+      // change listener on this group back to the same button and selection.
+      const writes = nodes.filter((node) => {
+        const left = child(node, "left");
+        return node.type === "AssignmentExpression" && child(left, "property")?.name === "disabled" &&
+          definition(child(left, "object")?.name, left) === binding;
+      });
+      const write = writes.length === 1 ? writes[0] : undefined;
+      const value = child(write, "right");
+      const matchesSelection = write?.operator === "=" && value?.operator === "!" &&
+        definition(child(child(value, "argument"), "callee")?.name, value) === selector;
+      const update = matchesSelection && nodes.find((fn) => fn.type === "FunctionDeclaration" &&
+        list(child(fn, "body"), "body").some((line) => child(line, "expression") === write));
+      const wired = update && nodes.some((loop) => {
+        const each = child(loop, "callee");
+        const visit = list(loop, "arguments")[0];
+        if (!visit || child(each, "property")?.name !== "forEach" || definition(child(each, "object")?.name, each) !== radios) return false;
+        return nodes.some((event) => {
+          if (event.start < visit.start || event.end > visit.end || event.type !== "CallExpression") return false;
+          const listener = child(event, "callee");
+          const [type, handler] = list(event, "arguments");
+          return child(listener, "property")?.name === "addEventListener" &&
+            child(listener, "object")?.name === list(visit, "params")[0]?.name &&
+            (literal(type) === "change" || literal(type) === "input") && handler?.name === child(update, "id")?.name;
+        });
+      });
+      const cite = (node: Node) => ({ line: node.loc!.start.line, text: source.slice(node.start, node.end) });
+      return { blocked: cite(statement), enabled: wired && write ? cite(write) : undefined, advance: cite(transition) };
     }
   }
 }

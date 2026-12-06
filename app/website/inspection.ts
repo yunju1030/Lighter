@@ -27,6 +27,7 @@ const addOn = ruleFor("3")!.clue;
 const commerce = /상품|제품|주문|결제|구매|장바구니|합계|금액|가격|수량|checkout|payment|cart\b|order\b|product|buy\b|subtotal|total\b/i;
 const summary = /주문\s*(?:요약|내역|확인|완료)|선택(?:한|된)\s*(?:옵션|상품|내역)|결제\s*(?:내역|완료)|구매\s*내역|order\s*(?:summary|details|confirmation)|review (?:your )?order|your selection|selected (?:items|options)/i;
 const nonAddOn = /개인정보|이용약관|동의|소식|광고\s*수신|뉴스레터|로그인|newsletter|terms of|privacy|remember me|marketing/i;
+const freeChoice = /무료|무상|(?<![\d,.])0\s*원|(?:선택|신청|가입|추가|포장|보증|보험)\s*(?:하지\s*않|안\s*함|없음)|no (?:thanks|protection|coverage)|without|free\b/i;
 const serverTemplate = /<\?(?:php|=)|<%[=@#-]?|\{%\s*(?:extends|include|block|for|if)\b/i;
 
 export function parseMarkup(source: string) {
@@ -58,7 +59,7 @@ function normalize(text: string) {
   return text.replace(/\s+/g, " ").trim();
 }
 
-function textOf(node: Node, limit = 420) {
+export function textOf(node: Node, limit = 420) {
   const pieces: string[] = [];
   let length = 0;
   const stack = [node];
@@ -85,7 +86,7 @@ function parentsOf(element: Element) {
   return parents;
 }
 
-function displayed(element: Element) {
+export function displayed(element: Element) {
   return [element, ...parentsOf(element)].every((node) =>
     attr(node, "hidden") === undefined && attr(node, "aria-hidden") !== "true" &&
     !/^(template|noscript)$/.test(node.tagName) &&
@@ -96,13 +97,13 @@ function displayed(element: Element) {
 function displayedState(control: Element) {
   if (control.tagName === "input") {
     const type = (attr(control, "type") ?? "").toLowerCase();
-    if (type === "checkbox" || type === "radio") return { type, selected: attr(control, "checked") !== undefined, state: "HTML checked 속성" };
+    if (type === "checkbox" || type === "radio") return { type, selected: attr(control, "checked") !== undefined };
   }
   if (control.tagName === "option") {
-    return { type: "option", selected: attr(control, "selected") !== undefined, state: "HTML selected 속성" };
+    return { type: "option", selected: attr(control, "selected") !== undefined };
   }
   if (/^(checkbox|radio|switch|option)$/.test(attr(control, "role") ?? "")) {
-    return { type: "custom", selected: attr(control, "aria-checked") === "true" || attr(control, "aria-selected") === "true", state: "접근성 속성의 선택 상태" };
+    return { type: "custom", selected: attr(control, "aria-checked") === "true" || attr(control, "aria-selected") === "true" };
   }
 }
 
@@ -110,8 +111,7 @@ function hasCharge(text: string) {
   return [...text.matchAll(pricePattern)].find(([price]) => /[1-9]/.test(price))?.[0].trim() ?? "";
 }
 
-export function inspectPage(source: string): { findings: Finding[]; limitation?: string } {
-  const document = parseMarkup(source);
+export function inspectPage(source: string, document = parseMarkup(source)): { findings: Finding[]; limitation?: string } {
   const nodes = elements(document).filter(htmlElement);
   const body = nodes.find((node) => node.tagName === "body");
   const headings = nodes.filter((node) => /^(h[1-6]|title|legend)$/.test(node.tagName) && displayed(node)).map((node) => textOf(node, 100));
@@ -136,59 +136,83 @@ export function inspectPage(source: string): { findings: Finding[]; limitation?:
     if (target && displayed(node)) labels.set(target, [...(labels.get(target) ?? []), textOf(node, 150)]);
   }
 
-  const defaultOptions = new Map<Element, string>();
+  function controlLabel(node: Element) {
+    if (node.tagName === "option") {
+      return normalize(attr(node, "label") || node.childNodes.flatMap((child) => "value" in child ? [child.value] : []).join(" "));
+    }
+    const referenced = (attr(node, "aria-labelledby") ?? "").split(/\s+/).flatMap((key) => {
+      const target = ids.get(key);
+      return target ? [textOf(target, 140)] : [];
+    }).join(" ");
+    const wrapper = parentsOf(node).find((parent) => parent.tagName === "label");
+    return referenced || attr(node, "aria-label") || labels.get(attr(node, "id") ?? "")?.join(" ") ||
+      (wrapper && textOf(wrapper, 150)) || (attr(node, "role") ? textOf(node, 150) : "");
+  }
+  const disabledControl = (node: Element) => [node, ...parentsOf(node)].some((parent) =>
+    attr(parent, "disabled") !== undefined || attr(parent, "aria-disabled") === "true");
+  const isFreeAlternative = (node: Element) => {
+    const label = controlLabel(node);
+    return freeChoice.test(label) && !hasCharge(label) && displayed(node) && !disabledControl(node);
+  };
+  const defaultOptions = new Set<Element>();
+  const hasFreeOption = new Set<Element>();
   for (const select of nodes.filter((node) => node.tagName === "select")) {
     const options = elements(select).filter((node) => node.tagName === "option");
     const explicit = options.filter((node) => attr(node, "selected") !== undefined);
     const multiple = attr(select, "multiple") !== undefined;
-    const firstEnabled = () => options.find((node) => attr(node, "disabled") === undefined &&
-      !(node.parentNode && "tagName" in node.parentNode && node.parentNode.tagName === "optgroup" && attr(node.parentNode, "disabled") !== undefined));
+    const firstEnabled = () => options.find((node) => !disabledControl(node));
     const defaultOption = explicit.at(-1) ?? (Number(attr(select, "size") || 1) <= 1 ? firstEnabled() : undefined);
     for (const option of multiple ? explicit : defaultOption ? [defaultOption] : []) {
-      defaultOptions.set(option, explicit.includes(option) ? "HTML selected 속성" : "브라우저의 첫 항목 기본 선택");
+      defaultOptions.add(option);
     }
+    if (!multiple && defaultOption && options.some((option) => option !== defaultOption && isFreeAlternative(option) &&
+      !(attr(select, "required") !== undefined && attr(option, "value") === ""))) hasFreeOption.add(defaultOption);
   }
-  const radioGroups = new Map<Element | undefined, Map<string, Element>>();
-  const radioOwners = new Map<Element, Element | undefined>();
-  for (const radio of nodes.filter((node) => displayedState(node)?.type === "radio" && attr(node, "checked") !== undefined)) {
+  type RadioGroup = { selected?: Element; hasFree: boolean };
+  const radioGroups = new Map<Element | undefined, Map<string, RadioGroup>>();
+  const groupOfRadio = new Map<Element, RadioGroup>();
+  for (const radio of nodes.filter((node) => node.tagName === "input" && attr(node, "type")?.toLowerCase() === "radio")) {
     const name = attr(radio, "name");
     if (!name) continue;
     const form = attr(radio, "form");
     const owner = form === undefined ? parentsOf(radio).find((parent) => parent.tagName === "form") : ids.get(form);
-    radioOwners.set(radio, owner?.tagName === "form" ? owner : undefined);
-    const key = radioOwners.get(radio);
-    const group = radioGroups.get(key) ?? new Map<string, Element>();
-    group.set(name, radio);
-    radioGroups.set(key, group);
+    const key = owner?.tagName === "form" ? owner : undefined;
+    const groups = radioGroups.get(key) ?? new Map<string, RadioGroup>();
+    const group = groups.get(name) ?? { hasFree: false };
+    if (attr(radio, "checked") !== undefined) group.selected = radio;
+    if (isFreeAlternative(radio)) group.hasFree = true;
+    groups.set(name, group);
+    radioGroups.set(key, groups);
+    groupOfRadio.set(radio, group);
   }
 
   const pageHeadings = headings.join(" ").slice(0, 1200);
+  const mainHeading = nodes.find((item) => item.tagName === "h1" && displayed(item));
   const findings: Finding[] = [];
   for (const node of nodes) {
     const state = displayedState(node);
     const location = node.sourceCodeLocation;
     const selected = state?.type === "option" ? defaultOptions.has(node) : state?.selected;
     if (!state || !selected || !location?.startTag || !displayed(node)) continue;
-    if (radioOwners.has(node) && radioGroups.get(radioOwners.get(node))?.get(attr(node, "name")!) !== node) continue;
+    const radio = groupOfRadio.get(node);
+    if (radio && radio.selected !== node) continue;
 
     const parents = parentsOf(node);
     const id = attr(node, "id");
     const wrapper = parents.find((parent) => parent.tagName === "label");
-    const accessible = (attr(node, "aria-labelledby") ?? "").split(/\s+/).map((key) => {
+    const label = controlLabel(node);
+    const description = (attr(node, "aria-describedby") ?? "").split(/\s+/).flatMap((key) => {
       const target = ids.get(key);
-      return target ? textOf(target, 140) : "";
-    }).filter(Boolean).join(" ");
-    const selfText = state.type === "option"
-      ? normalize(node.childNodes.filter((child) => "value" in child).map((child) => child.value).join(" "))
-      : state.type === "custom" ? textOf(node, 150) : "";
-    const label = accessible || (wrapper && textOf(wrapper, 150)) || (id && labels.get(id)?.join(" ")) ||
-      attr(node, "aria-label") || selfText || "";
+      return target ? [textOf(target, 150)] : [];
+    }).join(" ");
+    const namedOption = normalize(label + " " + description);
+    if (freeChoice.test(namedOption) && !hasCharge(namedOption)) continue;
     const local = parents.filter((parent) => !/^(html|body|head|main|form|select)$/.test(parent.tagName)).slice(0, 3);
     const row = local.find((parent) => parent !== wrapper && textOf(parent, 210).length <= 180 &&
       elements(parent).filter((item) => displayedState(item)).length === 1 && hasCharge(textOf(parent, 210)));
     const nearby = row ? textOf(row, 210) : "";
-    const evidence = normalize([label, nearby].filter(Boolean).join(" "));
-    const price = hasCharge(label) || hasCharge(nearby);
+    const evidence = normalize([namedOption, nearby].filter(Boolean).join(" "));
+    const price = hasCharge(namedOption) || hasCharge(nearby);
     if (!evidence || !price || nonAddOn.test(label)) continue;
 
     const group = parents.find((parent) => /^(fieldset|section|article|form)$/.test(parent.tagName));
@@ -198,24 +222,29 @@ export function inspectPage(source: string): { findings: Finding[]; limitation?:
     const optionHint = addOn.test(evidence);
     if (!optionHint && !(inCommerce && /[+＋]/.test(evidence))) continue;
 
-    const surroundingHeadings = parents.flatMap((parent) => parent.childNodes.filter(
-      (child): child is Element => "tagName" in child && /^(h[1-6]|legend)$/.test(child.tagName),
-    )).map((heading) => textOf(heading, 100)).join(" ");
-    const summaryState = summary.test([pageHeadings, surroundingHeadings, context].join(" "));
-    const disabled = [node, ...parents].some((parent) => attr(parent, "disabled") !== undefined || attr(parent, "aria-disabled") === "true");
+    // A read-only summary can be a sibling of the editable order form.
+    const surroundingHeadings = parents.map((parent) => parent.childNodes.filter(
+      (child): child is Element => "tagName" in child && /^(h[1-6]|legend)$/.test(child.tagName) &&
+        (child.sourceCodeLocation?.startOffset ?? Infinity) < location.startOffset && displayed(child),
+    ).at(-1)).flatMap((heading) => heading ? [textOf(heading, 100)] : []);
+    const summaryState = summary.test([mainHeading && textOf(mainHeading, 100), ...surroundingHeadings].join(" "));
+    const disabled = disabledControl(node);
     const checked = location.attrs?.checked;
-    const originalTag = source.slice(location.startTag.startOffset, location.startTag.endOffset);
     const checkedOnce = checked && !/\schecked(?=[\s=>/])/i.test(source.slice(checked.endOffset, location.startTag.endOffset));
-    const bound = /\bv-model\b|\bdata-bind\b|\bx-model\b/i.test(originalTag);
-    const required = attr(node, "required") !== undefined || attr(node, "aria-required") === "true";
-    const verified = state.type === "checkbox" && checked && checkedOnce && inCommerce && !summaryState && !disabled && !required && !bound;
+    const select = state.type === "option" ? parents.find((parent) => parent.tagName === "select") : undefined;
+    const owner = select ?? node;
+    const bound = owner.attrs.some(({ name }) => /^(?:v-model|data-bind|x-model)(?:$|[.:])/i.test(name));
+    const required = attr(owner, "required") !== undefined || attr(owner, "aria-required") === "true";
+    const optionalDefault = state.type === "checkbox" ? checkedOnce && !required :
+      optionHint && (radio && checkedOnce && radio.hasFree || hasFreeOption.has(node));
+    const verified = optionalDefault && inCommerce && !summaryState && !disabled && !bound;
     const severity = decide("3", { observation: evidence, paid: Boolean(price), selected: true, verified: verified ? "initial-paid-selection" : undefined });
     if (!severity) continue;
-    const canPatch = severity === "red" && label && addOn.test(label);
+    const canPatch = severity === "red" && state.type === "checkbox" && checked && label && addOn.test(label);
     const patch = canPatch ? { start: checked!.startOffset, end: checked!.endOffset } : undefined;
-    const reason = summaryState || disabled ? "주문 요약 또는 편집할 수 없는 상태예요. 고객이 앞 단계에서 선택했는지 확인해 주세요."
-      : severity === "red" ? "정적 HTML의 초기 상태에서 이 유료 부가 옵션의 체크박스가 선택되어 있어요."
-      : "유료 옵션은 선택되어 있지만 초기값인지, 고객 선택을 반영한 상태인지 HTML만으로 판단하기 어려워요.";
+    const reason = summaryState || disabled ? "이 화면에는 선택한 옵션이 표시돼요. 앞 단계에서 직접 골랐는지 살펴보세요."
+      : severity === "red" ? `직접 고르기 전부터 ${price.replace(/^[+＋]\s*/, "")}짜리 부가 옵션이 선택돼 있어요.`
+      : "유료 옵션이 선택돼 있어요. 처음부터 선택돼 있었는지는 이 화면만으로 알기 어려워요.";
     const typeLabel = node.tagName === "input" ? 'input[type="' + state.type + '"]' : node.tagName;
     findings.push({
       id: "option-" + location.startOffset,
@@ -227,7 +256,7 @@ export function inspectPage(source: string): { findings: Finding[]; limitation?:
       line: location.startLine,
       column: location.startCol,
       offset: location.startOffset,
-      reason: (defaultOptions.get(node) ?? state.state) + "에서 선택 상태가 확인됩니다. " + reason,
+      reason,
       patch,
     });
   }
@@ -235,7 +264,9 @@ export function inspectPage(source: string): { findings: Finding[]; limitation?:
   const staticForm = !nodes.some(node => node.tagName === "script" || node.attrs.some(attribute => /^on/i.test(attribute.name)));
   for (const node of nodes) {
     const location = node.sourceCodeLocation?.startTag;
-    if (!location || !displayed(node) || !/^(button|a|label|p|li|span|small|strong|summary|output|time|h[1-6])$/.test(node.tagName)) continue;
+    if (!location || !displayed(node) || !/^(button|a|label|p|li|span|small|strong|summary|output|time|div|h[1-6])$/.test(node.tagName)) continue;
+    if (node.tagName === "div" && node.childNodes.some((child) => "tagName" in child &&
+      /^(?:div|p|section|article|ul|ol|form|button|a|input|label|select|h[1-6])$/.test(child.tagName))) continue;
     const label = textOf(node, 180);
     if (!label || label.length >= 180 || node.childNodes.some(child => "tagName" in child && textOf(child) === label)) continue;
     for (const rule of rules) {
@@ -256,7 +287,7 @@ export function inspectPage(source: string): { findings: Finding[]; limitation?:
       findings.push({ id: rule.id + "-" + location.startOffset, typeId: rule.id, severity, ruleVersion: rulesVersion,
         label, context: "", price: "", location: node.tagName, offset: location.startOffset,
         line: location.startLine, column: location.startCol,
-        reason: blocks ? "이 결제 양식에서 광고 가입 체크박스를 선택하지 않으면 브라우저의 필수 입력 검사를 통과할 수 없어요." : rule.question });
+        reason: blocks ? "이 결제 양식에서 광고 가입 체크박스를 선택하지 않으면 브라우저의 필수 입력 검사를 통과할 수 없어요." : rule.id === "10" ? "이 화면은 해지를 요청할 수 있는 방법을 제한하고 있어요." : rule.question });
     }
   }
   return { findings };

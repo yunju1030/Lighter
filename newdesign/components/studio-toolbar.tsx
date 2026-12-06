@@ -3,12 +3,18 @@
 import { CheckCheck, CircleAlert, FileStack, GitFork, LayoutGrid, LoaderCircle, ScanLine, ScanSearch } from "lucide-react";
 import type { ReactNode } from "react";
 
+export function inspectionStatusLabel(state: "running" | "done" | "failed" | undefined, limited: boolean) {
+  if (state === "done") return limited ? "직접 살펴볼 점이 있어요" : "검사 완료";
+  if (state === "running") return "검사 중";
+  if (state === "failed") return "검사를 마치지 못했어요";
+  return "검사 전";
+}
+
 export function StudioInspectionStatus({ state, limited, warnings, cautions, open }: {
   state?: "running" | "done" | "failed"; limited: boolean; warnings: number; cautions: number; open: () => void;
 }) {
   const done = state === "done";
-  const label = done ? limited ? "일부 확인 필요" : "검사 완료"
-    : state === "running" ? "검사 중" : state === "failed" ? "검사 미완료" : "검사 전";
+  const label = inspectionStatusLabel(state, limited);
   const Icon = done ? limited ? CircleAlert : CheckCheck : state === "running" ? LoaderCircle : ScanSearch;
   return <button type="button" className="studio-status" onClick={open}
     title="검사 결과 열기" aria-label={`검사 결과 열기 · ${label}${done ? ` · 경고 ${warnings} · 주의 ${cautions}` : ""}`}>

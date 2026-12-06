@@ -1,7 +1,7 @@
 import "server-only";
 import { object, readInspectionRequest } from "./inspection-request";
 import { configuredPersonalInspectionModel, InspectionModelError } from "./inspection-model";
-import { runFlowInspection } from "./inspection-agent";
+import { runFlowInspection, type ZipCandidate } from "./inspection-agent";
 import { personalEvidence, personalEvidenceVersion } from "./personal-evidence";
 import { reviewCriteria } from "../../../server/review-criteria";
 import { basename, dirname } from "node:path";
@@ -71,16 +71,28 @@ export async function inspectScope(body: InspectionScopeRequest | null, signal: 
         pages: input.journey.steps.length, phase: "page_input", code: "missing_excerpts" });
       return Response.json({ error: "개별 페이지의 검사 근거를 읽지 못했습니다.", code: "missing_excerpts", requestId }, { status: 422 });
     }
-    const observations = Array.isArray(body?.signals) ? body.signals.slice(0, 24).flatMap((item) => {
+    const observations: ZipCandidate[] = Array.isArray(body?.signals) ? body.signals.slice(0, 24).flatMap((item) => {
       if (!object(item) || typeof item.title !== "string" || typeof item.fact !== "string") return [];
       const type = personalType(item.title);
-      if (!type) return [];
-      const locations = object(item.audit) && Array.isArray(item.audit.evidence) ? item.audit.evidence.slice(0, 8).flatMap((e) => {
+      const fact = redactEvidence(item.fact);
+      if (!type || !fact.trim()) return [];
+      const audit = object(item.audit) ? item.audit : undefined;
+      const connections = Array.isArray(audit?.connectionIds) ? audit.connectionIds : [];
+      const locations = Array.isArray(audit?.evidence) ? audit.evidence.slice(0, 8).flatMap((e) => {
         if (!object(e) || typeof e.file !== "string" || typeof e.line !== "number") return [];
         const index = pages.findIndex((page) => page.file === e.file && page.lines.some(({ line }) => line === e.line));
-        return index >= 0 ? [{ id: "page:" + (index + 1), line: e.line }] : [];
+        if (index >= 0) return [{ id: "page:" + (index + 1), line: e.line }];
+        // A script can be shared by several pages. Keep the specific cited connection.
+        for (const source of input.sources.filter(source => connections.includes(source.connectionId))) {
+          const excerpt = source.excerpts.findIndex(part => part.file === e.file &&
+            part.lines.some(row => row.line === e.line && redactEvidence(row.text).trim()));
+          if (excerpt >= 0) return [{ id: source.connectionId + ":" + (excerpt + 1), line: e.line }];
+        }
+        return [];
       }) : [];
-      return [{ title: type.name, fact: redactEvidence(item.fact), criterionId: "official:" + type.officialId + ":required", locations }];
+      return [{ title: type.name, fact, criterionId: "official:" + type.officialId + ":required",
+        nextCheck: typeof item.check === "string" ? redactEvidence(item.check).slice(0, 420) : undefined,
+        suggestedSeverity: item.severity === "red" || item.severity === "yellow" ? item.severity : undefined, locations }];
     }) : [];
     const behavior = [flowBehavior(context), input.journey.name, ...observations.map(({ fact }) => fact),
       ...[...input.journey.transitions, ...input.journey.branches].flatMap(({ trigger, condition }) => [trigger, condition]),

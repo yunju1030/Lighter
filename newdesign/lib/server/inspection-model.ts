@@ -18,9 +18,10 @@ export class InspectionModelError extends Error {
 
 export function configuredInspectionModel(): InspectionModel {
   const config = readServerEnv();
-  if ("error" in config || !config.apiKey) throw new Error("기존 AI 서버 설정을 확인해 주세요.");
-  if (config.provider !== "deepseek") throw new Error("현재 흐름 검사에서 지원하는 제공자는 DeepSeek입니다.");
-  return chatInspectionModel("deepseek", config.apiKey, config.model);
+  if ("error" in config || !config.apiKey) {
+    throw new InspectionModelError("provider_config", "검사 서버의 AI 연결 설정을 확인해 주세요.");
+  }
+  return chatInspectionModel(config.provider, config.apiKey, config.model);
 }
 
 export function configuredPersonalInspectionModel(): InspectionModel {

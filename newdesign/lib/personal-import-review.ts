@@ -14,7 +14,7 @@ export function personalImportMessage(names: string[]) {
 
 export type PersonalImportCheckpoint = {
   completed: Map<number, PersonalFinding[]>;
-  limitations: Map<number, { name: string; index: number; items: string[] }>;
+  limitations: Map<number, NonNullable<PersonalImportReview["limitations"]>[number]>;
   version?: string;
   local?: Awaited<ReturnType<typeof inspectPersonalPages>>;
   excluded?: Map<number, NonNullable<PersonalImportReview["excluded"]>>;
@@ -31,8 +31,8 @@ type InspectionService = {
 const browserInspection: InspectionService = {
   async version() {
     const config = await fetch("/api/inspection/personal", { cache: "no-store", signal: AbortSignal.timeout(8000) })
-      .catch(() => { throw new Error("SQLite 검사 근거에 연결하지 못했습니다."); });
-    if (!config.ok) throw new Error("SQLite 검사 근거를 열지 못했습니다.");
+      .catch(() => { throw new Error("검사 기준을 불러오지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요."); });
+    if (!config.ok) throw new Error("지금은 검사 기준을 불러올 수 없어요. 잠시 후 다시 시도해 주세요.");
     return (await config.json()).version;
   },
   inspect(body) {
@@ -50,8 +50,9 @@ export function inspectionPages(input: InspectionInput, html: Map<string, string
     const source = html.get(file);
     if (source === undefined) throw new Error(`페이지 검사 근거를 읽지 못했습니다. (${file})`);
     const requiredLines = evidence.filter((item) => item.file === file).map((item) => item.line);
-    const { lines, truncated } = inspectionPageLines(source, requiredLines);
-    if (truncated || !lines.length) excerptLimits.push(`${file} · 일부 페이지 코드를 AI 검사에 인용하지 못했습니다.`);
+    const offsets = signals.flatMap(item => item.file === file && item.offset !== undefined ? [item.offset] : []);
+    const { lines, truncated } = inspectionPageLines(source, requiredLines, offsets);
+    if (truncated || !lines.length) excerptLimits.push(`${file} · 전체 코드 중 화면 요소와 관련된 부분을 발췌해서 살펴봤어요.`);
     return { file, lines };
   });
   return { pages, excerptLimits };
@@ -139,10 +140,18 @@ export async function* inspectImportScopes(record: SavedProject, checkpoint: Per
       file + " · 이 화면의 진입 경로 또는 선택지 일부는 검사 입력 한도를 초과했습니다.") ?? [];
     const navigationChecks = cancellationChecks(context).filter((item) =>
       !cancellation.findings.some(({ audit }) => audit?.evidence.some(({ file, line }) => item.includes("(" + file + ":" + line + ")"))));
-    const followUp = [...new Set([...decision.followUp, ...navigationChecks, ...cancellation.unresolved, ...contextLimits, ...excerptLimits,
-      ...local.unresolved.filter(({ screen }) => screens.has(screen)).map(({ item }) => item)])];
-    if (payload.result.coverage === "limited" && !followUp.length) followUp.push("이 검사 범위의 근거 일부를 확인하지 못했습니다.");
-    if (followUp.length) limitations.set(index, { name: input.journey.name, index, items: followUp });
+    const localNotes = local.unresolved.filter(item => screens.has(item.screen));
+    const reviewedTargets = [...decision.findings, ...decision.excluded];
+    const openQuestions = localNotes.filter(item => !item.coverage && !(item.offset !== undefined && item.title &&
+      reviewedTargets.some(target => target.file === item.file && target.offset === item.offset && target.title === item.title)));
+    const followUp = [...new Set([...decision.followUp, ...navigationChecks, ...cancellation.unresolved,
+      ...openQuestions.map(item => item.item)])];
+    const coverageNotes = [...new Set([...decision.coverageNotes, ...contextLimits, ...excerptLimits, ...localNotes.filter(item => item.coverage).map(item => item.item)])];
+    if (payload.result.coverage === "limited" && !followUp.length && !coverageNotes.length) {
+      coverageNotes.push("제공된 코드로 살펴볼 수 있는 범위까지만 검사했어요.");
+    }
+    if (followUp.length || coverageNotes.length) limitations.set(index,
+      { name: input.journey.name, index, items: followUp, ...(coverageNotes.length ? { coverageNotes } : {}) });
     completed.set(index, decision.findings);
     if (index + 1 < scopes.length) yield index;
   }
@@ -157,10 +166,11 @@ export async function* inspectImportScopes(record: SavedProject, checkpoint: Per
     if (previous) {
       aliases.set(item.id, previous.id);
       if (previous.audit && item.audit) {
+        const stronger = previous.severity === "yellow" && item.severity === "red" ? item : previous;
         const first = previous.audit;
         const next = item.audit;
         const distinct = <T,>(values: T[]) => [...new Set(values)];
-        unique.set(key, { ...previous, audit: { ...first,
+        unique.set(key, { ...stronger, id: previous.id, audit: { ...stronger.audit!,
           contributions: distinct([...first.contributions, ...next.contributions]),
           evidence: [...new Map([...first.evidence, ...next.evidence].map((evidence) => [JSON.stringify(evidence), evidence])).values()],
           comparedCaseIds: distinct([...first.comparedCaseIds, ...next.comparedCaseIds]),
