@@ -206,3 +206,9 @@
 @media (prefers-reduced-motion: reduce) {
   .handoff::after { animation: none; }
 }
+
+.stage[data-archive-departing] :is(.greeting, .continue, .start, .glass, .libraryFallback) {
+  animation: archive-depart 160ms 45ms ease-out forwards;
+  pointer-events: none;
+}
+@keyframes archive-depart { to { opacity: 0; } }

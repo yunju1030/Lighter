@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { lightRobotStudio, studioPixelRatio } from "../../lib/robot-studio";
+import { flightWindow, registerFlightSource } from "./flight-source";
 import { makePixelScreen } from "./pixel-screen";
 import { desktopAreas, type DesktopAction, type DesktopRoute } from "./desktop-screen";
 
@@ -156,6 +157,8 @@ export function mountIntro(
   let height = 1;
   let frame: number | undefined;
   let disposed = false;
+  let transferred = false;
+  let unregisterFlight: (() => void) | undefined;
   let phase: Phase = "loading";
   let scrollProgress = 0;
   let launchAt: number | undefined;
@@ -215,10 +218,10 @@ export function mountIntro(
   }
   let draw: ((now: number) => void) | undefined;
   function wake() {
-    if (frame !== undefined || !draw) return;
+    if (frame !== undefined || !draw || transferred) return;
     frame = requestAnimationFrame((now) => {
       frame = undefined;
-      draw?.(now);
+      if (!transferred) draw?.(now);
     });
   }
 
@@ -840,6 +843,43 @@ export function mountIntro(
       else if (!reduced || launchAt !== undefined) wake();
     }
 
+    unregisterFlight = registerFlightSource(() => {
+      if (disposed || transferred || phase === "launching" || phase === "fallback") return;
+      const rect = canvas.getBoundingClientRect();
+      const position = model.getWorldPosition(new THREE.Vector3());
+      const projected = position.clone().project(camera);
+      const view = position.applyMatrix4(camera.matrixWorldInverse);
+      const scale = model.getWorldScale(new THREE.Vector3()).x;
+      const depth = -view.z / scale;
+      if (depth <= 0 || !Number.isFinite(depth)) return;
+      return {
+        x: rect.left + (projected.x + 1) * rect.width / 2,
+        y: rect.top + (1 - projected.y) * rect.height / 2,
+        size: rect.height * camera.projectionMatrix.elements[5] * flightWindow / (2 * depth),
+        depth, offsetX: view.x / scale, offsetY: view.y / scale,
+        orientation: camera.getWorldQuaternion(new THREE.Quaternion()).invert()
+          .multiply(model.getWorldQuaternion(new THREE.Quaternion())),
+        model,
+        transfer() {
+          transferred = true;
+          stage.dataset.archiveDeparting = "";
+          robot.visible = robotShadow.visible = false;
+          beams.flat().forEach((part) => { part.visible = false; });
+          renderer.render(world, camera);
+          const plate = document.createElement("canvas");
+          plate.width = canvas.width;
+          plate.height = canvas.height;
+          plate.getContext("2d")?.drawImage(canvas, 0, 0);
+          canvas.after(plate);
+          return plate;
+        },
+        restore() {
+          transferred = false;
+          delete stage.dataset.archiveDeparting;
+          if (!disposed) { robot.visible = robotShadow.visible = true; wake(); }
+        },
+      };
+    });
     draw = render;
     wake();
   }, undefined, (error) => {
@@ -881,6 +921,7 @@ export function mountIntro(
     },
     dispose() {
       disposed = true;
+      unregisterFlight?.();
       stop();
       observer.disconnect();
       desktopViewport.removeEventListener("change", wake);

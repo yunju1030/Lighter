@@ -5,6 +5,7 @@ import { ArrowDown, ArrowRight, Folder } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { libraryShortcut, nextRoute, type DesktopAction, type DesktopRoute } from "./desktop-screen";
+import { requestRobotFlight } from "./flight-source";
 import { LandingHeader } from "./landing-header";
 import { CrtExplorer } from "./crt-explorer";
 import type { Phase, Point } from "./scene";
@@ -40,8 +41,7 @@ export function Intro() {
     if (action === "start") scene.current?.launch();
     else if (action === "open") {
       if (navigating.current) return;
-      navigating.current = true;
-      router.push("/library");
+      if (!requestRobotFlight("/library")) router.push("/library");
     } else setRoute((previous) => nextRoute(previous, action));
   }, [router]);
 
@@ -118,7 +118,7 @@ export function Intro() {
             <CrtExplorer route={route} onAction={dispatch} onFocusItem={(action) => scene.current?.focusDesktop(action)} />
           </div>}
         </div>
-        {ready && <Link className={styles.libraryFallback} href="/library" data-compact={phase === "ready"}>
+        {ready && <Link className={styles.libraryFallback} href="/library" onNavigate={(event) => { if (requestRobotFlight("/library")) event.preventDefault(); }} data-compact={phase === "ready"}>
           <Folder size={17} aria-hidden="true" /> {libraryShortcut}
         </Link>}
         <span className={styles.srOnly} role="status">

@@ -3,11 +3,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { libraryFolders, libraryPatterns, librarySources, type LibraryPattern } from "../../../../../app/library-content";
+import { LibraryIndex } from "../../../../components/archive/library-index";
+import { LibraryBackLink } from "../../../../components/archive/library-back-link";
+import { CheckoutDemo } from "../../../../components/archive/about-experience";
 import styles from "./dossier.module.css";
 
-type RouteProps = { params: Promise<{ type?: string[] }> };
+type RouteProps = { params: Promise<{ type?: string[] }>; searchParams: Promise<{ example?: string | string[] }> };
 const libraryTitle = "다크패턴 라이브러리";
 
 function findRecord(type: string[] = []) {
@@ -23,7 +26,7 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   const { pattern, folder } = findRecord((await params).type);
   return {
     title: [pattern?.name ?? folder?.name, libraryTitle, "Lighter"].filter(Boolean).join(" · "),
-    description: pattern?.definition ?? folder?.description ?? "네 범주의 파일철을 열어 다크패턴의 실제 사례와 개선 방법을 살펴보세요.",
+    description: pattern?.definition ?? folder?.description ?? "네 가지 범주, 열세 가지 다크패턴의 사례와 개선 방법을 화면으로 살펴보세요.",
   };
 }
 
@@ -84,52 +87,70 @@ function CaseIndex({ pattern }: { pattern: LibraryPattern }) {
   </fieldset>;
 }
 
-function ComparisonImage({ asset, label, mask }: { asset: LibraryPattern["assets"]["good"]; label: string; mask: boolean }) {
+const catalog = libraryPatterns.map(({ routeId, name, group, definition, assets: { bad, good } }) => ({
+  routeId, name, group, definition, assets: { bad, good },
+}));
+
+function ComparisonImage({ asset, kind, mask }: { asset: LibraryPattern["assets"]["good"]; kind: "bad" | "good"; mask: boolean }) {
   const src = "/pattern-library/" + asset.path;
+  const label = kind === "bad" ? "문제 화면" : "개선 화면";
   return <figure className={styles.comparisonImage}>
-    <figcaption>{label}</figcaption>
-    <a className={styles.art} href={src} data-mask={mask || undefined} target="_blank" rel="noreferrer" aria-label={label + " 원본 이미지 열기 (새 탭)"}>
-      <Image src={src} width={720} height={1080} sizes="(max-width: 650px) 85vw, 330px" alt={asset.alt} />
-    </a>
-    <p>{asset.alt}</p>
+    <div className={styles.mat} data-kind={kind}>
+      <a className={styles.art} href={src} data-capture-target={kind} data-mask={mask || undefined} target="_blank" rel="noreferrer" aria-label={label + " 원본 이미지 열기 (새 탭)"}>
+        <Image src={src} unoptimized loading="eager" width={720} height={1080} alt={asset.alt} />
+      </a>
+    </div>
+    <figcaption data-capture-reveal><strong>{label}</strong><span>{asset.alt}</span></figcaption>
   </figure>;
 }
 
-export default async function LibraryPage({ params }: RouteProps) {
+export default async function LibraryPage({ params, searchParams }: RouteProps) {
   const { pattern, folder } = findRecord((await params).type);
-  if (!pattern || !folder) return <LibraryReferences />;
+  if (!pattern || !folder) return <>
+    <LibraryIndex key={folder?.slug ?? "all"} items={catalog} folders={libraryFolders} category={folder} />
+    <LibraryReferences />
+  </>;
   const { bad, good, case: example } = pattern.assets;
   const mask = pattern.id === "renewal" || pattern.id === "drip";
+  const showCheckout = pattern.id === "preselect" && (await searchParams).example === "checkout";
+
   return <>
-    <article key={pattern.id} className={styles.dossier} aria-labelledby="binder-title">
+    <article className={styles.dossier} aria-labelledby="case-title">
+      <nav className={styles.back} aria-label="라이브러리 탐색"><LibraryBackLink routeId={pattern.routeId} categories={libraryFolders.map(f => f.slug)} fallback={"/library/" + folder.slug} /></nav>
       <header className={styles.recordHead}>
-        <Link href={"/library/" + folder.slug} className={styles.back}><ArrowLeft size={15} aria-hidden="true" />{folder.name} 선반</Link>
-        <h2 id="binder-title">{pattern.name}</h2>
-        <p>{pattern.definition}</p>
-      </header>
-      <CaseIndex pattern={pattern} />
-      <section className={styles.comparison}>
-        <h2>개선 전후 비교</h2>
-        <p>{pattern.improvement}</p>
-        <div className={styles.spread}>
-          <ComparisonImage asset={bad} label="문제 화면" mask={mask} />
-          <ComparisonImage asset={good} label="개선 화면" mask={mask} />
-        </div>
-      </section>
-      <section className={styles.notes}>
         <div>
-          <h2>검토할 점</h2>
-          <p>{pattern.priority}</p>
-          <p className={styles.risk}>대표 예시 등급 · {pattern.risk}</p>
-          <a href={librarySources["가이드라인"].url} className={styles.citation}>유형 참고 · 가이드라인 {pattern.guidePages}쪽 <ArrowUpRight size={14} aria-hidden="true" /></a>
+          <p className={styles.category}>{folder.name}</p>
+          <h1 id="case-title" tabIndex={-1}>{pattern.name}</h1>
+          <p className={styles.definition}>{pattern.definition}</p>
         </div>
-        <figure className={styles.illustration}>
-          <a href={"/pattern-library/" + example.path} target="_blank" rel="noreferrer" aria-label="설명용 예시 원본 이미지 열기 (새 탭)">
-            <Image src={"/pattern-library/" + example.path} width={1240} height={538} sizes="(max-width: 650px) 85vw, 440px" alt={example.alt} />
-          </a>
-          <figcaption>설명용 예시 · “{example.quote}”</figcaption>
-        </figure>
+        <span className={styles.dock} data-flight-dock="detail" aria-hidden="true" />
+      </header>
+      {showCheckout && <section className={styles.demo} aria-label="오후상점 결제 체험">
+        <CheckoutDemo placement="detail" />
+      </section>}
+      <section className={styles.comparison} aria-label="개선 전후 화면">
+        <div className={styles.spread}>
+          <ComparisonImage asset={bad} kind="bad" mask={mask} />
+          <ComparisonImage asset={good} kind="good" mask={mask} />
+        </div>
       </section>
+      <div data-capture-reveal className={styles.reading}>
+        <CaseIndex pattern={pattern} />
+        <section className={styles.notes}>
+          <div>
+            <h2>개선안</h2><p>{pattern.improvement}</p>
+            <h2>검토할 점</h2><p>{pattern.priority}</p>
+            <p className={styles.risk}>대표 예시 등급 · {pattern.risk}</p>
+            <a href={librarySources["가이드라인"].url} className={styles.citation}>유형 참고 · 가이드라인 {pattern.guidePages}쪽 <ArrowUpRight size={14} aria-hidden="true" /></a>
+          </div>
+          <figure className={styles.illustration}>
+            <a href={"/pattern-library/" + example.path} target="_blank" rel="noreferrer" aria-label="설명용 예시 원본 이미지 열기 (새 탭)">
+              <Image src={"/pattern-library/" + example.path} width={1240} height={538} sizes="(max-width: 650px) 85vw, 440px" alt={example.alt} />
+            </a>
+            <figcaption>설명용 예시 · “{example.quote}”</figcaption>
+          </figure>
+        </section>
+      </div>
     </article>
     <LibraryReferences />
   </>;

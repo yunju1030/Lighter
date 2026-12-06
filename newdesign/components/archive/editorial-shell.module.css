@@ -1,0 +1,8 @@
+.shell { --archive-gutter: clamp(20px, 5.4vw, 84px); min-height: 100svh; background: #fafcfd; color: #192c3a; }
+.shell *, .shell *::before, .shell *::after { box-sizing: border-box; }
+:global(html[data-capture-moving]) .shell [data-capture-reveal] { opacity: 0; }
+.shell [data-capture-reveal] { transition: opacity 180ms ease-out; }
+:global(html[data-capture-moving]) .shell [data-capture-target] { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .shell [data-capture-reveal] { transition-duration: 70ms; }
+}
