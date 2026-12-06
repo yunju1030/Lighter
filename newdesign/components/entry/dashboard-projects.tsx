@@ -2,6 +2,7 @@
 
 import { ArrowRight, FolderOpen, RotateCw, UsersRound } from "lucide-react";
 import Link from "next/link";
+import { FlightLink } from "../../app/intro/flight-link";
 import { useEffect, useState } from "react";
 import { projectDetails } from "../../lib/project-details";
 import { readDeviceProject, recentDeviceProjects, recentProjects, saveDeviceProjectToAccount, type ProjectSummary } from "../../lib/project-storage";
@@ -100,7 +101,7 @@ export function DashboardProjects({ account }: { account?: string }) {
     </div>}
     {message && <p className={styles.feedback} role={message.error ? "alert" : "status"}>{message.text}</p>}
     {empty && <div className={styles.empty}><p>아직 프로젝트가 없어요.</p>
-      <Link className={styles.action} href="/start">첫 프로젝트 만들기 <ArrowRight size={16} aria-hidden="true" /></Link>
+      <FlightLink className={styles.action} href="/start" prefetch>첫 프로젝트 만들기 <ArrowRight size={16} aria-hidden="true" /></FlightLink>
     </div>}
     <div className={styles.lists} data-filter={filter}>
       <div className={styles.listSlot} inert={filter === "team"} aria-hidden={filter === "team" || undefined}>

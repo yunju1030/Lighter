@@ -1,5 +1,5 @@
 import { ArrowLeft, UserRound, UsersRound } from "lucide-react";
-import Link from "next/link";
+import { FlightLink } from "../../intro/flight-link";
 import { EntryCard } from "../../../components/entry/entry-layout";
 import { signedInAccountId } from "../../../server/auth";
 import styles from "../../../components/entry/entry.module.css";
@@ -15,10 +15,10 @@ export default async function StartPage() {
       title="팀으로 시작" description="팀을 만들거나 진행 중인 검토에 참여해요." />
   </>;
 
-  return <main className={styles.choice}>
+  return <main className={styles.choice} data-flight-content="start">
     <section className={styles.choicePanel} aria-labelledby="start-title">
-      <div className={styles.choiceRobot} data-entry-robot="blue" aria-hidden="true" />
-      <Link href="/projects" className={styles.back}><ArrowLeft size={15} aria-hidden="true" /> 마이페이지</Link>
+      <div className={styles.choiceRobot} data-flight-dock="start" data-flight-look="right" aria-hidden="true" />
+      <FlightLink href="/projects" prefetch className={styles.back}><ArrowLeft size={15} aria-hidden="true" /> 마이페이지</FlightLink>
       <h1 id="start-title">어떻게 시작할까요?</h1>
       <div className={styles.choiceActions}>{choices}</div>
     </section>

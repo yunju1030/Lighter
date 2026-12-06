@@ -3,9 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { CaptureAsset } from "./catalog";
+import { FlipQuestion } from "./flip-question";
 import { useCheckout } from "./checkout-order";
-import { ArrowRight, Check, Coffee } from "lucide-react";
+import { ArrowRight, Check, Coffee, Pause, Play } from "lucide-react";
 import { startCaptureTransition } from "./capture-transition";
 import styles from "./about-experience.module.css";
 import guide from "./guide.module.css";
@@ -57,10 +59,101 @@ export function CheckoutDemo({ placement }: { placement: "about" | "detail" }) {
   );
 }
 
-export function AboutExperience() {
+export type AboutExample = {
+  id: string;
+  group: string;
+  name: string;
+  routeId: string;
+  lines: readonly [string, string];
+  prompt: string;
+  notes: Record<"bad" | "good", string> | null;
+  assets: Record<"bad" | "good", CaptureAsset>;
+};
+
+function Comparison({ example, kind, onCompare }: {
+  example: AboutExample;
+  kind: "bad" | "good";
+  onCompare: (kind: "bad" | "good") => void;
+}) {
+  const asset = example.assets[kind];
+  return <div className={styles.comparisonCard}>
+    <div className={styles.comparisonHeader}>
+      <strong>{example.name}</strong>
+      <div className={styles.comparisonSwitch} role="group" aria-label="사례 수정 전후 비교">
+        <button type="button" aria-pressed={kind === "bad"} onClick={() => onCompare("bad")}>수정 전</button>
+        <button type="button" aria-pressed={kind === "good"} onClick={() => onCompare("good")}>수정 후</button>
+      </div>
+    </div>
+    <div className={styles.exhibit} key={kind}>
+      <figure className={styles.print} data-capture-key={kind}>
+        <div><Image src={"/pattern-library/" + asset.path} unoptimized width={720} height={1080} alt={asset.alt} /></div>
+      </figure>
+    </div>
+  </div>;
+}
+
+function watchHistory(notify: () => void) {
+  window.addEventListener("popstate", notify);
+  return () => window.removeEventListener("popstate", notify);
+}
+
+const readBookmark = (): string => typeof history.state?.lighterAbout === "string" ? history.state.lighterAbout : "";
+const emptyBookmark = () => "";
+
+export function AboutExperience({ examples }: { examples: readonly AboutExample[] }) {
   const router = useRouter();
   const stage = useRef<HTMLDivElement>(null);
-  const detailUrl = "/library/3?example=checkout";
+  const hero = useRef<HTMLElement>(null);
+  const bookmark = useSyncExternalStore(watchHistory, readBookmark, emptyBookmark);
+  const [savedId, savedKind] = bookmark.split(":");
+  const [selectedIndex, setIndex] = useState<number>();
+  const [comparison, setKind] = useState<"bad" | "good">();
+  const index = selectedIndex ?? Math.max(0, examples.findIndex(item => item.id === savedId));
+  const kind = comparison ?? (savedKind === "good" ? "good" : "bad");
+  const [playing, setPlaying] = useState<boolean | null>(null);
+  const [reduced, setReduced] = useState(true);
+  const [visible, setVisible] = useState(false);
+  const [reading, setReading] = useState(false);
+  const auto = playing ?? (!reduced && !bookmark);
+  const example = examples[index];
+  const isCheckout = example.id === "preselect";
+  const detailUrl = "/library/" + example.routeId + (isCheckout ? "?example=checkout" : "");
+
+  useEffect(() => {
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const syncMotion = () => setReduced(media.matches);
+    syncMotion();
+    media.addEventListener("change", syncMotion);
+    const section = hero.current!;
+    let onScreen = false;
+    const syncVisibility = () => setVisible(onScreen && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      syncVisibility();
+    }, { threshold: 0.15 });
+    observer.observe(section);
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", syncMotion);
+      document.removeEventListener("visibilitychange", syncVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!auto || !visible || reading) return;
+    const timer = window.setTimeout(() => {
+      setKind("bad");
+      setIndex((index + 1) % examples.length);
+    }, 8500);
+    return () => window.clearTimeout(timer);
+  }, [auto, visible, reading, index, examples.length]);
+
+  function selectExample(next: number) {
+    setPlaying(false);
+    setKind("bad");
+    setIndex(next);
+  }
   const [{ version, wrapped }] = useCheckout();
   const finding = version === "unseen"
     ? "결제 금액을 확인하면 내 선택에 무엇이 담겼는지 알 수 있어요."
@@ -72,24 +165,44 @@ export function AboutExperience() {
 
   return (
     <div className={styles.about}>
-      <section className={styles.hero} aria-labelledby="about-title">
+      <section className={styles.hero} aria-labelledby="about-title" ref={hero}
+        onFocusCapture={event => {
+          if (!event.target.closest("[data-playback]")) setPlaying(false);
+        }}>
         <div className={styles.story}>
           <p className={styles.kicker}>다크패턴 체험</p>
-          <h1 id="about-title">이 유료 옵션은<br />누가 선택했을까요?</h1>
-          <p className={styles.lead}>28,000원짜리 머그컵 한 개를 주문해 보세요.</p>
+          <FlipQuestion lines={example.lines} />
+          <p className={styles.lead}>{example.prompt}</p>
+          <div className={styles.controls} role="group" aria-label="다크패턴 체험 선택">
+            <div className={styles.types}>
+              {examples.map((item, i) => <button key={item.id} type="button"
+                aria-label={item.group + " 사례 보기"} aria-pressed={index === i}
+                onClick={() => selectExample(i)}>{item.group}</button>)}
+            </div>
+            <button data-playback type="button" className={styles.playback}
+              aria-label={auto ? "자동 넘김 일시정지" : "자동 넘김 재생"}
+              title={auto ? "자동 넘김 일시정지" : "자동 넘김 재생"} onClick={() => setPlaying(!auto)}>
+              {auto ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+            </button>
+          </div>
           <Link className={styles.caseLink} href={detailUrl} onNavigate={event => {
-            const capture = stage.current?.querySelector<HTMLElement>('[data-capture-key="checkout"]');
+            const capture = stage.current?.querySelector<HTMLElement>("[data-capture-key]");
             if (!capture) return;
             event.preventDefault();
+            history.replaceState({ ...history.state, lighterAbout: example.id + ":" + kind }, "");
             startCaptureTransition(detailUrl, [capture], animated => router.push(detailUrl, { scroll: !animated }));
           }}>라이브러리에서 이 유형 보기 <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
-        <div className={styles.stage} ref={stage}>
+        <div className={styles.stage} ref={stage}
+          onPointerEnter={event => { if (event.pointerType === "mouse") setReading(true); }}
+          onPointerLeave={() => setReading(false)} onClickCapture={() => setPlaying(false)}>
           <div className={styles.guideNote}>
             <span className={guide.dock} data-flight-dock="about" data-flight-look="right" aria-hidden="true" />
-            <p>{finding}</p>
+            <p>{isCheckout ? finding : example.notes?.[kind]}</p>
           </div>
-          <CheckoutDemo placement="about" />
+          <div key={example.id} className={styles.example} data-about-example={example.id}>
+            {isCheckout ? <CheckoutDemo placement="about" /> : <Comparison example={example} kind={kind} onCompare={setKind} />}
+          </div>
         </div>
       </section>
       <section className={styles.workflow} aria-labelledby="about-workflow">

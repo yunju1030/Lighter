@@ -26,7 +26,7 @@ export function landingRobotFrame() {
   return readSource?.();
 }
 
-export type FlightDestination = "/" | "/about" | "/library" | "/projects";
+export type FlightDestination = "/" | "/about" | "/library" | "/projects" | "/start";
 
 export function requestRobotFlight(href: FlightDestination) {
   return !window.dispatchEvent(new CustomEvent<FlightDestination>("lighter:archive-flight", {

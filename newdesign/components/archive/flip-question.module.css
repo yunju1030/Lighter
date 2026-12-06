@@ -1,0 +1,88 @@
+.board {
+  display: grid;
+  isolation: isolate;
+}
+
+.resting,
+.incoming,
+.outgoing {
+  grid-area: 1 / 1;
+  min-width: 0;
+  align-self: start;
+}
+
+.outgoing { z-index: 1; }
+
+.line { display: block; }
+
+.word {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+  white-space: nowrap;
+  perspective: 6em;
+  line-height: 1.18;
+}
+
+.incoming .measure,
+.outgoing .measure { visibility: hidden; }
+
+.top,
+.bottom {
+  position: absolute;
+  left: -.06em;
+  right: -.1em;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+  animation-duration: 520ms;
+  animation-delay: var(--flap-delay, 0ms);
+  animation-fill-mode: both;
+}
+
+.top { top: 0; transform-origin: center bottom; }
+.bottom { bottom: 0; transform-origin: center top; }
+
+.top::before,
+.bottom::before {
+  content: attr(data-word);
+  position: absolute;
+  left: .06em;
+}
+
+.top::before { top: 0; }
+.bottom::before { bottom: 0; }
+
+.outgoing .top { background: #fafcfd; animation-name: fold-away; }
+.outgoing .bottom { animation-name: release-lower; }
+.incoming .top { animation-name: uncover-upper; }
+.incoming .bottom { animation-name: settle-lower; }
+
+@keyframes fold-away {
+  0% { transform: rotateX(0); opacity: 1; animation-timing-function: cubic-bezier(.45, .02, .85, .55); }
+  47% { transform: rotateX(-88deg); background: #e6edef; opacity: 1; }
+  49%, 100% { transform: rotateX(-90deg); opacity: 0; }
+}
+
+@keyframes release-lower {
+  0%, 44% { opacity: 1; }
+  48%, 100% { opacity: 0; }
+}
+
+@keyframes uncover-upper {
+  0%, 8% { opacity: 0; }
+  47%, 100% { opacity: 1; }
+}
+
+@keyframes settle-lower {
+  0%, 45% { transform: rotateX(90deg); opacity: 0; }
+  46% { transform: rotateX(88deg); background: #e6edef; opacity: .9; animation-timing-function: cubic-bezier(.18, .62, .22, 1); }
+  100% { transform: rotateX(0); background: transparent; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outgoing,
+  .top,
+  .bottom { display: none; }
+  .incoming .measure { visibility: visible; }
+}

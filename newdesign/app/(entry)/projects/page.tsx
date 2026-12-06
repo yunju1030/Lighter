@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FlightLink } from "../../intro/flight-link";
 import { Plus } from "lucide-react";
 import { DashboardProjects } from "../../../components/entry/dashboard-projects";
 import { loginHref } from "../../../lib/auth-return";
@@ -21,7 +22,7 @@ export default async function ProjectsPage() {
           <p>작업을 이어서 열거나 새 프로젝트를 시작하세요.</p>
         </div>
       </div>
-      <Link className={styles.primary} href="/start"><Plus size={18} aria-hidden="true" /> 새 프로젝트</Link>
+      <FlightLink className={styles.primary} href="/start" prefetch><Plus size={18} aria-hidden="true" /> 새 프로젝트</FlightLink>
     </header>
     {!account && <div className={styles.controls}>
       <p className={styles.guest}>로그인하면 계정에 저장한 작업을 다른 기기에서도 열 수 있어요.</p>

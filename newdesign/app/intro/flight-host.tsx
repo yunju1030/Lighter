@@ -19,7 +19,7 @@ type Trip = {
 };
 
 function hasPilot(path: string) {
-  return path === "/projects" || path === "/about" || path === "/library" || path.startsWith("/library/");
+  return path === "/projects" || path === "/start" || path === "/about" || path === "/library" || path.startsWith("/library/");
 }
 
 function arrivalBox(dock?: HTMLElement | null): Point | undefined {
@@ -84,6 +84,7 @@ export function ArchiveFlightHost() {
       const generation = ++token;
       const canvas = document.createElement("canvas");
       canvas.className = styles.avatar;
+      canvas.setAttribute("aria-hidden", "true");
       avatar = canvas;
       canvas.classList.add(styles.poster);
       fallback = true;
@@ -131,8 +132,17 @@ export function ArchiveFlightHost() {
       frame = 0;
     }
 
-    function paint(point: Point, blur: number) {
+    function seatedPoint(): Point | undefined {
+      if (!avatar?.isConnected || avatar.hidden || avatar.parentElement !== dock) return;
+      const rect = avatar.getBoundingClientRect();
+      if (rect.width) return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, size: rect.width };
+    }
+
+    function paint(point: Point, blur: number, seat?: HTMLElement | null, bob = 0) {
       if (!avatar) return;
+      const layer = seat ?? host;
+      if (avatar.parentElement !== layer) layer.appendChild(avatar);
+      avatar.classList.toggle(styles.docked, !!seat);
       const dx = point.x - (lastPoint?.x ?? point.x);
       const dy = point.y - (lastPoint?.y ?? point.y);
       const travelled = Math.hypot(dx, dy);
@@ -142,7 +152,9 @@ export function ArchiveFlightHost() {
         avatar.style.width = avatar.style.height = point.size + "px";
         previousSize = point.size;
       }
-      avatar.style.transform = `translate3d(${point.x - point.size / 2}px,${point.y - point.size / 2}px,0)` +
+      const position = seat ? `translate3d(-50%,calc(-50% + ${bob}px),0)` :
+        `translate3d(${point.x - point.size / 2}px,${point.y - point.size / 2}px,0)`;
+      avatar.style.transform = position +
         (fallback ? ` rotate(${-pose.bank}rad)` : "");
       avatar.style.filter = blur > .15 && travelled > 1
         ? `drop-shadow(${-3 * blur * dx / travelled}px ${-3 * blur * dy / travelled}px 1px #7295ae66) blur(${blur * .45}px)`
@@ -223,10 +235,13 @@ export function ArchiveFlightHost() {
         }
         wake();
       } else {
-        if (!hasPilot(route.current) || !target || !visible) { avatar.hidden = true; return; }
+        if (!hasPilot(route.current) || !target) { avatar.hidden = true; return; }
+        // Keep the last rendered frame in the document as it scrolls out and back in.
+        if (!visible && !guide && avatar.parentElement === dock) return;
         if (now - lastPaint < 32 && !reduced) { wake(); return; }
         const cue = reduced ? 0 : Math.max(0, Math.sin(Math.PI * clamp((now - cueAt) / 430)));
-        location = { ...target, y: target.y + (reduced ? 0 : Math.sin(now / 900) * 1.6) };
+        const bob = reduced ? 0 : Math.sin(now / 900) * 1.6;
+        location = { ...target, y: target.y + bob };
         if (guide) {
           const glide = reduced ? 1 : smooth((now - guide.started) / 300);
           location.x = mix(guide.from.x, location.x, glide);
@@ -235,13 +250,22 @@ export function ArchiveFlightHost() {
           if (glide >= 1) guide = undefined;
         }
         pose.sourceMix = 0;
-        pose.pitch = .06 + cue * .12;
-        pose.heading = look * (.37 + cue * .20);
-        pose.gaze = look * (.30 + cue * .35);
+        if (route.current === "/start") {
+          const card = reduced ? null : document.querySelector("[data-entry-gaze-card]:is(:hover, :focus-visible)")?.getBoundingClientRect();
+          const aim = card ? Math.max(-1, Math.min(1, (card.left + card.width / 2 - target.x) / 400)) : .12;
+          const dt = Math.min(.12, (now - lastPaint) / 1000);
+          pose.gaze = mix(pose.gaze, aim, reduced ? 1 : 1 - Math.exp(-15 * dt));
+          pose.heading = mix(pose.heading, pose.gaze * .42, reduced ? 1 : 1 - Math.exp(-4.6 * dt));
+          pose.pitch = mix(pose.pitch, card ? .21 : .06, reduced ? 1 : 1 - Math.exp(-5 * dt));
+        } else {
+          pose.pitch = .06 + cue * .12;
+          pose.heading = look * (.37 + cue * .20);
+          pose.gaze = look * (.30 + cue * .35);
+        }
         pose.bank = cue * -.07;
         pose.blink = reduced ? 0 : Math.max(0, 1 - Math.abs((now % 4680) - 3400) / 80);
         avatar.style.opacity = "1";
-        paint(location, 0);
+        paint(location, 0, guide ? null : dock, bob);
         lastPaint = now;
         if (!reduced) wake();
       }
@@ -308,10 +332,12 @@ export function ArchiveFlightHost() {
         if (!live || revision !== request || requested !== href || trip || route.current !== from) return;
         const latest = from === "/" ? landingRobotFrame() : undefined;
         const fallbackPoster = from === "/" ? document.querySelector<HTMLElement>("[data-landing-poster]") : null;
-        const start = interrupted ?? latest ?? (from === "/" ? arrivalBox(fallbackPoster) : arrivalBox(dock) ?? lastPoint)
+        const start = interrupted ?? latest ?? (from === "/" ? arrivalBox(fallbackPoster) : seatedPoint() ?? arrivalBox(dock) ?? lastPoint)
           ?? { x: innerWidth / 2, y: innerHeight / 2, size: 110 };
         const plate = latest?.transfer();
         if (plate) plate.className = styles.plate;
+        // Lift the live canvas out before the page takes its departure snapshot.
+        if (avatar && avatar.parentElement !== host) host.appendChild(avatar);
         const content = from === "/" ? undefined : beginContentHandoff();
         host.dataset.flying = document.documentElement.dataset.robotDestination = href;
         const now = performance.now();
@@ -330,6 +356,7 @@ export function ArchiveFlightHost() {
 
     function cue(event: Event) {
       if (route.current === "/about" && (event.target as Element | null)?.closest('a[href^="/library/"]')) {
+        lastPoint = seatedPoint() ?? lastPoint;
         cueAt = performance.now(); wake();
       }
     }
@@ -339,7 +366,7 @@ export function ArchiveFlightHost() {
       const to = window.location.pathname;
       // Lists/filters and individual cases restore their own capture and scroll state.
       const section = (p: string) => /^\/library(?:\/[a-z-]+)?$/.test(p) ? "/library" :
-        p === "/" || p === "/about" || p === "/projects" ? p : undefined;
+        p === "/" || p === "/about" || p === "/projects" || p === "/start" ? p : undefined;
       if (section(from) && section(to) && section(from) !== section(to)) startTravel(from, to, true);
     }
     function layoutChange() { lastPaint = 0; wake(); }
@@ -348,7 +375,6 @@ export function ArchiveFlightHost() {
     window.addEventListener("lighter:archive-flight", depart);
     window.addEventListener("popstate", pop, true);
     window.addEventListener("resize", layoutChange);
-    window.addEventListener("scroll", layoutChange, { passive: true, capture: true });
     document.addEventListener("visibilitychange", wake);
     document.addEventListener("click", cue, true);
     document.addEventListener("pointerover", warm);
@@ -361,7 +387,6 @@ export function ArchiveFlightHost() {
       window.removeEventListener("lighter:archive-flight", depart);
       window.removeEventListener("popstate", pop, true);
       window.removeEventListener("resize", layoutChange);
-      window.removeEventListener("scroll", layoutChange, true);
       document.removeEventListener("visibilitychange", wake);
       document.removeEventListener("click", cue, true);
       document.removeEventListener("pointerover", warm);

@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleUserRound, Zap } from "lucide-react";
-import Link from "next/link";
+import { FlightLink } from "../../app/intro/flight-link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { LandingHeader } from "../../app/intro/landing-header";
@@ -52,7 +52,7 @@ export function EntryShell({ children, accountActions }: { children: ReactNode; 
   const canvas = useRef<HTMLCanvasElement>(null);
   const light = useRef<HTMLDivElement>(null);
   const cut = useRef<{ link: HTMLAnchorElement; from: DOMRect; timer: number; recovery: number } | null>(null);
-  const showEntryCast = path !== "/projects";
+  const showEntryCast = path !== "/projects" && path !== "/start";
   useEntryRobots(surface, canvas, showEntryCast ? "entry" : null);
 
   useLayoutEffect(() => {
@@ -108,12 +108,12 @@ export function EntryShell({ children, accountActions }: { children: ReactNode; 
 
   return <div className={styles.surface + " " + journey.shell} ref={surface} onClickCapture={choose}>
     {path === "/projects" ? <LandingHeader current="projects" accountActions={accountActions} /> : <header className={styles.header}>
-      <Link href="/" prefetch={false} className={styles.brand}>
+      <FlightLink href="/" prefetch={false} className={styles.brand}>
         <span><Zap size={17} fill="currentColor" aria-hidden="true" /></span>
         Lighter
-      </Link>
+      </FlightLink>
       {accountActions && <nav className={styles.accountNav} aria-label="계정">
-        <Link href="/projects"><CircleUserRound size={17} aria-hidden="true" />마이페이지</Link>
+        <FlightLink href="/projects"><CircleUserRound size={17} aria-hidden="true" />마이페이지</FlightLink>
         {accountActions}
       </nav>}
     </header>}
