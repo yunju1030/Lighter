@@ -92,12 +92,12 @@ const catalog = libraryPatterns.map(({ routeId, name, group, definition, assets:
   routeId, name, group, definition, assets: { bad, good },
 }));
 
-function ComparisonImage({ asset, kind, mask }: { asset: LibraryPattern["assets"]["good"]; kind: "bad" | "good"; mask: boolean }) {
+function ComparisonImage({ asset, kind }: { asset: LibraryPattern["assets"]["good"]; kind: "bad" | "good" }) {
   const src = "/pattern-library/" + asset.path;
   const label = kind === "bad" ? "문제 화면" : "개선 화면";
   return <figure className={styles.comparisonImage}>
     <div className={styles.mat} data-kind={kind}>
-      <a className={styles.art} href={src} data-capture-target={kind} data-mask={mask || undefined} target="_blank" rel="noreferrer" aria-label={label + " 원본 이미지 열기 (새 탭)"}>
+      <a className={styles.art} href={src} data-capture-target={kind} target="_blank" rel="noreferrer" aria-label={label + " 원본 이미지 열기 (새 탭)"}>
         <Image src={src} unoptimized loading="eager" width={720} height={1080} alt={asset.alt} />
       </a>
     </div>
@@ -112,7 +112,6 @@ export default async function LibraryPage({ params, searchParams }: RouteProps) 
     <LibraryReferences />
   </>;
   const { bad, good, case: example } = pattern.assets;
-  const mask = pattern.id === "renewal" || pattern.id === "drip";
   const showCheckout = pattern.id === "preselect" && (await searchParams).example === "checkout";
 
   return <>
@@ -131,8 +130,8 @@ export default async function LibraryPage({ params, searchParams }: RouteProps) 
       </section>}
       <section className={styles.comparison} aria-label="개선 전후 화면">
         <div className={styles.spread}>
-          <ComparisonImage asset={bad} kind="bad" mask={mask} />
-          <ComparisonImage asset={good} kind="good" mask={mask} />
+          <ComparisonImage asset={bad} kind="bad" />
+          <ComparisonImage asset={good} kind="good" />
         </div>
       </section>
       <div data-capture-reveal className={styles.reading}>
@@ -146,7 +145,7 @@ export default async function LibraryPage({ params, searchParams }: RouteProps) 
           </div>
           <figure className={styles.illustration}>
             <a href={"/pattern-library/" + example.path} target="_blank" rel="noreferrer" aria-label="설명용 예시 원본 이미지 열기 (새 탭)">
-              <Image src={"/pattern-library/" + example.path} width={1240} height={538} sizes="(max-width: 650px) 85vw, 440px" alt={example.alt} />
+              <Image src={"/pattern-library/" + example.path} unoptimized width={1240} height={538} alt={example.alt} />
             </a>
             <figcaption>설명용 예시 · “{example.quote}”</figcaption>
           </figure>

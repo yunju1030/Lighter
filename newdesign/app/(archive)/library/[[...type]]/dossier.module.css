@@ -19,7 +19,6 @@
 .mat[data-kind="good"] { background: #ecf3f1; border-color: #d8e4e0; }
 .art { width: min(100%, clamp(164px,19vw,280px)); display: block; aspect-ratio: 2/3; filter: drop-shadow(0 5px 10px #182e4012); }
 .art img { width: 100%; height: 100%; display: block; }
-.art[data-mask] img { mask: url("/pattern-library/images/renewal-mask.svg") center / 100% 100% no-repeat; }
 .comparisonImage figcaption { display: grid; gap: 4px; color: #55707e; font-size: 14px; line-height: 1.65; }
 .comparisonImage figcaption strong { font-size: 17px; color: #233b49; }
 .demo { display: grid; justify-items: center; padding: clamp(16px,3vw,44px); margin: 0 0 clamp(26px,4vw,60px); background: #eff3f4; border: 1px solid #d7e1e6; border-radius: 20px; }
@@ -37,8 +36,8 @@
 .caseText { padding-block: 20px; border-block: 1px solid #d7e1e5; }
 .reading p { color: #485e6b; max-width: 78ch; font-size: 16px; line-height: 1.8; }
 .sampleRecord,.notes { display: grid; align-items: start; grid-template-columns: 1fr minmax(170px, .65fr); gap: clamp(20px,4vw,64px); }
-.sampleRecord img,.illustration img { display: block; width: 100%; height: auto; border: 1px solid #d6e0e7; border-radius: 8px; }
-.sampleRecord img { max-width: 380px; }
+.sampleRecord img,.illustration img { display: block; width: 100%; height: auto; }
+.sampleRecord img { max-width: 380px; border-radius: 8px; }
 .notes { margin-top: 38px; }
 .notes p+h2 { margin-top: 25px; }
 .notes .risk,.illustration figcaption { color: #526773; font-size: 13px; margin-top: 9px; }
