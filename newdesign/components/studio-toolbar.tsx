@@ -17,7 +17,7 @@ export function StudioInspectionStatus({ state, limited, warnings, cautions, ope
   const label = inspectionStatusLabel(state, limited);
   const Icon = done ? limited ? CircleAlert : CheckCheck : state === "running" ? LoaderCircle : ScanSearch;
   return <button type="button" className="studio-status" onClick={open}
-    title="검사 결과 열기" aria-label={`검사 결과 열기 · ${label}${done ? ` · 경고 ${warnings} · 주의 ${cautions}` : ""}`}>
+    title="프로젝트 전체 검사 결과 열기" aria-label={`프로젝트 전체 검사 결과 열기 · ${label}${done ? ` · 경고 ${warnings} · 주의 ${cautions}` : ""}`}>
     <span className="studio-status-summary" aria-live="polite" data-state={limited && done ? "limited" : state}>
       <Icon size={15} aria-hidden="true" /><strong>{label}</strong>
     </span>

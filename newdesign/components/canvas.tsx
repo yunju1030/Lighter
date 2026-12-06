@@ -196,7 +196,7 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
   record: SavedProject;
   frames: OpenFrame[];
   selectedId: ScreenId;
-  focusRequest: { screenId?: ScreenId; overview?: boolean } | null;
+  focusRequest: { screenId?: ScreenId; overview?: boolean; viewport?: Viewport } | null;
   codeLinks?: CodeLink[];
   stageLabels?: Partial<Record<ScreenId, string>>;
   reviewItems?: ReadonlyMap<ScreenId, readonly { fact: string }[]>;
@@ -288,7 +288,8 @@ function FlowCanvas({ record, frames, selectedId, focusRequest, links, reportLin
     if (cameraStarted.current && lastRequest.current === focusRequest) return;
     if (studio) {
       if (!nodesReady || !viewportInitialized) return;
-      const restore = !cameraStarted.current && initialViewport && !focusRequest?.screenId && !focusRequest?.overview;
+      const restore = focusRequest?.viewport ?? (!cameraStarted.current && !focusRequest?.screenId && !focusRequest?.overview ? initialViewport : undefined);
+      if (focusRequest?.viewport) void setViewport(focusRequest.viewport);
       const view = focusRequest?.overview ? "overview" : focusRequest?.screenId ? "selected" : "entry";
       if (!restore && !frameView(view, focusRequest?.screenId, cameraStarted.current ? cameraDuration() : 0)) return;
     } else if (focusRequest) {

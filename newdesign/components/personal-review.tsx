@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useViewport } from "@xyflow/react";
-import { ArrowRight, ChevronRight, FileCode2, GitFork, Layers, PanelLeft, RotateCw, ScanLine } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, FileCode2, GitFork, Layers, PanelLeft, RotateCw, ScanLine } from "lucide-react";
 import styles from "./review-rails.module.css";
 import { buildInspectionInput } from "../lib/inspection-input";
 import { adjudicatePersonalFlow, inspectCancellationControls, inspectJourneyConditions, inspectPersonalPages, type PersonalFinding, type PersonalImportReview, type PersonalResult } from "../lib/personal-inspection";
@@ -166,12 +166,36 @@ function warningsFirst(findings: readonly PersonalFinding[]) {
   return [...findings].sort((a, b) => Number(b.severity === "red") - Number(a.severity === "red"));
 }
 
-export function PersonalDetails({ right, studio, team, record, screen, attempt, limitations = [], retry }: {
+type FindingScope = "project" | "page";
+
+export function PersonalDetails({ right, studio, team, record, screen, attempt, limitations = [], retry,
+  projectFindings, scope = "project", onScopeChange, onBack }: {
   right?: boolean; studio?: boolean; team?: boolean; record?: SavedProject; screen?: ScreenId;
   attempt?: Attempt; limitations?: string[]; retry?: () => void;
+  projectFindings?: PersonalFinding[]; scope?: FindingScope; onScopeChange?: (scope: FindingScope) => void; onBack?: () => void;
 }) {
   const review = usePersonalReview();
   const item = review?.selected;
+  const inspector = useRef<HTMLElement>(null);
+  const listScroll = useRef(0);
+  const openedFromList = useRef<string | undefined>(undefined);
+  const lastDetail = useRef<string | undefined>(undefined);
+  const selectedId = item?.id;
+  useLayoutEffect(() => {
+    const panel = inspector.current;
+    if (!studio || !panel || selectedId === lastDetail.current) return;
+    if (selectedId) {
+      panel.scrollTop = 0;
+      if (openedFromList.current) panel.querySelector<HTMLElement>("[data-drawer-heading]")?.focus({ preventScroll: true });
+    } else {
+      panel.scrollTop = listScroll.current;
+      const previousButton = Array.from(panel.querySelectorAll<HTMLButtonElement>("[data-result-id]"))
+        .find((button) => button.dataset.resultId === openedFromList.current);
+      (previousButton ?? panel.querySelector<HTMLElement>("[data-drawer-heading]"))?.focus({ preventScroll: true });
+      openedFromList.current = undefined;
+    }
+    lastDetail.current = selectedId;
+  }, [selectedId, studio]);
   if (!studio) {
     if (!item) return right ? <aside className="rail-section"><p>마커를 누르면 어떤 점을 살펴보면 좋을지 볼 수 있어요.</p></aside> : null;
     if (right) return <aside className="rail-section"><h2>이렇게 살펴보세요</h2><p>{item.check}</p></aside>;
@@ -181,43 +205,56 @@ export function PersonalDetails({ right, studio, team, record, screen, attempt, 
   }
   if (!item) {
     const page = record?.project.screens.find(({ id }) => id === screen);
-    const path = record?.analysis?.graph.screens.find(({ id }) => id === screen)?.path;
-    const all = warningsFirst(review?.findings ?? []);
-    const pageItems = all.filter((finding) => finding.screen === screen);
-    const nextItems = pageItems.length ? pageItems : all.slice(0, 1);
+    const all = warningsFirst(projectFindings ?? review?.findings ?? []);
+    const pageItems = screen ? all.filter((finding) => finding.screen === screen) : [];
+    const visible = scope === "page" ? pageItems : all;
+    const red = visible.filter(({ severity }) => severity === "red").length;
     const done = attempt?.state === "done";
     const limited = limitations.length > 0;
-    const red = pageItems.filter(({ severity }) => severity === "red").length;
-    return <section className={styles.inspector} aria-label="페이지 검사 개요">
-      {page && <header className={styles.inspectorTitle}>
-        <p className={styles.kicker}><FileCode2 aria-hidden="true" size={14} /> 현재 페이지</p>
-        <h3>{page.title}</h3>{path && <p className={styles.filePath}>{path}</p>}
-      </header>}
-      <section className={styles.detailBlock}><h4>페이지 검사</h4>
+    return <section key="list" ref={inspector} className={styles.inspector} aria-label="검사 결과 목록"
+      onScroll={(event) => { listScroll.current = event.currentTarget.scrollTop; }}>
+      <header className={styles.inspectorTitle}>
+        <h3 data-drawer-heading tabIndex={-1}>발견한 항목</h3>
+        <div className={styles.scopePicker} role="group" aria-label="결과 범위">
+          {(["project", "page"] as const).map((value) => {
+            const label = value === "project" ? "프로젝트 전체" : "현재 페이지";
+            const count = value === "project" ? all.length : pageItems.length;
+            return <button type="button" key={value} aria-label={label} aria-description={`발견 ${count}건`} aria-pressed={scope === value}
+              onClick={() => onScopeChange?.(value)}>{label} <span>{count}</span></button>;
+          })}
+        </div>
+        {scope === "page" && page && <p className={styles.filePath}><FileCode2 aria-hidden="true" size={13} />{page.title}</p>}
+      </header>
+      <section className={styles.detailBlock}>
         <p className={styles.progress} role="status" data-state={limited && done ? "limited" : attempt?.state}>
           {inspectionStatusLabel(attempt?.state, limited)}</p>
-        {done && pageItems.length > 0 && <dl className={styles.totals} aria-label="현재 페이지 심각도별 발견 수">
+        {visible.length > 0 && <dl className={styles.totals} aria-label="심각도별 발견 수">
           <div><dt><span data-tone="red" />경고</dt><dd>{red}</dd></div>
-          <div><dt><span data-tone="yellow" />주의</dt><dd>{pageItems.length - red}</dd></div>
+          <div><dt><span data-tone="yellow" />주의</dt><dd>{visible.length - red}</dd></div>
         </dl>}
-        {done && !pageItems.length && <p>검사한 코드에서 이 페이지의 다크패턴을 찾지 못했어요.</p>}
+        {!visible.length && (done ? <p>{scope === "page" ? "이 페이지" : "이 프로젝트"}에서 발견한 항목이 없어요.</p>
+          : attempt?.state === "running" ? <p>확인한 항목이 있으면 여기에 표시할게요.</p> : null)}
         {attempt?.state === "failed" && <><p>{attempt.error || "검사 결과를 가져오지 못했어요. 잠시 뒤 다시 시도해 주세요."}</p>
           {retry && <button type="button" className={styles.action} onClick={retry}><RotateCw size={14} />다시 검사</button>}</>}
+        {!!visible.length && review && <ul className={styles.resultList}>{visible.map((finding) => <li key={finding.id}>
+          <button type="button" className={styles.jump} data-result-id={finding.id} onClick={() => {
+            openedFromList.current = finding.id;
+            review.pick(finding);
+          }}>
+            <span className={styles.severityLabel} data-tone={finding.severity}>{finding.severity === "red" ? "경고" : "주의"}</span>
+            <span className={styles.pageLabel}>{finding.title}<small>{finding.file ?? record?.project.screens.find(({ id }) => id === finding.screen)?.title ?? "프로젝트 흐름"}</small></span>
+            <ChevronRight size={14} aria-hidden="true" />
+          </button>
+        </li>)}</ul>}
         {limited && done && <details className={styles.limits}>
           <summary>이 검사에서 확인하지 못한 내용 · {limitations.length}건</summary>
           <ul>{limitations.map((reason) => <li key={reason}>{reason}</li>)}</ul>
         </details>}
       </section>
-      {!!nextItems.length && review && <section className={styles.detailBlock}>
-        <h4>{pageItems.length ? "이 페이지에서 찾은 항목" : "함께 살펴볼 항목"}</h4>
-        {nextItems.map((finding) => <button key={finding.id} type="button" className={styles.jump} onClick={() => review.pick(finding)}>
-          <span className={styles.severityMark} data-tone={finding.severity} aria-hidden="true">{finding.severity === "red" ? "!" : "?"}</span>
-          <span>{finding.title}</span><ArrowRight size={15} aria-hidden="true" />
-        </button>)}
-      </section>}
     </section>;
   }
-  return <section className={`${styles.inspector} ${team ? "team-finding-detail" : ""}`} aria-label="선택한 발견 설명">
+  return <section key="detail" ref={inspector} className={`${styles.inspector} ${team ? "team-finding-detail" : ""}`} aria-label="선택한 발견 설명">
+    {onBack && <button type="button" className={styles.back} onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />목록으로 돌아가기</button>}
     <header className={styles.inspectorTitle}>
       <span className={styles.severityLabel} data-tone={item.severity}>{item.severity === "red" ? "경고" : "주의"}</span>
       <h3 data-drawer-heading tabIndex={-1}>{item.title}</h3>

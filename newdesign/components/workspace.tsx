@@ -157,22 +157,37 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const findings = project.figma ? personalFigmaFindings(project.figma)
     : importedReview ? findingScope === null ? importedReview.findings : importedReview.flows[findingScope] ?? []
       : currentInspection ? [] : localInspection.attempt?.findings ?? [];
+  const projectFindings = importedReview?.findings ?? findings;
   const attempt = currentInspection ? { state: currentInspection.state, error: currentInspection.error, findings }
     : importedReview ? { state: "done" as const, findings } : localInspection.attempt;
   const retryDetection = currentInspection?.retry ?? localInspection.retry;
-  const studioWarnings = findings.filter(({ severity }) => severity === "red").length;
+  const studioWarnings = projectFindings.filter(({ severity }) => severity === "red").length;
+  const projectLimitations = [...new Set(importedReview ? importedReview.limitations?.flatMap(group => group.items)
+    : localInspection.attempt?.followUp)];
   const scopeLimitations = [...new Set(importedReview ? importedReview.limitations
     ?.filter((limit) => findingScope === null || findingScope === limit.index).flatMap((limit) => limit.items)
     : localInspection.attempt?.followUp)];
-  const [findingSelection, setFindingSelection] = useState<{ flow: number | null; id: string }>();
+  const [findingId, setFindingId] = useState(entryPlace?.results?.findingId);
+  const [resultsScope, setResultsScope] = useState<"project" | "page">(entryPlace?.results?.scope ?? "project");
+  const openProjectOnReturn = useRef(false);
   const [reviewSection, setReviewSection] = useState<"finding" | "page">("finding");
   function pickFinding(item: PersonalFinding) {
-    const outsideFlow = !!(item.screen && journey && layout && !layout[item.screen]);
-    if (item.screen) openScreen({ screenId: item.screen }, { view: outsideFlow ? null : journeyIndex, keepJourney: true });
-    setFindingSelection({ flow: outsideFlow ? null : findingScope, id: item.id });
+    const outsideFlow = item.screen && journey && (!layout?.[item.screen] || !findings.some(finding => finding.id === item.id));
+    const destination = outsideFlow ? null : journeyIndex;
+    if (zipStudio) {
+      const from = currentReviewLocation(true);
+      recordReviewLocation(path, from, { journey: destination, screenId: item.screen ?? selection.screenId,
+        results: { scope: resultsScope, findingId: item.id } }, !from.results?.findingId);
+    }
+    if (item.screen) openScreen({ screenId: item.screen }, {
+      view: destination, keepJourney: true, history: zipStudio ? "restore" : "push",
+    });
+    setFindingId(item.id);
     setReviewSection("finding");
-    if (!mobile) { nav.current?.expand(); review.current?.expand(); }
-    else if (team && !zipStudio) setDrawer("review");
+    if (!mobile) {
+      if (!zipStudio) nav.current?.expand();
+      review.current?.expand();
+    } else if (zipStudio || team) setDrawer("review");
   }
   const savedInspection = typeof journeyIndex === "number" ? (team ? teamInspections[journeyIndex] : record.flowInspections?.[journeyIndex]) : undefined;
   const inspection = useMemo<FlowInspectionState | null>(() => {
@@ -213,8 +228,8 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     screenId: entryPlace?.screenId ?? project.screens.find(({ id }) => id === record.lastScreen)?.id
       ?? project.screens.find(({ pageId }) => pageId === project.entryPageId)!.id,
   }));
-  const selectedFinding = findingSelection?.flow === findingScope
-    ? findings.find((item) => item.id === findingSelection.id && (!item.screen || item.screen === selection.screenId)) : undefined;
+  const selectedFinding = findingId ? projectFindings.find(item => item.id === findingId &&
+    (!item.screen || item.screen === selection.screenId)) : undefined;
   const [frames, setFrames] = useState<OpenFrame[]>(() => {
     const valid = new Set(project.screens.map(({ id }) => id));
     return [...new Set([...(record.openScreenIds ?? []), selection.screenId])]
@@ -233,7 +248,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const lastViewport = useRef(initialViewport);
   const [canvasSaveIssue, setCanvasSaveIssue] = useState(false);
   const [links, setLinks] = useState<Partial<Record<ScreenId, string[]>>>({});
-  const [focusRequest, setFocusRequest] = useState<{ screenId?: ScreenId; overview?: boolean } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ screenId?: ScreenId; overview?: boolean; viewport?: CanvasViewport } | null>(null);
   const [saveIssue, setSaveIssue] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [canvasBoundary, setCanvasBoundary] = useState<HTMLDivElement | null>(null);
@@ -295,12 +310,19 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   }
 
   function changeJourneyView(index: typeof journeyIndex) {
-    if (index !== journeyIndex) setFindingSelection(undefined);
+    if (index !== journeyIndex) setFindingId(undefined);
     comments?.show(null);
     clearRevision();
     setReviewFocus(null);
     setJourneyIndex(index);
     persistCanvas({ journeyIndex: index });
+  }
+
+  function currentReviewLocation(fromResult = false): ReviewLocation {
+    return { journey: journeyIndex, screenId: selection.screenId,
+      results: zipStudio && (fromResult || reviewSection === "finding") ? {
+        scope: resultsScope, findingId: reviewSection === "finding" ? selectedFinding?.id : undefined, viewport: lastViewport.current,
+      } : undefined };
   }
 
   function openScreen(next: WorkspaceSelection, {
@@ -309,9 +331,9 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     setReviewFocus(null);
     const { screenId } = next;
     const destination = !keepJourney && journey && layout && !layout[screenId] ? null : view;
-    if (history !== "restore") {
-      recordReviewLocation(path, { journey: journeyIndex, screenId: selection.screenId },
-        { journey: destination, screenId }, history === "push");
+    if (history !== "restore" && (screenId !== selection.screenId || destination !== journeyIndex || focus)) {
+      recordReviewLocation(path, currentReviewLocation(), { journey: destination, screenId }, history === "push");
+      setFindingId(undefined);
     }
     if (destination !== journeyIndex) changeJourneyView(destination);
     setFrames((open) => {
@@ -355,7 +377,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   }
 
   function showSummary() {
-    recordReviewLocation(path, { journey: journeyIndex, screenId: selection.screenId },
+    recordReviewLocation(path, currentReviewLocation(),
       { journey: "summary", screenId: selection.screenId }, true);
     closeElement();
     setDrawer(null);
@@ -365,12 +387,21 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const restoreHistory = useEffectEvent(() => {
     const place = readReviewLocation(path, project.screens, analysis?.journeys.length ?? 0);
     if (!place) return;
-    setDrawer(null);
-    setFindingSelection(undefined);
     closeElement();
     openScreen({ screenId: place.screenId }, {
       view: place.journey, focus: place.journey !== "summary", keepJourney: true, history: "restore",
     });
+    setFindingId(place.results?.findingId);
+    if (place.results) {
+      setResultsScope(openProjectOnReturn.current ? "project" : place.results.scope);
+      setReviewSection("finding");
+      if (place.results.viewport) setFocusRequest({ viewport: place.results.viewport });
+      if (mobile) setDrawer("review");
+      else review.current?.expand();
+    } else {
+      setDrawer(null);
+    }
+    openProjectOnReturn.current = false;
   });
   useEffect(() => {
     window.addEventListener("popstate", restoreHistory);
@@ -729,26 +760,32 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     );
   }
 
-  function navigationPanel(inDrawer: boolean) {
-    function pick(screenId: ScreenId) {
-      openScreen({ screenId }, { keepJourney: showFindingPanels });
-      if (inDrawer) dismissDrawer();
-    }
-    if (showFindingPanels) return <PersonalNavigation record={record} report={importedReview} index={findingScope} choose={(index) => {
-      showJourney(index);
-      if (inDrawer) dismissDrawer();
-    }} detailsInPanel={!!team} screen={selection.screenId} pickScreen={pick} attempt={attempt} retry={() => void retryDetection()}
-      collapsed={!inDrawer && !leftOpen} />;
-    return <Navigation project={project} selection={selection} pick={({ screenId }) => pick(screenId)} collapsed={!inDrawer && !leftOpen} />;
+  function pickNavigationScreen(screenId: ScreenId) {
+    openScreen({ screenId }, { keepJourney: showFindingPanels });
+    if (mobile) dismissDrawer();
   }
+  const navigationPanel = showFindingPanels ? <PersonalNavigation record={record} report={importedReview} index={findingScope} choose={(index) => {
+    showJourney(index);
+    if (mobile) dismissDrawer();
+  }} detailsInPanel={!!team} screen={selection.screenId} pickScreen={pickNavigationScreen} attempt={attempt} retry={() => void retryDetection()}
+    collapsed={!mobile && !leftOpen} /> :
+    <Navigation project={project} selection={selection} pick={({ screenId }) => pickNavigationScreen(screenId)} collapsed={!mobile && !leftOpen} />;
 
   const rightCollapsed = !mobile && !rightOpen;
   const title = project.screens.find(({ id }) => id === selection.screenId)?.title ?? project.name;
+  function returnToResults(projectScope = false) {
+    const place = readReviewLocation(path, project.screens, analysis?.journeys.length ?? 0);
+    if (selectedFinding && place?.results?.findingId === selectedFinding.id) {
+      openProjectOnReturn.current = projectScope;
+      window.history.back();
+      return;
+    }
+    setFindingId(undefined);
+    if (projectScope) setResultsScope("project");
+  }
+
   function openInspectionResults() {
-    const pageFindings = findings.filter((item) => item.screen === selection.screenId);
-    const first = selectedFinding ?? pageFindings.find((item) => item.severity === "red") ?? pageFindings[0]
-      ?? findings.find((item) => item.severity === "red") ?? findings[0];
-    if (first) pickFinding(first);
+    returnToResults(true);
     setReviewSection("finding");
     if (mobile) setDrawer("review");
     else review.current?.expand();
@@ -757,11 +794,12 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     <FigmaReviewPanel review={project.figma!} teamId={project.id.slice(8)} /> :
     <div className="team-inspector" inert={rightCollapsed}>
       <div className="team-review-sections" role="group" aria-label="상세 검토 보기">
-        <button type="button" aria-pressed={reviewSection === "finding"} onClick={() => setReviewSection("finding")}><ScanSearch size={15} aria-hidden="true" />발견 상세</button>
+        <button type="button" aria-pressed={reviewSection === "finding"} onClick={() => setReviewSection("finding")}><ScanSearch size={15} aria-hidden="true" />검사 결과</button>
         <button type="button" aria-pressed={reviewSection === "page"} onClick={() => setReviewSection("page")}><Info size={15} aria-hidden="true" />페이지 정보</button>
       </div>
       {reviewSection === "finding" ? <PersonalDetails right studio team={!!team} record={record} screen={selection.screenId}
-        attempt={attempt} limitations={scopeLimitations} retry={() => void retryDetection()} /> :
+        projectFindings={projectFindings} scope={resultsScope} onScopeChange={setResultsScope} onBack={() => returnToResults()}
+        attempt={attempt} limitations={resultsScope === "project" ? projectLimitations : scopeLimitations} retry={() => void retryDetection()} /> :
         <Review project={project} selection={selection} evidence={evidence} flowInspection={flowInspection} team={!!team}
           origin={analysis ? analysis.status === "ai" ? "코드에서 확인 · AI 분류" : "코드에서 확인 · 기본 분류" : undefined} />}
     </div>;
@@ -803,8 +841,8 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
             <button className="import-secondary" type="button" disabled={editing || !undoTarget} aria-label="되돌리기" title="되돌리기" onClick={undo}><Undo2 size={15} /></button>
             <button className="import-secondary" type="button" disabled={editing} aria-label="수정본 ZIP 받기" title="수정본 ZIP 받기" onClick={download}><Download size={15} /><span>수정본 ZIP 받기</span></button>
           </div>}
-          {zipStudio && <StudioInspectionStatus state={attempt?.state} limited={scopeLimitations.length > 0}
-            warnings={studioWarnings} cautions={findings.length - studioWarnings} open={openInspectionResults} />}
+          {zipStudio && <StudioInspectionStatus state={attempt?.state} limited={projectLimitations.length > 0}
+            warnings={studioWarnings} cautions={projectFindings.length - studioWarnings} open={openInspectionResults} />}
           <Link className={zipStudio ? "sample-link studio-import" : "sample-link"} aria-label="마이페이지"
             href="/projects">
             {zipStudio && <CircleUserRound size={15} aria-hidden="true" />}
@@ -822,7 +860,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
         {!mobile && [
           <Panel key="navigation" id="navigation" panelRef={nav} defaultSize={zipStudio ? 230 : 252} minSize={208} maxSize={390}
             collapsible groupResizeBehavior="preserve-pixel-size" onResize={({ inPixels }) => setLeftOpen(inPixels > 0)}>
-            {navigationPanel(false)}
+            {navigationPanel}
           </Panel>,
           <Separator key="left-separator" className="panel-separator" aria-label="프로젝트 탐색 패널 크기 조절" />,
         ]}
@@ -908,7 +946,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
       {mobile && drawer && (
         <div ref={drawerContent} tabIndex={-1} role="region" aria-label={drawer === "review" ? "상세 검토 패널" : "프로젝트 탐색 패널"}
           className={`drawer drawer-${drawer}`}>
-          {drawer === "navigation" ? navigationPanel(true) : rightPanel}
+          {drawer === "navigation" ? navigationPanel : rightPanel}
         </div>
       )}
     </div></PersonalReviewProvider></FigmaFindings>
