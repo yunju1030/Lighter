@@ -803,6 +803,8 @@ test("the only unresolved question on a corroborated receipt or selected tier st
       const question = "무료 체험 종료 전 별도 동의·고지 기록 또는 자동 전환 결제 설정";
       const withSettings = review([{ ...observation, rules: [{ ...rule, missing: [question] }] }]);
       assert.deepEqual(withSettings.findings.map(item => item.severity), ["yellow"]);
+      const separated = { ...observation, fact: "결제 내역에 무료 체험 시작 0원과 정기결제 16,900원이 표시돼 전환은 보이지만, 전환 전 별도 동의나 고지가 있었는지는 화면에 드러나지 않아요." };
+      assert.deepEqual(review([separated]).findings.map(item => item.severity), ["yellow"]);
     }
     for (const uncertain of [
       { ...observation, fact: "관련 기록을 더 확인해 주세요." },

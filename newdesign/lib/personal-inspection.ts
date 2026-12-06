@@ -133,7 +133,7 @@ function observedHistoryRisk(candidate: PersonalFinding, fact: string, rationale
   const amounts = (text: string) => [...text.matchAll(/([\d,]+)\s*원/g)].map(match => Number(match[1].replaceAll(",", "")));
   const price = Math.max(...amounts(candidate.fact));
   if (!(price > 0)) return false;
-  const asserted = fact.split(/다만|하지만|그러나|[.!?](?:\s|$)/).find(part =>
+  const asserted = fact.split(/다만|그러나|지만[,，]?\s*|으나[,，]?\s+|[,，]\s*(?=(?:전환|결제|청구)\s*전|(?:별도|사전)\s*(?:동의|안내|고지))|[.!?](?:\s|$)/).find(part =>
     amounts(part).includes(price) && (plan ? /기본|사전|미리|초기|처음부터|checked/i.test(part) && /선택|체크|checked/i.test(part)
       : amounts(part).includes(0) && /무료\s*체험/.test(part) && /정기\s*결제|유료\s*(?:전환|결제)/.test(part) && /내역|영수증|명세|거래\s*기록/.test(part)));
   if (!asserted || !/표시|나란히|나타나|기록돼|기록되|선택돼|선택되어|체크돼|체크되어|체크된|선택된/.test(asserted) || /아니|않|불명|불분명|모호|예시|가정|추정|가능성|확인해야|확인이\s*필요|확인할\s*수\s*없|단정|확인되지/.test(asserted)) return false;
@@ -148,7 +148,8 @@ function observedHistoryRisk(candidate: PersonalFinding, fact: string, rationale
   const entries = asserted.split(/(?=무료\s*체험|정기\s*결제|유료\s*결제)/);
   return entries.some(part => /^무료\s*체험/.test(part) && amounts(part)[0] === 0) &&
     entries.some(part => /^(?:정기|유료)\s*결제/.test(part) && amounts(part)[0] === price) &&
-    [0, price].every(amount => cited.some(({ text }) => amounts(text).includes(amount)));
+    cited.some(({ text }) => /무료\s*(?:체험|이용)/.test(text) || amounts(text).includes(0)) &&
+    cited.some(({ text }) => /정기\s*(?:결제|청구)|구독료\s*결제/.test(text) || amounts(text).includes(price));
 }
 
 export function adjudicatePersonalFlow(result: FlowInspectionResult, journey: InspectionInput["journey"],
