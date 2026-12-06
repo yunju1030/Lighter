@@ -1,5 +1,6 @@
 import { ProjectEntry } from "../../../../components/project-entry";
 
-export default function NewTeamPage() {
-  return <ProjectEntry team entryLayout />;
+export default async function NewTeamPage({ searchParams }: PageProps<"/teams/new">) {
+  const query = await searchParams;
+  return <ProjectEntry team entryLayout initialQuery={{ import: query.import, parent: query.parent }} />;
 }

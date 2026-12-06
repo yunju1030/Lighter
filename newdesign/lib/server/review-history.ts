@@ -1,6 +1,6 @@
 import "server-only";
 import { hasControl } from "../import-project";
-import { neonDatabase } from "./neon";
+import { configuredNeon } from "./neon";
 import type { ReviewHistoryEvent } from "../review-history";
 import { array, object, text } from "./inspection-request";
 
@@ -25,8 +25,8 @@ export function readHistoryEvent(value: unknown): ReviewHistoryEvent | null {
     itemId: value.itemId, kind: value.kind, at: value.at, files };
 }
 
-export async function insertReviewHistory(event: ReviewHistoryEvent, databaseUrl: string, signal: AbortSignal) {
-  const sql = neonDatabase(databaseUrl, signal);
+export async function insertReviewHistory(event: ReviewHistoryEvent, signal: AbortSignal) {
+  const sql = configuredNeon(signal);
   const summary = event.kind === "apply" ? "검토 수정안을 작업본에 적용" : "검토 수정안 적용을 되돌림";
   await sql`INSERT INTO lighter_review_history (operation_id, project_id, review_item_id, kind, files, summary, occurred_at)
     VALUES (${event.operationId}, ${event.projectId}, ${event.itemId}, ${event.kind}, ${JSON.stringify(event.files)}::jsonb, ${summary}, ${event.at}::timestamptz)

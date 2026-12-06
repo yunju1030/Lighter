@@ -6,18 +6,18 @@ import type { Project } from "../lib/domain";
 import { recentProjects } from "../lib/project-storage";
 import type { TeamLink, TeamProject } from "../lib/team-project";
 
-export function ProjectImportLinks({ project, team }: { project: Project; team?: TeamProject }) {
+export function ProjectImportLinks({ project, team, account }: { project: Project; team?: TeamProject; account?: string }) {
   const group = team?.groupId ?? (project.parentProjectId ?? project.id).slice(8);
   const [local, setLocal] = useState<TeamLink[]>([]);
   useEffect(() => {
     if (team) return;
     let current = true;
-    void recentProjects().then((records) => {
+    void recentProjects(account).then((records) => {
       if (current) setLocal(records.filter((record) => (record.parentProjectId ?? record.id).slice(8) === group)
         .map(({ id, name }) => ({ id: id.slice(8), name })));
     }).catch(() => {});
     return () => { current = false; };
-  }, [group, team]);
+  }, [account, group, team]);
   const importPath = (team ? "/teams/new" : "/personal") + "?" + new URLSearchParams({ parent: group });
   const reviews = (team?.reviews ?? local).filter(({ id }) => id !== project.id.slice(8));
   return <div className="project-import-links">

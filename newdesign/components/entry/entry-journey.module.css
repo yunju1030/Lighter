@@ -122,6 +122,11 @@
 }
 .recentMenu :is(button, a) { justify-content: flex-start; }
 .recentMenu .delete { color: #a03f4d; }
+.deviceImports { margin-top: 18px; color: #426073; font-size: 13px; }
+.deviceImports summary { cursor: pointer; width: fit-content; }
+.deviceImports ul { margin: 10px 0; padding: 0; list-style: none; }
+.deviceImports li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; }
+.deviceImports button { font: inherit; color: #215764; border: 1px solid #c4d8df; border-radius: 7px; padding: 6px 10px; background: #fff; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .shell main, .shell > canvas, .card { transition: none; }
 }

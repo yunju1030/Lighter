@@ -4,7 +4,7 @@
   gap: 12px;
 }
 
-.launch, .sample, .back, .primary, .secondary {
+.launch, .sample, .primary, .secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -40,7 +40,7 @@
 .launchText strong { font-size: 14px; font-weight: 690; letter-spacing: -.025em; }
 .launchText small { color: #5b717e; font-size: 12px; line-height: 1.4; }
 .forward { margin-inline-start: auto; color: #507883; flex: none; }
-.sample, .back {
+.sample {
   flex: none;
   min-height: 40px;
   padding: 0 10px;
@@ -51,7 +51,7 @@
   font-size: 13px;
   font-weight: 610;
 }
-.sample:hover:enabled, .back:hover:enabled { background: #e9f2f5; color: #183f50; }
+.sample:hover:enabled { background: #e9f2f5; color: #183f50; }
 .alternatives button:disabled, .panel button:disabled { opacity: .48; cursor: default; }
 .alternatives button:focus-visible, .panel :is(button, a, input, select):focus-visible {
   outline: 2px solid #218798;
@@ -76,7 +76,6 @@
 }
 .header h2 { margin: 0; color: #1b3446; font-size: clamp(18px, 2.5vw, 21px); font-weight: 720; letter-spacing: -.045em; }
 .header h2:focus { outline: none; }
-.back { margin-inline-start: auto; }
 .body {
   display: grid;
   gap: 16px;
@@ -84,6 +83,9 @@
   padding: clamp(20px, 3vw, 28px);
 }
 .body p { margin: 0; color: #455e6c; font-size: 14px; line-height: 1.6; word-break: keep-all; }
+.authActions { display: flex; flex-wrap: wrap; gap: 9px; }
+.authActions .secondary { background: white; }
+.body .availability { color: #536a78; font-size: 12px; }
 .primary, .secondary {
   min-height: 42px;
   padding: 0 16px;
@@ -139,9 +141,9 @@
 .footer button { min-height: 34px; padding: 0 5px; border: 0; background: transparent; color: #4a6572; font: inherit; cursor: pointer; }
 .footer button:hover:enabled { text-decoration: underline; }
 @media (max-width: 560px) {
+  .authActions { display: grid; width: 100%; }
   .row { flex-direction: column; align-items: stretch; }
   .row select { flex: auto; }
   .launch { gap: 9px; padding-inline: 12px; }
   .sample { padding-inline: 4px; }
-  .back { padding-inline: 2px; }
 }

@@ -44,7 +44,7 @@ export function useEntryRobots(surface: RefObject<HTMLDivElement | null>, canvas
   }, [surface, canvas, scene]);
 }
 
-export function EntryShell({ children }: { children: ReactNode }) {
+export function EntryShell({ children, accountNav }: { children: ReactNode; accountNav: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const surface = useRef<HTMLDivElement>(null);
@@ -86,16 +86,16 @@ export function EntryShell({ children }: { children: ReactNode }) {
         !window.matchMedia("(min-width: 900px) and (prefers-reduced-motion: no-preference)").matches) return;
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-entry-gaze-card]") : null;
     if (!link) return;
-    const next = new URL(link.href).pathname;
-    if (next === path) return;
+    const next = new URL(link.href);
+    if (next.pathname === path) return;
     event.preventDefault();
     if (cut.current) return;
     const root = surface.current!;
     link.dataset.entryChosen = "";
-    root.dataset.entryCut = path === "/teams" && next === "/teams/join" ? "content" : "reframe";
+    root.dataset.entryCut = path === "/teams" && next.pathname === "/teams/join" ? "content" : "reframe";
     cut.current = {
       link, from: link.getBoundingClientRect(),
-      timer: window.setTimeout(() => router.push(next), 95),
+      timer: window.setTimeout(() => router.push(next.pathname + next.search + next.hash), 95),
       recovery: window.setTimeout(() => {
         delete root.dataset.entryCut;
         delete link.dataset.entryChosen;
@@ -110,6 +110,7 @@ export function EntryShell({ children }: { children: ReactNode }) {
         <span><Zap size={17} fill="currentColor" aria-hidden="true" /></span>
         Lighter
       </Link>
+      {accountNav}
     </header>
     {children}
     <div className={journey.light} ref={light} aria-hidden="true" />

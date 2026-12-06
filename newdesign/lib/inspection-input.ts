@@ -188,8 +188,7 @@ export async function buildInspectionInput(record: SavedProject, selector: Inspe
   };
 }
 
-/** Browser entry point. An ID can only load the snapshot available in this browser's IndexedDB. */
-export async function prepareInspectionInput(projectId: ProjectId, selector: InspectionJourneySelector): Promise<InspectionInput | null> {
-  const record = await readProjectRecord(projectId);
+export async function prepareInspectionInput(projectId: ProjectId, selector: InspectionJourneySelector, account?: string): Promise<InspectionInput | null> {
+  const record = await readProjectRecord(projectId, account);
   return record ? buildInspectionInput(record, selector) : null;
 }

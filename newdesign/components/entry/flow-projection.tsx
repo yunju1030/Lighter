@@ -23,10 +23,16 @@ export function FlowProjection({ record, journeys, team, open, openProject }: {
   openProject: () => void;
 }) {
   const path = usePathname();
-  const [selected, setSelected] = useState(0);
-  const [offset, setOffset] = useState(0);
-  const journey = journeys[selected];
   const screens = record.analysis?.graph.screens;
+  const [{ selected, offset }, setReel] = useState(() => {
+    const saved = typeof window !== "undefined" ? window.history.state?.lighterReel : null;
+    const selected: number = saved?.path === path && Number.isInteger(saved.selected) && journeys[saved.selected] ? saved.selected : 0;
+    const count = journeys[selected]?.steps.length ?? screens?.length ?? 0;
+    const offset: number = saved?.path === path && Number.isInteger(saved.offset) && saved.offset >= 0 &&
+      saved.offset % pageSize === 0 && saved.offset < count ? saved.offset : 0;
+    return { selected, offset };
+  });
+  const journey = journeys[selected];
   const allSteps = useMemo(() => journey?.steps ?? (screens ?? []).map(({ id, title, path }) => ({
     screen: id, label: title || path,
   })), [journey, screens]);
@@ -109,8 +115,9 @@ export function FlowProjection({ record, journeys, team, open, openProject }: {
 
   function selectSteps(index: number, start: number) {
     takeProjection(path);
-    setSelected(index);
-    setOffset(start);
+    const reel = { selected: index, offset: start };
+    window.history.replaceState({ ...window.history.state, lighterReel: { path, ...reel } }, "");
+    setReel(reel);
     setRevealed(pageSize);
     setPhase("done");
     setAttention(0);

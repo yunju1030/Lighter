@@ -1,8 +1,8 @@
 import type { CanvasPoint, CanvasView, SavedProject } from "./import-project";
 import type { ProjectId, ScreenId } from "./domain";
 
-type Summary = { id: ProjectId; name: string; lastScreen: ScreenId; openedAt: number; openScreenIds?: ScreenId[]; canvasView?: CanvasView; parentProjectId?: ProjectId };
-type ProjectView = { lastScreen?: ScreenId; openScreenIds?: ScreenId[]; canvasView?: CanvasView };
+export type ProjectSummary = { id: ProjectId; name: string; lastScreen: ScreenId; openedAt: number; openScreenIds?: ScreenId[]; canvasView?: CanvasView; parentProjectId?: ProjectId };
+export type ProjectView = { lastScreen?: ScreenId; openScreenIds?: ScreenId[]; canvasView?: CanvasView };
 
 const viewKey = (id: ProjectId) => `lighter:view:${id}`;
 
@@ -41,7 +41,8 @@ function mergeCanvasView(previous?: CanvasView, next?: CanvasView): CanvasView {
   };
 }
 
-export async function saveCanvasView(id: ProjectId, change: CanvasView, localOnly = false) {
+export async function saveCanvasView(id: ProjectId, change: CanvasView, localOnly = false, account?: string) {
+  if (account) return (await import("./personal-cloud")).cloudView(account, id, { canvasView: change });
   try {
     const view = localView(id);
     localStorage.setItem(viewKey(id), JSON.stringify({ ...view, canvasView: mergeCanvasView(view?.canvasView, change) } satisfies ProjectView));
@@ -49,11 +50,11 @@ export async function saveCanvasView(id: ProjectId, change: CanvasView, localOnl
     if (localOnly) throw error;
     await transaction(["recent"], "readwrite", (tx) => {
       const store = tx.objectStore("recent");
-      const request = store.get(id) as IDBRequest<Summary>;
+      const request = store.get(id) as IDBRequest<ProjectSummary>;
       request.onsuccess = () => {
         const previous = request.result;
         if (!previous) { tx.abort(); return; }
-        store.put({ ...previous, canvasView: mergeCanvasView(previous.canvasView, change) } satisfies Summary);
+        store.put({ ...previous, canvasView: mergeCanvasView(previous.canvasView, change) } satisfies ProjectSummary);
       };
       return () => undefined;
     });
@@ -91,22 +92,24 @@ async function transaction<T>(names: string[], mode: IDBTransactionMode, run: (t
   }
 }
 
-export function saveProject(input: Omit<SavedProject, "openedAt">) {
+export async function saveProject(input: Omit<SavedProject, "openedAt">, account?: string) {
   const record = { ...input, openedAt: Date.now() };
+  if (account) return (await import("./personal-cloud")).cloudCreate(account, record);
   return transaction(["projects", "recent"], "readwrite", (tx) => {
     tx.objectStore("projects").add(record);
     const summary = tx.objectStore("recent").add({
       id: record.project.id, name: record.project.name, lastScreen: record.lastScreen, openedAt: record.openedAt,
       openScreenIds: record.openScreenIds, canvasView: record.canvasView, parentProjectId: record.project.parentProjectId,
-    } satisfies Summary);
+    } satisfies ProjectSummary);
     return () => summary.result;
   });
 }
 
-export function readProjectRecord(id: ProjectId) {
+export async function readProjectRecord(id: ProjectId, account?: string) {
+  if (account) return (await import("./personal-cloud")).cloudRead(account, id);
   return transaction(["projects", "recent"], "readonly", (tx) => {
     const project = tx.objectStore("projects").get(id) as IDBRequest<SavedProject | undefined>;
-    const recent = tx.objectStore("recent").get(id) as IDBRequest<Summary | undefined>;
+    const recent = tx.objectStore("recent").get(id) as IDBRequest<ProjectSummary | undefined>;
     return () => {
       const record = project.result;
       if (!record) return;
@@ -115,7 +118,7 @@ export function readProjectRecord(id: ProjectId) {
   });
 }
 
-export function restoreProjectView(record: SavedProject, recent?: Summary): SavedProject {
+export function restoreProjectView(record: SavedProject, recent?: ProjectSummary): SavedProject {
   const view = localView(record.project.id);
   const validScreenIds = new Set(record.project.screens.map(({ id }) => id));
   const lastScreen = [view?.lastScreen, recent?.lastScreen, record.lastScreen]
@@ -137,14 +140,16 @@ export function restoreProjectView(record: SavedProject, recent?: Summary): Save
   return { ...record, lastScreen, openScreenIds, canvasView };
 }
 
-export function recentProjects() {
+export async function recentProjects(account?: string): Promise<ProjectSummary[]> {
+  if (account) return (await import("./personal-cloud")).cloudRecent(account);
   return transaction(["recent"], "readonly", (tx) => {
-    const request = tx.objectStore("recent").getAll() as IDBRequest<Summary[]>;
+    const request = tx.objectStore("recent").getAll() as IDBRequest<ProjectSummary[]>;
     return () => request.result;
   });
 }
 
-export async function deleteProject(id: ProjectId) {
+export async function deleteProject(id: ProjectId, account?: string) {
+  if (account) return (await import("./personal-cloud")).cloudDelete(account, id);
   await transaction(["projects", "recent"], "readwrite", (tx) => {
     tx.objectStore("projects").delete(id);
     tx.objectStore("recent").delete(id);
@@ -157,23 +162,25 @@ export async function deleteProject(id: ProjectId) {
   }
 }
 
-export function rememberScreen(id: ProjectId, name: string, lastScreen: ScreenId, opened: ScreenId[]) {
+export async function rememberScreen(id: ProjectId, name: string, lastScreen: ScreenId, opened: ScreenId[], account?: string) {
+  if (account) return (await import("./personal-cloud")).cloudView(account, id, { lastScreen, openScreenIds: opened });
   return transaction(["recent"], "readwrite", (tx) => {
     const store = tx.objectStore("recent");
-    const request = store.get(id) as IDBRequest<Summary | undefined>;
+    const request = store.get(id) as IDBRequest<ProjectSummary | undefined>;
     request.onsuccess = () => {
       const previous = request.result;
       if (!previous) return; // A different tab may have deleted this project.
       const previousOpen = previous.openScreenIds ?? [previous.lastScreen];
       const openScreenIds = [...new Set([...previousOpen, ...opened, lastScreen])];
-      store.put({ ...previous, id, name, lastScreen, openScreenIds, openedAt: Date.now() } satisfies Summary);
+      store.put({ ...previous, id, name, lastScreen, openScreenIds, openedAt: Date.now() } satisfies ProjectSummary);
     };
     return () => undefined;
   });
 }
 
 /** Read and replace within one write transaction so different tabs cannot lose edits. */
-export function updateProjectRecord(id: ProjectId, update: (record: SavedProject) => SavedProject) {
+export async function updateProjectRecord(id: ProjectId, update: (record: SavedProject) => SavedProject, account?: string) {
+  if (account) return (await import("./personal-cloud")).cloudUpdate(account, id, update);
   return transaction(["projects"], "readwrite", (tx) => {
     const store = tx.objectStore("projects");
     const request = store.get(id) as IDBRequest<SavedProject | undefined>;

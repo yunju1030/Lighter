@@ -27,7 +27,7 @@ export async function authorizePassword(input: Partial<Record<string, unknown>>)
         await db.query("INSERT INTO lighter_users(id,name,email) VALUES($1,$2,$2)",[userId,email]);
         await db.query("INSERT INTO lighter_password_accounts(user_id,email,salt,password_hash) VALUES($1,$2,$3,$4)",[userId,email,salt,passwordHash]);
       });
-      return { id:userId, email, name:email };
+      return { id:userId, email, name:email, justRegistered:true };
     }
     const { rows:[account] } = await database().query<{ user_id:string; salt:string; password_hash:string }>(
       "SELECT user_id,salt,password_hash FROM lighter_password_accounts WHERE email=$1",[email]);

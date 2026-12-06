@@ -16,10 +16,11 @@ import { personalFigmaFindings, type PersonalFinding } from "../lib/personal-ins
 import { usePathname } from "next/navigation";
 import { hasProjection } from "./entry/project-projection";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Project, Screen, ScreenId, Selection } from "../lib/domain";
 import type { CanvasView, CanvasViewport, SavedProject } from "../lib/import-project";
 import { readProjectRecord, rememberScreen, saveCanvasView, saveLocalProjectView, updateProjectRecord } from "../lib/project-storage";
+import { readReviewLocation, recordReviewLocation, type ReviewLocation } from "../lib/workspace-history";
 import { applyCopyPatch, applyReviewRevision, exportWorkingZip, latestAppliedEdit, ProjectEditError, sendReviewHistory, undoCopyPatch } from "../lib/project-edits";
 import { CanvasHint, frameWidth, JourneyCanvas, type OpenFrame } from "./canvas";
 import type { CodeLink } from "../lib/journey-analysis";
@@ -112,8 +113,8 @@ function Review({ project, selection, evidence, flowInspection, origin, team }: 
   );
 }
 
-export function Workspace({ record: initialRecord, team, teamEditing, teamInspection }: {
-  record: SavedProject; team?: TeamProject; teamEditing?: TeamEditing; teamInspection?: TeamInspection;
+export function Workspace({ record: initialRecord, team, teamEditing, teamInspection, account }: {
+  record: SavedProject; team?: TeamProject; teamEditing?: TeamEditing; teamInspection?: TeamInspection; account?: string;
 }) {
   const comments = useTeamComments();
   const sharedLayout = useTeamFrameLayout(comments?.layout);
@@ -127,9 +128,11 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const inspecting = useRef(false);
   const { project, analysis } = record;
   const path = usePathname();
-  const [journeyIndex, setJourneyIndex] = useState<number | null | "summary">(() => {
+  const [entryPlace] = useState(() => readReviewLocation(path, project.screens, analysis?.journeys.length ?? 0));
+  const [journeyIndex, setJourneyIndex] = useState<ReviewLocation["journey"]>(() => {
     if (project.figma) return null;
     if (hasProjection(path)) return "summary";
+    if (entryPlace) return entryPlace.journey;
     const saved = initialRecord.canvasView?.journeyIndex;
     if (saved === "summary" || saved === null) return saved;
     return analysis?.journeys.length ? saved !== undefined && analysis.journeys[saved] ? saved : 0 : null;
@@ -142,10 +145,10 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const workingInspection = useWorkingInspection(record, personal && zipStudio, (source, review) => {
     setRecord((latest) => changedInspectionSource(latest.project) === source
       ? { ...latest, workingImportReview: { source, review } } : latest);
-  });
+  }, account);
   const currentInspection = teamInspection ?? workingInspection;
   const importedReview = currentInspection ? currentInspection.review : record.personalImportReview;
-  const localInspection = usePersonalInspection(record, personal && !importedReview && !workingInspection ? findingScope : null);
+  const localInspection = usePersonalInspection(record, personal && !importedReview && !workingInspection ? findingScope : null, account);
   const findings = project.figma ? personalFigmaFindings(project.figma)
     : importedReview ? findingScope === null ? importedReview.findings : importedReview.flows[findingScope] ?? []
       : currentInspection ? [] : localInspection.attempt?.findings ?? [];
@@ -160,10 +163,9 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const [reviewSection, setReviewSection] = useState<"finding" | "page">("finding");
   function pickFinding(item: PersonalFinding) {
     const outsideFlow = !!(item.screen && journey && layout && !layout[item.screen]);
-    if (outsideFlow) changeJourneyView(null);
+    if (item.screen) openScreen({ screenId: item.screen }, { view: outsideFlow ? null : journeyIndex, keepJourney: true });
     setFindingSelection({ flow: outsideFlow ? null : findingScope, id: item.id });
     setReviewSection("finding");
-    if (item.screen) openScreen({ screenId: item.screen }, { keepJourney: true });
     if (!mobile) { nav.current?.expand(); review.current?.expand(); }
     else if (team && !zipStudio) setDrawer("review");
   }
@@ -202,10 +204,10 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     return items;
   }, [journey, inspection, codeLinks]);
   const mobile = useSyncExternalStore(subscribeToMobile, isMobile, isDesktop);
-  const [selection, setSelection] = useState<WorkspaceSelection>({
-    screenId: project.screens.find(({ id }) => id === record.lastScreen)?.id
+  const [selection, setSelection] = useState<WorkspaceSelection>(() => ({
+    screenId: entryPlace?.screenId ?? project.screens.find(({ id }) => id === record.lastScreen)?.id
       ?? project.screens.find(({ pageId }) => pageId === project.entryPageId)!.id,
-  });
+  }));
   const selectedFinding = findingSelection?.flow === findingScope
     ? findings.find((item) => item.id === findingSelection.id && (!item.screen || item.screen === selection.screenId)) : undefined;
   const [frames, setFrames] = useState<OpenFrame[]>(() => {
@@ -255,7 +257,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const saveQueue = useRef(Promise.resolve());
 
   function persistCanvas(change: CanvasView) {
-    void saveCanvasView(project.id, change, !!team).then(
+    void saveCanvasView(project.id, change, !!team, account).then(
       () => setCanvasSaveIssue(false),
       () => setCanvasSaveIssue(true),
     );
@@ -296,13 +298,17 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     persistCanvas({ journeyIndex: index });
   }
 
-  function openScreen(next: WorkspaceSelection, { focus = true, hash, keepJourney = false }:
-    { focus?: boolean; hash?: string; keepJourney?: boolean } = {}) {
+  function openScreen(next: WorkspaceSelection, {
+    focus = true, hash, keepJourney = false, view = journeyIndex, history = focus ? "push" : "replace",
+  }: { focus?: boolean; hash?: string; keepJourney?: boolean; view?: ReviewLocation["journey"]; history?: "push" | "replace" | "restore" } = {}) {
     setReviewFocus(null);
     const { screenId } = next;
-    if (!keepJourney && journey && layout && !layout[screenId]) {
-      changeJourneyView(null);
+    const destination = !keepJourney && journey && layout && !layout[screenId] ? null : view;
+    if (history !== "restore") {
+      recordReviewLocation(path, { journey: journeyIndex, screenId: selection.screenId },
+        { journey: destination, screenId }, history === "push");
     }
+    if (destination !== journeyIndex) changeJourneyView(destination);
     setFrames((open) => {
       const frame = open.find((item) => item.screenId === screenId);
       if (frame) {
@@ -323,9 +329,9 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     openedScreens.current.add(screenId);
     const opened = [...openedScreens.current];
     // Persist the small view snapshot before an immediate refresh can cancel the queued write.
-    saveLocalProjectView(project.id, screenId, opened);
+    if (!account) saveLocalProjectView(project.id, screenId, opened);
     if (team) return;
-    saveQueue.current = saveQueue.current.then(() => rememberScreen(project.id, project.name, screenId, opened)).then(
+    saveQueue.current = saveQueue.current.then(() => rememberScreen(project.id, project.name, screenId, opened, account)).then(
       () => { if (lastSavedSelection.current === screenId) setSaveIssue(false); },
       () => {
         if (lastSavedSelection.current !== screenId) return;
@@ -338,17 +344,33 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   function showJourney(index: number | null, target?: ScreenId) {
     if (index === journeyIndex || (index !== null && !analysis?.journeys[index])) return;
     const next = index === null ? undefined : analysis?.journeys[index];
-    changeJourneyView(index);
     openScreen({ screenId: target ?? next?.steps[0]?.screen ?? analysis?.graph.entry ?? selection.screenId },
-      { focus: Boolean(target), keepJourney: true });
+      { view: index, focus: Boolean(target), keepJourney: true, history: "push" });
     if (!target) setFocusRequest({});
   }
 
   function showSummary() {
+    recordReviewLocation(path, { journey: journeyIndex, screenId: selection.screenId },
+      { journey: "summary", screenId: selection.screenId }, true);
     closeElement();
     setDrawer(null);
     changeJourneyView("summary");
   }
+
+  const restoreHistory = useEffectEvent(() => {
+    const place = readReviewLocation(path, project.screens, analysis?.journeys.length ?? 0);
+    if (!place) return;
+    setDrawer(null);
+    setFindingSelection(undefined);
+    closeElement();
+    openScreen({ screenId: place.screenId }, {
+      view: place.journey, focus: place.journey !== "summary", keepJourney: true, history: "restore",
+    });
+  });
+  useEffect(() => {
+    window.addEventListener("popstate", restoreHistory);
+    return () => window.removeEventListener("popstate", restoreHistory);
+  }, []);
 
   function autoArrange() {
     if (!layout) return;
@@ -433,10 +455,10 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     return editProject(async () => {
       let saved: Awaited<ReturnType<typeof applyCopyPatch>>;
       try {
-        saved = await applyCopyPatch(patch);
+        saved = await applyCopyPatch(patch, account);
       } catch (error) {
         if (error instanceof ProjectEditError) {
-          const latest = await readProjectRecord(project.id);
+          const latest = await readProjectRecord(project.id, account);
           if (latest) setRecord(latest);
           setSelection((previous) => previous.patch === patch ? { screenId: previous.screenId } : previous);
         }
@@ -468,7 +490,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
       return;
     }
     void editProject(async () => {
-      const restored = await undoCopyPatch(project.id, undoTarget.id);
+      const restored = await undoCopyPatch(project.id, undoTarget.id, account);
       setRecord(restored);
       setSavedElement(null);
       closeElement();
@@ -481,7 +503,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
 
   function download() {
     void editProject(async () => {
-      const { zip, name } = await exportWorkingZip(project.id);
+      const { zip, name } = await exportWorkingZip(project.id, account);
       const url = URL.createObjectURL(zip);
       const link = document.createElement("a");
       link.href = url;
@@ -530,7 +552,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
     try {
       const saved = await updateProjectRecord(project.id, (current) => ({
         ...current, flowInspections: { ...current.flowInspections, [index]: result },
-      }));
+      }), account);
       setRecord((current) => ({ ...current, flowInspections: saved.flowInspections }));
       setInspectionAttempt(null);
     } catch {
@@ -620,7 +642,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
 
   async function syncHistory(saved: SavedProject, status: string) {
     try {
-      const synced = await sendReviewHistory(project.id, saved.pendingReviewHistory ?? []);
+      const synced = await sendReviewHistory(project.id, saved.pendingReviewHistory ?? [], account);
       if (synced) setRecord((current) => ({ ...current, pendingReviewHistory: synced.pendingReviewHistory }));
       const pending = (synced ?? saved).pendingReviewHistory?.length;
       setEditStatus(status + (pending ? " · 이력 기록 실패" : " · 이력 기록됨"));
@@ -637,7 +659,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
           await teamEditing.apply(proposal, version ?? "");
           setEditStatus("팀 작업본에 적용했습니다.");
         } else {
-          const saved = await applyReviewRevision(proposal);
+          const saved = await applyReviewRevision(proposal, account);
           setRecord(saved);
           closeElement();
           await syncHistory(saved, "작업본에 적용했습니다.");
@@ -788,7 +810,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
             aria-label="상세 검토 패널" aria-expanded={mobile ? drawer === "review" : rightOpen} title="상세 검토 패널"><PanelRight size={18} /></button>
         </div>
       </header>
-      {!zipStudio && <ProjectImportLinks project={project} team={team} />}
+      {!zipStudio && <ProjectImportLinks project={project} team={team} account={account} />}
       <Group className="workspace-group" orientation="horizontal">
         {!mobile && [
           <Panel key="navigation" id="navigation" panelRef={nav} defaultSize={zipStudio ? 230 : 252} minSize={208} maxSize={390}
@@ -864,7 +886,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
                 saveIssue ? "열린 화면과 선택을 저장하지 못했습니다." : comments?.connection === "denied" ? "팀 연결을 열 수 없습니다." :
                 comments?.connection === "connecting" ? "팀에 연결 중…" : teamEditing && !teamEditing.ready ? "공유 작업본 동기화 중" :
                 comments?.mode ? "페이지에서 댓글을 남길 위치를 선택하세요." : editStatus ||
-                (teamEditing?.editorName ? teamEditing.editorName + "님이 편집 중" : team && zipStudio ? "팀 캔버스 연결됨" : "격리된 정적 미리보기"))}
+                (teamEditing?.editorName ? teamEditing.editorName + "님이 편집 중" : team && zipStudio ? "팀 캔버스 연결됨" : account ? "계정에 연결된 프로젝트" : "격리된 정적 미리보기"))}
             </span>{zipStudio && <div ref={setCanvasDock} className="studio-dock-host" />}<CanvasHint /></footer>
           </main>
         </Panel>

@@ -71,7 +71,7 @@ export function PersonalPreviewMarkers({ frame, channel, screen }: {
 }
 type Attempt = { state: "running" | "done" | "failed"; findings: PersonalFinding[]; error?: string; followUp?: string[] };
 
-export function usePersonalInspection(record: SavedProject, index: number | null) {
+export function usePersonalInspection(record: SavedProject, index: number | null, account?: string) {
   const [entries, setEntries] = useState<Record<string, Attempt>>({});
   const pending = useRef(new Set<string>());
   const memory = useRef(new Map<string, PersonalResult>());
@@ -125,7 +125,7 @@ export function usePersonalInspection(record: SavedProject, index: number | null
       memory.current.set(identity, result);
       void updateProjectRecord(snapshot.project.id, (saved) => ({
         ...saved, personalInspections: { ...saved.personalInspections, [index]: result },
-      })).catch(() => {});
+      }), account).catch(() => {});
       update({ state: "done", findings, followUp });
     } catch (error) {
       update({ state: "failed", findings, error: error instanceof Error ? error.message : "흐름 검사에 실패했습니다." });
