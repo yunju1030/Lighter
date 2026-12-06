@@ -17,7 +17,7 @@ function scrollRange() {
 
 const startPath = "/start";
 
-export function Intro({ greetingText }: { greetingText: string }) {
+export function Intro({ greetingText, signedIn }: { greetingText: string; signedIn: boolean }) {
   const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
   const start = useRef<HTMLButtonElement>(null);
@@ -126,7 +126,7 @@ export function Intro({ greetingText }: { greetingText: string }) {
         <canvas ref={canvas} className={styles.canvas} aria-hidden="true" />
         {phase === "fallback" && <span data-landing-poster="" className={styles.offlineRobot} aria-hidden="true" />}
         <p ref={greeting} className={styles.greeting}>{greetingText}</p>
-        <div className={styles.navigation}><LandingHeader /></div>
+        <div className={styles.navigation}><LandingHeader signedIn={signedIn} /></div>
         <button className={styles.continue} type="button" hidden={!entrance} onClick={reveal}>
           <span>스크롤하여 계속</span>
           <ArrowDown size={14} aria-hidden="true" />

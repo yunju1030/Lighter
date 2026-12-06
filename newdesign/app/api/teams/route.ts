@@ -45,6 +45,10 @@ export async function POST(request: NextRequest) {
   }
   const nameError = displayNameError(name);
   if (!parent && (nameError || hasControl(name))) return teamJson({ error: nameError || "표시 이름을 다시 입력해 주세요." }, 400);
+  const title = input.get("projectName");
+  if (title !== null && (typeof title !== "string" || !title.trim() || title.trim().length > 100 || hasControl(title))) {
+    return teamJson({ error: "프로젝트 이름은 한 줄로 100자까지 입력해 주세요." }, 400);
+  }
   const file = input.get("archive");
   if (!(file instanceof File) || file.name.length > 255 || hasControl(file.name)) {
     return teamJson({ error: "프로젝트 ZIP을 선택해 주세요." }, 400);
@@ -60,7 +64,7 @@ export async function POST(request: NextRequest) {
   const startId = input.get("entry");
   const entry = startId === null ? draft.entry : draft.project.pages.find(({ id }) => id === startId);
   if (!entry) return teamJson({ error: "프로젝트의 시작 페이지를 선택해 주세요." }, 400);
-  const project = { ...draft.project, entryPageId: entry.id };
+  const project = { ...draft.project, name: title?.trim() ?? draft.project.name, entryPageId: entry.id };
   try {
     const analysis = project.figma ? undefined : await analyzeProject(project, draft.blobs,
       (graph) => groupJourneys(graph, AbortSignal.any([request.signal, AbortSignal.timeout(14_000)])));

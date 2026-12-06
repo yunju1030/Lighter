@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FlightLink } from "../../app/intro/flight-link";
 import { useEffect, useState } from "react";
 import { projectDetails } from "../../lib/project-details";
-import { readDeviceProject, recentDeviceProjects, recentProjects, saveDeviceProjectToAccount, type ProjectSummary } from "../../lib/project-storage";
+import { readDeviceProject, recentDeviceProjects, recentProjects, type ProjectSummary } from "../../lib/project-storage";
 import type { TeamLink } from "../../lib/team-project";
 import { ProjectStatus, RecentProjects } from "./recent-projects";
 import styles from "./dashboard-projects.module.css";
@@ -26,11 +26,11 @@ async function teams(account: string | undefined, signal: AbortSignal): Promise<
   return projects;
 }
 
-async function devices(account?: string): Promise<Device[]> {
-  const items = await recentDeviceProjects(account);
+async function devices(): Promise<Device[]> {
+  const items = await recentDeviceProjects();
   return Promise.all(items.map(async (item) => {
     if (item.details) return item;
-    const record = await readDeviceProject(item.id, account);
+    const record = await readDeviceProject(item.id);
     return { ...item, details: record ? projectDetails(record) : undefined };
   }));
 }
@@ -52,40 +52,21 @@ function Group({ scope, count, children }: { scope: Scope; count?: number; child
 export function DashboardProjects({ account }: { account?: string }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [attempt, refresh] = useState(0);
-  const [accountList, setAccountList] = useState<ProjectSummary[] | null>();
+  const [personalList, setPersonalList] = useState<ProjectSummary[] | null>();
   const [teamList, setTeamList] = useState<TeamLink[] | null>();
-  const [deviceList, setDeviceList] = useState<Device[] | null>();
-  const [busy, setBusy] = useState<string>();
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
-
   useEffect(() => {
     const controller = new AbortController();
     const load = <T,>(request: Promise<T>, set: (items: T | null) => void) => void request.then(
       (items) => { if (!controller.signal.aborted) set(items); },
       () => { if (!controller.signal.aborted) set(null); },
     );
-    load(account ? recentProjects(account) : Promise.resolve([]), setAccountList);
+    load(account ? recentProjects(account) : devices(), setPersonalList);
     load(teams(account, controller.signal), setTeamList);
-    load(devices(account), setDeviceList);
     return () => controller.abort();
   }, [account, attempt]);
 
-  const visibleDevice = deviceList?.filter((item) => !accountList?.some(({ id }) => id === item.id)) ?? [];
-  const empty = accountList && teamList && deviceList && !accountList.length && !teamList.length && !visibleDevice.length;
-  async function copy(item: Device) {
-    if (!account || busy) return;
-    setBusy(item.id);
-    setMessage(undefined);
-    try {
-      await saveDeviceProjectToAccount(item.id, account);
-      refresh((n) => n + 1);
-      setMessage({ text: "내 계정에 프로젝트를 저장했어요." });
-    } catch (error) {
-      setMessage({ text: error instanceof Error ? error.message : "계정에 저장하지 못했어요.", error: true });
-    } finally { setBusy(undefined); }
-  }
-
-  const loading = accountList === undefined || teamList === undefined || deviceList === undefined;
+  const empty = personalList?.length === 0 && teamList?.length === 0;
+  const loading = personalList === undefined || teamList === undefined;
   return <section className={styles.projects} aria-labelledby="dashboard-projects-title">
     <header className={styles.header}>
       <h2 id="dashboard-projects-title">저장된 작업</h2>
@@ -95,20 +76,19 @@ export function DashboardProjects({ account }: { account?: string }) {
       </div>
     </header>
     {loading && <p className={styles.feedback} role="status">목록을 불러오는 중이에요.</p>}
-    {(accountList === null || teamList === null || deviceList === null) && <div className={styles.feedback}>
+    {(personalList === null || teamList === null) && <div className={styles.feedback}>
       <p role="alert">일부 프로젝트를 불러오지 못했어요.</p>
       <button className={styles.action} type="button" onClick={() => refresh((n) => n + 1)}><RotateCw size={14} aria-hidden="true" />다시 시도</button>
     </div>}
-    {message && <p className={styles.feedback} role={message.error ? "alert" : "status"}>{message.text}</p>}
     {empty && <div className={styles.empty}><p>아직 프로젝트가 없어요.</p>
       <FlightLink className={styles.action} href="/start" prefetch>첫 프로젝트 만들기 <ArrowRight size={16} aria-hidden="true" /></FlightLink>
     </div>}
     <div className={styles.lists} data-filter={filter}>
       <div className={styles.listSlot} inert={filter === "team"} aria-hidden={filter === "team" || undefined}>
-        <Group scope="personal" count={accountList?.length}>
-          {accountList?.length ? <RecentProjects items={accountList} account={account} repository
-            onDelete={(id) => setAccountList((current) => current?.filter((item) => item.id !== id))} /> :
-            <p className={styles.feedback}>계정에 저장한 개인 프로젝트가 없어요.</p>}
+        <Group scope="personal" count={personalList?.length}>
+          {personalList?.length ? <RecentProjects items={personalList} account={account} repository
+            onDelete={(id) => setPersonalList((current) => current?.filter((item) => item.id !== id))} /> :
+            <p className={styles.feedback}>{account ? "계정에 저장한 개인 프로젝트가 없어요." : "이 브라우저에 저장한 개인 프로젝트가 없어요."}</p>}
         </Group>
       </div>
       <div className={styles.listSlot} inert={filter === "personal"} aria-hidden={filter === "personal" || undefined}>
@@ -116,7 +96,7 @@ export function DashboardProjects({ account }: { account?: string }) {
           {teamList?.length ? <ul className={styles.teams}>{teamList.map((team) => <li key={team.id}>
             <Link href={"/teams/" + team.id + "?resume=1"} prefetch={false}>
               <FolderOpen size={17} aria-hidden="true" />
-              <span><strong>{team.name}</strong><small>팀 {team.teamName ?? team.name}</small>
+              <span><strong>{team.name}</strong>{team.teamName && team.teamName !== team.name && <small>팀 {team.teamName}</small>}
                 <ProjectStatus details={team.details} saved={team.updatedAt ? Date.parse(team.updatedAt) : undefined} label="팀에 저장됨" /></span>
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
@@ -124,17 +104,5 @@ export function DashboardProjects({ account }: { account?: string }) {
         </Group>
       </div>
     </div>
-    {filter !== "team" && visibleDevice.length > 0 && <section className={styles.device} aria-labelledby="dashboard-device">
-      <h3 id="dashboard-device">이 기기에 저장된 작업</h3>
-      <ul className={styles.deviceItems}>{visibleDevice.map((item) => <li key={item.id}>
-        <div>{item.accountCopy ? <strong>{item.name}</strong> : <Link href={"/projects/" + item.id.slice(8) + "?resume=1&device=1"}
-          prefetch={false}>{item.name}</Link>}
-          <ProjectStatus details={item.details} saved={item.openedAt} label="이 기기에 저장됨" />
-        </div>
-        {account && <button className={styles.action} type="button" disabled={!!busy} onClick={() => void copy(item)}>
-          {busy === item.id ? "저장 중…" : "내 계정에 저장"}
-        </button>}
-      </li>)}</ul>
-    </section>}
   </section>;
 }

@@ -14,6 +14,7 @@ export function LoginForm({ methods, next, mode }: {
   const [signup, setSignup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const repository = !mode && next === "/projects";
   const availabilityNote = loginAvailabilityNote(methods);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -37,7 +38,8 @@ export function LoginForm({ methods, next, mode }: {
 
   return <>
     <div className={styles.heading}>
-      <h1>{signup ? "Lighter 회원가입" : mode ? "로그인하고 시작하기" : "로그인"}</h1>
+      <h1>{signup ? "Lighter 회원가입" : mode ? "로그인하고 시작하기" : repository ? "나의 저장소에 로그인" : "로그인"}</h1>
+      {repository && <p>로그인하면 내 개인 프로젝트와 참여한 팀의 작업을 이어갈 수 있어요.</p>}
       {mode && <p>{mode === "team" ? "로그인하면 다른 기기에서도 참여한 팀 프로젝트를 다시 열 수 있어요."
         : "로그인하면 다른 기기에서도 내 프로젝트와 검토를 이어갈 수 있어요."}</p>}
     </div>
@@ -55,10 +57,10 @@ export function LoginForm({ methods, next, mode }: {
     {error && <p role="alert">{error}</p>}
     {methods.email && <button type="button" className={styles.switchMode} disabled={busy}
       onClick={() => { setSignup(!signup); setError(""); }}>{signup ? "기존 계정으로 로그인" : "Lighter 계정 만들기"}</button>}
-    {mode && <div className={styles.guest}>
-      <Link href={next} replace className={styles.guestLink} aria-disabled={busy || undefined}
-        onClick={(event) => { if (busy) event.preventDefault(); }}>게스트로 시작 <ArrowRight size={16} aria-hidden="true" /></Link>
-      <p>{mode === "team" ? "게스트는 이 브라우저에서 참여한 팀을 다시 열 수 있어요." : "게스트의 프로젝트는 이 브라우저에 저장돼요."}</p>
+    {(mode || repository) && <div className={styles.guest}>
+      <Link href={repository ? "/projects?guest=1" : next} replace className={styles.guestLink} aria-disabled={busy || undefined}
+        onClick={(event) => { if (busy) event.preventDefault(); }}>{repository ? "게스트 저장소 열기" : "게스트로 시작"} <ArrowRight size={16} aria-hidden="true" /></Link>
+      <p>{repository ? "이 브라우저에서 작업한 프로젝트를 볼 수 있어요." : mode === "team" ? "게스트는 이 브라우저에서 참여한 팀을 다시 열 수 있어요." : "게스트의 프로젝트는 이 브라우저에 저장돼요."}</p>
     </div>}
   </>;
 }

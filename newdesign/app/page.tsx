@@ -15,5 +15,5 @@ export default async function Home() {
   const greeting = validAccountId(user?.id)
     ? displayName ? `반가워요, ${displayName}님!` : "다시 만나 반가워요!"
     : "한 번 살펴볼까요?";
-  return <Intro greetingText={greeting} />;
+  return <Intro greetingText={greeting} signedIn={validAccountId(user?.id)} />;
 }

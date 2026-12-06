@@ -44,9 +44,9 @@ export async function figmaCall(input: Record<string, unknown>, signal = AbortSi
   return response;
 }
 
-export function FigmaImport({ next, team, processing, onImporting, focusHeading, accept }: {
+export function FigmaImport({ next, team, processing, onImporting, focusHeading, onBeforeImport, onImport }: {
   next: string; team?: string; processing: string; onImporting: (importing: boolean) => void;
-  focusHeading: boolean; accept: (file: File) => Promise<void>;
+  focusHeading: boolean; onBeforeImport: () => boolean; onImport: (file: File) => Promise<void>;
 }) {
   const [status, setStatus] = useState<{ configured: boolean; connected: boolean }>();
   const [link, setLink] = useState("");
@@ -78,6 +78,7 @@ export function FigmaImport({ next, team, processing, onImporting, focusHeading,
   }, [team, statusAttempt]);
 
   async function run(label: string, action: (signal: AbortSignal) => Promise<void>, importing = false) {
+    if (importing && !onBeforeImport()) return;
     operation.current?.abort();
     const controller = new AbortController();
     operation.current = controller;
@@ -156,10 +157,10 @@ export function FigmaImport({ next, team, processing, onImporting, focusHeading,
           <button type="button" className={styles.primary} disabled={!node || !!activity} onClick={() => void run("프레임 가져오기 및 분석 중", async (signal) => {
             const response = await figmaCall({ action: "import", link, node, version, team }, signal);
             const encoded = response.headers.get("X-Lighter-Frame");
-            const name = encoded ? decodeURIComponent(encoded).replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").slice(0, 100) : "Figma";
+            const name = encoded ? decodeURIComponent(encoded).replace(/[<>:"/\\|?*\p{Cc}]/gu, "_").slice(0, 100) : "Figma";
             const blob = await response.blob();
             signal.throwIfAborted();
-            await accept(new File([blob], (name || "Figma") + ".zip", { type: "application/zip" }));
+            await onImport(new File([blob], (name || "Figma") + ".zip", { type: "application/zip" }));
           }, true)}>프레임 가져오기 및 분석 <ArrowRight size={15} aria-hidden="true" /></button></div>
         </div>}
       </>}

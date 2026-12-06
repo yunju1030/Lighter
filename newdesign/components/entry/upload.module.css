@@ -128,3 +128,6 @@
 .status { color: #366578; font-size: 14px; font-weight: 600; }
 .actions .fieldError, .actions [data-entry-drop] .fileError { color: #9d3438; font-size: 14px; font-weight: 550; line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) { .trace { display: none; } }
+
+.names { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.names input { width: 100%; min-width: 0; }

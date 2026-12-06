@@ -106,3 +106,16 @@
   .header:has(.account) { flex-wrap: wrap; row-gap: 2px; }
   .account { justify-content: flex-end; flex-basis: 100%; }
 }
+
+.login {
+  margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+  min-height: 36px; padding: 0 14px; border: 1px solid #c9d9e6; border-radius: 9px;
+  background: #f6faff; color: #24455f; white-space: nowrap; font-size: 14px; font-weight: 650;
+  transition: background-color 150ms ease;
+}
+.login:hover { background: #e8f1fa; }
+@media (max-width: 450px) {
+  .header:has(.login) { gap: 9px; }
+  .header:has(.login) .nav { gap: 9px; }
+  .login { min-height: 34px; padding-inline: 8px; font-size: 13px; }
+}

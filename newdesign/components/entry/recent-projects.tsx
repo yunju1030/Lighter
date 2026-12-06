@@ -5,7 +5,7 @@ import { FolderOpen, MoreHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ProjectId } from "../../lib/domain";
 import type { ProjectDetails } from "../../lib/project-details";
-import { deleteProject, recentProjects, saveDeviceProjectToAccount, type ProjectSummary } from "../../lib/project-storage";
+import { deleteProject, recentDeviceProjects, recentProjects, saveDeviceProjectToAccount, type ProjectSummary } from "../../lib/project-storage";
 import styles from "./entry-journey.module.css";
 import dashboard from "./dashboard-projects.module.css";
 
@@ -74,7 +74,7 @@ export function RecentProjects({ items, account, onDelete, repository }: {
         if (expanded && !busy && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(null);
       }}>
       <Link href={path} prefetch={repository ? false : undefined}><FolderOpen size={17} aria-hidden="true" />
-        <span>{name}{repository && <ProjectStatus details={details} saved={openedAt} label="계정에 저장됨" />}</span></Link>
+        <span>{name}{repository && <ProjectStatus details={details} saved={openedAt} label={account ? "계정에 저장됨" : "이 기기에 저장됨"} />}</span></Link>
       {!repository && <time dateTime={new Date(openedAt).toISOString()}>{new Intl.DateTimeFormat("ko-KR", { month: "short", day: "numeric" }).format(openedAt)}</time>}
       <button className={styles.more} type="button" aria-label={name + " 프로젝트 메뉴"}
         aria-expanded={expanded} aria-controls={expanded ? "recent-project-actions" : undefined} disabled={busy}
@@ -101,9 +101,9 @@ export function GuestProjectImport({ account, saved, onImport }: {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    void recentProjects().then((items) => { if (active) setDevice(items); }, () => {});
+    void recentDeviceProjects(account).then((items) => { if (active) setDevice(items); }, () => {});
     return () => { active = false; };
-  }, []);
+  }, [account]);
 
   const available = device.filter((item) => !saved.some(({ id }) => id === item.id));
   if (!available.length) return null;
