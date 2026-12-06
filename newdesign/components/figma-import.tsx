@@ -51,7 +51,9 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
   const [loggedOut, setLoggedOut] = useState(false);
   const [statusAttempt, setStatusAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const operation = useRef<AbortController | null>(null);
   const activity = processing || busy;
+  useEffect(() => () => operation.current?.abort(), []);
 
   useEffect(() => {
     if (focusHeading) heading.current?.focus({ preventScroll: true });
@@ -67,20 +69,29 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
     return () => controller.abort();
   }, [team, statusAttempt]);
 
-  async function run(label: string, action: () => Promise<void>) {
+  async function run(label: string, action: (signal: AbortSignal) => Promise<void>) {
+    operation.current?.abort();
+    const controller = new AbortController();
+    operation.current = controller;
     setBusy(label);
     setError("");
-    try { await action(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "다시 시도해 주세요."); }
-    finally { setBusy(""); }
+    try { await action(AbortSignal.any([controller.signal, AbortSignal.timeout(95_000)])); }
+    catch (reason) {
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "다시 시도해 주세요.");
+    } finally {
+      if (operation.current === controller && !controller.signal.aborted) {
+        operation.current = null;
+        setBusy("");
+      }
+    }
   }
 
   function list(event: FormEvent) {
     event.preventDefault();
     setFrames([]);
     setNode("");
-    void run("프레임 목록 불러오는 중", async () => {
-      const response = await figmaCall({ action: "list", link, team });
+    void run("프레임 목록 불러오는 중", async (signal) => {
+      const response = await figmaCall({ action: "list", link, team }, signal);
       const data = await response.json();
       setFrames(data.frames);
       setVersion(data.version);
@@ -105,8 +116,9 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
       {status && !status.configured && <p>현재 이 환경에서는 Figma 계정을 연결할 수 없어요. ZIP 파일로 프로젝트를 가져올 수 있어요.</p>}
       {status?.configured && !status.connected && <>
         <p>파일을 읽으려면 Figma 계정을 별도로 연결해 주세요.</p>
-        <button type="button" className={styles.primary} disabled={!!activity} onClick={() => void run("Figma 연결 중", async () => {
-          const { url } = await (await figmaCall({ action: "connect", next, team })).json();
+        <button type="button" className={styles.primary} disabled={!!activity} onClick={() => void run("Figma 연결 중", async (signal) => {
+          const { url } = await (await figmaCall({ action: "connect", next, team }, signal)).json();
+          signal.throwIfAborted();
           window.location.assign(url);
         })}>Figma 계정 연결 <ArrowRight size={15} aria-hidden="true" /></button>
       </>}
@@ -124,11 +136,13 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
           <div className={styles.row}><select id="figma-import-frame" value={node} disabled={!!activity} onChange={(event) => setNode(event.target.value)}>
             {frames.map((frame) => <option key={frame.id} value={frame.id}>{frame.path ? frame.path + " / " : ""}{frame.name}</option>)}
           </select>
-          <button type="button" className={styles.primary} disabled={!node || !!activity} onClick={() => void run("프레임 가져오기 및 분석 중", async () => {
-            const response = await figmaCall({ action: "import", link, node, version, team });
+          <button type="button" className={styles.primary} disabled={!node || !!activity} onClick={() => void run("프레임 가져오기 및 분석 중", async (signal) => {
+            const response = await figmaCall({ action: "import", link, node, version, team }, signal);
             const encoded = response.headers.get("X-Lighter-Frame");
             const name = encoded ? decodeURIComponent(encoded).replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").slice(0, 100) : "Figma";
-            await accept(new File([await response.blob()], (name || "Figma") + ".zip", { type: "application/zip" }));
+            const blob = await response.blob();
+            signal.throwIfAborted();
+            await accept(new File([blob], (name || "Figma") + ".zip", { type: "application/zip" }));
           })}>프레임 가져오기 및 분석 <ArrowRight size={15} aria-hidden="true" /></button></div>
         </div>}
       </>}
@@ -139,8 +153,8 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
       }}>연결 다시 확인하기</button>}
     </div>
     {status?.connected && <footer className={styles.footer}><span>Figma 계정 연결됨</span>
-      <button type="button" disabled={!!activity} onClick={() => void run("연결 해제 중", async () => {
-        await figmaCall({ action: "disconnect" });
+      <button type="button" disabled={!!activity} onClick={() => void run("연결 해제 중", async (signal) => {
+        await figmaCall({ action: "disconnect" }, signal);
         setStatus({ configured: true, connected: false });
         setNode(""); setFrames([]);
       })}>Figma 연결 해제</button>

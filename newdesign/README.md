@@ -21,7 +21,8 @@ npm run start
 - 시작 화면에서 ZIP 파일을 선택하거나 끌어 놓습니다. **샘플 열기**도 [번들 ZIP](public/samples/studio-pass.zip)을 같은 흐름으로 엽니다.
 - 루트의 `index.html` 또는 유일한 HTML 페이지를 바로 엽니다. 시작 페이지가 모호할 때만 선택지가 표시됩니다.
 - 제한은 ZIP 20 MiB, 압축 해제 80 MiB, 항목 1,000개입니다. ZIP 무결성, 중복 경로, 경로 이탈과 심볼릭 링크를 검사합니다.
-- 파일 바이트는 IndexedDB에 저장됩니다. 원본과 초기 작업 버전은 같은 불변 바이트를 참조합니다. 원본 경로도 별도로 보존합니다. 저장 트랜잭션이 끝난 뒤 작업 공간이 열리고, 같은 브라우저와 주소의 최근 프로젝트에서 마지막 페이지를 복원합니다.
+- 개인·팀 모드를 선택하면 로그인하거나 게스트로 시작할 수 있습니다. 로그인한 개인 프로젝트의 파일, 수정 이력과 캔버스 보기는 계정에 저장됩니다. 다른 브라우저에서도 같은 계정의 **최근 프로젝트**에서 이어서 열 수 있습니다.
+- 게스트의 개인 프로젝트는 해당 브라우저의 IndexedDB에 저장됩니다. 로그인 후 **이 브라우저의 게스트 프로젝트 가져오기**에서 계정에 복사할 프로젝트를 직접 선택할 수 있습니다.
 - 새 프로젝트는 발견한 흐름 요약에서 시작합니다. 흐름이나 전체 페이지를 선택하면 캔버스가 열립니다. 재방문하면 마지막 보기와 열린 프레임, 마지막으로 선택한 페이지, 저장된 프레임 위치와 캔버스 뷰포트가 복원됩니다. 저장된 위치가 없는 프레임은 열린 순서대로 기본 배치에 놓입니다. 왼쪽 페이지나 미리보기 내부 링크에서 페이지를 열면 기존 프레임을 그대로 두고 해당 화면을 선택합니다.
 - 프레임 헤더를 드래그해 배치합니다. 두 페이지를 모두 열면 실제 HTML 링크에서 확인한 방향으로 연결선이 표시됩니다. **전체 보기**는 열린 프레임을 맞추고 **선택 화면 맞춤**은 선택한 페이지를 중심으로 확대합니다. 모달은 해당 미리보기에서 직접 조작합니다.
 
@@ -39,14 +40,14 @@ npm run start
 ### 작업 사본 적용 · 되돌리기 · ZIP
 
 - 수정안을 확인하고 **작업 사본에 적용**을 누릅니다. 대상과 기준 버전, 원문을 재검증하고 해당 범위에만 일반 텍스트를 삽입합니다. 기준이 달라졌으면 현재 미리보기에서 요소를 다시 선택합니다.
-- 적용과 이력을 하나의 IndexedDB 트랜잭션에 저장합니다. **되돌리기**는 새로고침 후에도 가장 최근의 미취소 변경 한 건을 복원합니다. 원본 버전은 가져온 상태로 보존됩니다.
+- 작업 사본과 수정 이력을 함께 저장합니다. **되돌리기**는 새로고침 후에도 가장 최근의 미취소 변경 한 건을 복원합니다. 원본 버전은 가져온 상태로 보존됩니다.
 - **수정본 ZIP 받기**는 저장된 작업 사본의 현재 파일 바이트와 원래 ZIP 경로를 사용합니다. 아직 승인하지 않은 수정안이나 미리보기 전용 코드는 포함하지 않습니다. 수정본도 동일한 ZIP 형식과 용량 제한을 따릅니다.
 
 ### 미리보기 지원 범위
 
 위치가 확인된 로컬 CSS·이미지·폰트를 미리보기에 포함합니다. 일반 HTML 컨트롤이 작동하며, JS-Interpreter에서 페이지 쿼리, 클릭·변경 이벤트, `dialog.showModal()` 등 제한된 ES5 동작을 지원합니다. ES 모듈, 최신 문법, 프레임워크 빌드, 백엔드, 사용자 정의 웹 컴포넌트와 전체 DOM API는 이번 범위 밖입니다.
 
-미리보기는 동일 출처 권한이 없는 sandbox iframe 내에서 실행됩니다. 업로드 스크립트는 제한된 인터프리터에서 실행하며, CSP와 HTML 변환으로 외부 요청·폼 제출·팝업·최상위 이동을 차단합니다. 설정·인증 파일은 미리보기 리소스에서 제외합니다. ZIP과 원본 파일은 서버에 전송하지 않습니다.
+미리보기는 동일 출처 권한이 없는 sandbox iframe 내에서 실행됩니다. 업로드 스크립트는 제한된 인터프리터에서 실행하며, CSP와 HTML 변환으로 외부 요청·폼 제출·팝업·최상위 이동을 차단합니다. 설정·인증 파일은 미리보기 리소스에서 제외합니다. 게스트의 개인 프로젝트 원본은 브라우저에 보관합니다. 로그인한 개인 프로젝트는 파일을 나눠 계정 전용 저장소에 전송하고, 모든 조각의 저장이 끝나면 최근 프로젝트에 표시합니다.
 
 ### 기술과 호환성
 
@@ -125,15 +126,15 @@ npm run evidence:test
 
 ### 검사 도구 입력
 
-브라우저에서 [`prepareInspectionInput(projectId, { index })`](lib/inspection-input.ts)를 호출해 IndexedDB의 지정 흐름과 관련 소스 발췌를 읽습니다. `{ name }`으로 저장된 이름을 정확히 지정할 수도 있습니다. 발췌에는 파일명, 원본 버전, 줄 번호가 포함됩니다. 이미 가져온 스냅샷이 있다면 `buildInspectionInput(record, selector)`로 같은 입력을 구성할 수 있습니다.
+브라우저에서 [`prepareInspectionInput(projectId, { index }, account)`](lib/inspection-input.ts)를 호출해 지정 흐름과 관련 소스 발췌를 읽습니다. 게스트는 계정 인수를 생략합니다. `{ name }`으로 저장된 이름을 정확히 지정할 수도 있습니다. 발췌에는 파일명, 원본 버전, 줄 번호가 포함됩니다. 이미 가져온 스냅샷이 있다면 `buildInspectionInput(record, selector)`로 같은 입력을 구성할 수 있습니다.
 
 서버의 [읽기 전용 검사 도구](lib/server/inspection-tools.ts)는 이 입력에서 `getInspectionJourney(input)`으로 단계·이동·분기를, `readInspectionSource(input, connectionId)`로 연결에 등록된 코드 조각을 조회합니다. `searchEvidence({ query, ruleIds?, limit? })`는 기존 SQLite 검색을 사용합니다. 동선 데이터에는 코드 확인 상태와 별개로 브라우저 재현 기록 상태를 반환합니다. 현재 분석 결과에는 재현 기록이 저장되어 있지 않습니다.
 
 ### 검토 수정안 변경 이력
 
-Neon SQL Editor에서 `lib/server/review-history-schema.sql`을 실행하고, 기존 `.env`의 서버 전용 `DATABASE_URL`에 Neon Postgres 접속 문자열을 설정한 뒤 Lighter를 다시 실행합니다. 개인 작업판에는 확인된 로그인 작업자 정보가 없어 작업자 필드는 비워 둡니다.
+Neon SQL Editor에서 `lib/server/review-history-schema.sql`을 실행하고, 기존 `.env`의 서버 전용 `DATABASE_URL`에 Neon Postgres 접속 문자열을 설정한 뒤 Lighter를 다시 실행합니다. 개인 작업판의 검토 이력 API는 작업자 필드를 비워 둡니다.
 
-작업본 적용·되돌리기와 전송 대기 이력은 같은 IndexedDB 트랜잭션에서 저장합니다. Neon에는 파일 경로, 이전·새 버전 ID, 작업 유형 등의 메타데이터만 전송합니다. Neon 연결이 실패한 경우 작업판의 ‘이력만 다시 기록’은 작업본을 바꾸지 않고 같은 작업 ID로 이력을 재전송합니다.
+작업본과 전송 대기 이력은 함께 저장합니다. 별도의 검토 이력 API에는 파일 경로, 이전·새 버전 ID, 작업 유형 등의 메타데이터를 전송합니다. Neon 연결이 실패한 경우 작업판의 ‘이력만 다시 기록’은 작업본을 바꾸지 않고 같은 작업 ID로 이력을 재전송합니다.
 
 ### 팀 프로젝트 시작과 참여
 
@@ -160,7 +161,7 @@ Neon SQL Editor에서 `lib/server/team-editing-schema.sql`을 실행합니다. �
 
 저장소 루트와 `newdesign/`에서 각각 `npm ci`를 실행한 뒤, `newdesign/`에서 `npm run dev -- --hostname 127.0.0.1 --port 3100`으로 실행합니다. 루트 앱은 기존 Figma API 및 검토 규칙을 제공하고, 로봇 앱이 사용자 화면을 제공합니다.
 
-격리된 로컬 PostgreSQL에 루트의 `migrations/001_account.sql`, `migrations/008_password_accounts.sql`과 `newdesign/lib/server/`의 `team-schema.sql`, `team-layout-schema.sql`, `team-comment-schema.sql`, `team-editing-schema.sql`, `figma-schema.sql`, `review-history-schema.sql`을 이 순서로 적용합니다. 기존 로컬 팀 DB에서는 갱신된 `team-schema.sql`을 다시 적용하면 하위 검토 작업을 저장할 수 있습니다. 연결 정보와 인증 설정은 `newdesign/.env.example`을 참고해 로컬 환경 파일에 넣습니다.
+격리된 로컬 PostgreSQL에 루트의 `migrations/001_account.sql`, `migrations/008_password_accounts.sql`과 `newdesign/lib/server/`의 `team-schema.sql`, `team-layout-schema.sql`, `team-comment-schema.sql`, `team-editing-schema.sql`, `figma-schema.sql`, `review-history-schema.sql`을 이 순서로 적용합니다. 기존 로컬 팀 DB에서는 갱신된 `team-schema.sql`을 다시 적용하면 하위 검토 작업을 저장할 수 있습니다. 개인 계정 동기화는 기존 계정 테이블과 `DATABASE_URL`, `AUTH_SECRET`을 사용합니다. 첫 동기화 요청에서 `personal-project-schema.sql`을 적용하며, 런타임 DB 역할의 테이블 생성 권한이 제한된 환경에서는 이 파일을 미리 적용합니다. 연결 정보와 인증 설정은 `newdesign/.env.example`을 참고해 로컬 환경 파일에 넣습니다.
 
 Google 로그인은 Lighter 계정용이며, 로컬 Google 콜백은 `http://127.0.0.1:3100/api/auth/callback/google`입니다. Figma는 별도의 OAuth 앱과 HTTPS 콜백 `/api/figma/callback`이 필요합니다. 로컬 중계가 필요하면 기존 `scripts/figma-callback-relay.mjs`를 사용해 이 로봇 앱의 포트로 전달합니다. Figma 프레임 분석에는 OpenRouter 설정이 필요합니다. 분석 서비스에 연결되지 않아도 프레임을 저장해 수동으로 검토할 수 있습니다.
 # 개인 ZIP 판정 기준과 검증

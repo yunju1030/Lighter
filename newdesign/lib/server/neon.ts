@@ -1,5 +1,5 @@
 import "server-only";
-import { neon } from "@neondatabase/serverless";
+import type { NeonQueryFunction } from "@neondatabase/serverless";
 import { database } from "../../server/db";
 import { ensureWorkspaceSchema } from "./workspace-schema";
 
@@ -35,13 +35,9 @@ class Statement implements PromiseLike<Record<string, any>[]> {
   }
 }
 
-export function neonDatabase(databaseUrl: string, signal: AbortSignal, timeout = 8_000) {
-  return neon(databaseUrl, { fetchOptions: { signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]) } });
-}
-
 export function configuredNeon(signal: AbortSignal) {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) throw new Error("Neon database is not configured");
   // Use the same PostgreSQL connection as accounts and the workspace migration.
-  return ((parts: TemplateStringsArray, ...values: unknown[]) => new Statement(parts, values, signal)) as unknown as ReturnType<typeof neonDatabase>;
+  return ((parts: TemplateStringsArray, ...values: unknown[]) => new Statement(parts, values, signal)) as unknown as NeonQueryFunction<false, false>;
 }

@@ -4,10 +4,11 @@ import Link from "next/link";
 import { FolderOpen, MoreHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ProjectId } from "../../lib/domain";
-import { deleteProject, type recentProjects } from "../../lib/project-storage";
+import { deleteProject, readProjectRecord, recentProjects, saveProject, type ProjectSummary } from "../../lib/project-storage";
 import styles from "./entry-journey.module.css";
 
-export function RecentProjects({ items, onDelete }: {
+export function RecentProjects({ items, account, onDelete }: {
+  account?: string;
   items: Awaited<ReturnType<typeof recentProjects>>;
   onDelete: (id: ProjectId) => void;
 }) {
@@ -41,7 +42,7 @@ export function RecentProjects({ items, onDelete }: {
     if (!confirm) { setConfirm(true); return; }
     setBusy(true);
     try {
-      await deleteProject(id);
+      await deleteProject(id, account);
       setOpen(null);
       onDelete(id);
     } catch {
@@ -75,4 +76,44 @@ export function RecentProjects({ items, onDelete }: {
       </div>}
     </li>;
   })}</ul>;
+}
+
+export function GuestProjectImport({ account, saved, onImport }: {
+  account: string; saved: ProjectSummary[]; onImport: () => void;
+}) {
+  const [device, setDevice] = useState<ProjectSummary[]>([]);
+  const [busy, setBusy] = useState<ProjectId>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void recentProjects().then((items) => { if (active) setDevice(items); }, () => {});
+    return () => { active = false; };
+  }, []);
+
+  const available = device.filter((item) => !saved.some(({ id }) => id === item.id));
+  if (!available.length) return null;
+
+  async function copy(item: ProjectSummary) {
+    setBusy(item.id);
+    setError("");
+    try {
+      const project = await readProjectRecord(item.id);
+      if (!project) throw new Error("이 브라우저에서 프로젝트를 찾을 수 없어요.");
+      await saveProject(project, account);
+      onImport();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "계정에 저장하지 못했어요. 다시 시도해 주세요.");
+    } finally { setBusy(undefined); }
+  }
+
+  return <details className={styles.deviceImports}>
+    <summary>이 브라우저의 게스트 프로젝트 가져오기</summary>
+    <ul>{available.map((item) => <li key={item.id}>
+      <span>{item.name}</span>
+      <button type="button" disabled={!!busy} onClick={() => void copy(item)}>
+        {busy === item.id ? "저장 중…" : "계정에 저장"}
+      </button>
+    </li>)}</ul>
+    {error && <p role="alert">{error}</p>}
+  </details>;
 }

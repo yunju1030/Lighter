@@ -15,7 +15,7 @@ import { Workspace } from "./workspace";
 import { EntryLayout } from "./entry/entry-layout";
 import { dismissHandoff, enterProjection, prepareProjection } from "./entry/project-projection";
 import { ProjectWait } from "./entry/project-wait";
-import { RecentProjects } from "./entry/recent-projects";
+import { GuestProjectImport, RecentProjects } from "./entry/recent-projects";
 import { FigmaImport, FigmaImportButton } from "./figma-import";
 import sources from "./figma-import.module.css";
 import upload from "./entry/upload.module.css";
@@ -39,7 +39,7 @@ function makeScan(team: boolean) {
   };
 }
 
-export function ProjectEntry({ reason, team = false, entryLayout = false }: { reason?: string; team?: boolean; entryLayout?: boolean }) {
+export function ProjectEntry({ reason, team = false, entryLayout = false, account }: { reason?: string; team?: boolean; entryLayout?: boolean; account?: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const drop = useRef<HTMLElement>(null);
@@ -60,25 +60,42 @@ export function ProjectEntry({ reason, team = false, entryLayout = false }: { re
   const [focusFigma, setFocusFigma] = useState(false);
   const [parent, setParent] = useState<string>();
   const [recent, setRecent] = useState<Awaited<ReturnType<typeof recentProjects>>>([]);
+  const [recentLoading, setRecentLoading] = useState(true);
+  const [recentError, setRecentError] = useState("");
+  const [listAttempt, setListAttempt] = useState(0);
 
   useEffect(() => {
-    const query = new URLSearchParams(window.location.search);
-    if (query.get("import") === "figma") setSource("figma");
-    const id = query.get("parent");
-    if (id && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) setParent(id);
+    const path = window.location.pathname;
+    function restore(fromHistory: boolean) {
+      if (location.pathname !== path) return;
+      const query = new URLSearchParams(location.search);
+      const figma = query.get("import") === "figma";
+      setSource(figma ? "figma" : "zip");
+      const id = query.get("parent");
+      setParent(id && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) ? id : undefined);
+      if (fromHistory) {
+        setFocusFigma(figma);
+        setError("");
+        if (!figma) requestAnimationFrame(() => figmaButton.current?.focus({ preventScroll: true }));
+      }
+    }
+    restore(false);
     if (team) setDisplayName(window.sessionStorage.getItem("lighter-team-import-name") ?? "");
+    const pop = () => restore(true);
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
   }, [team]);
 
   useEffect(() => {
     if (team) return;
     let active = true;
-    void recentProjects().then((items) => {
+    void recentProjects(account).then((items) => {
       if (active) setRecent(items.sort((a, b) => b.openedAt - a.openedAt));
     }, () => {
-      if (active) setError("브라우저 저장소를 열 수 없습니다. 사이트의 저장소 사용을 허용해 주세요.");
-    });
+      if (active) setRecentError(account ? "계정의 프로젝트 목록을 불러오지 못했어요. 연결을 확인해 주세요." : "브라우저 저장소를 열 수 없습니다. 사이트의 저장소 사용을 허용해 주세요.");
+    }).finally(() => { if (active) setRecentLoading(false); });
     return () => { active = false; };
-  }, [team]);
+  }, [account, team, listAttempt]);
 
   function openScreeningRoom(path: string) {
     if (drop.current?.isConnected) enterProjection(path, drop.current, "시사실을 준비하고 있어요", router.push);
@@ -98,11 +115,11 @@ export function ProjectEntry({ reason, team = false, entryLayout = false }: { re
       stage = "검사 결과 저장";
       setStatus("검사 결과를 저장하고 있어요.");
       if (parentId) {
-        const original = await readProjectRecord(`project:${parentId}`);
+        const original = await readProjectRecord(`project:${parentId}`, account);
         if (!original) throw new Error("가져올 개인 프로젝트를 찾을 수 없어요.");
         project.parentProjectId = original.project.parentProjectId ?? original.project.id;
       }
-      await saveProject(record);
+      await saveProject(record, account);
       retryImport.current = null;
       openScreeningRoom("/projects/" + project.id.slice(8));
     } catch (failure) {
@@ -113,6 +130,7 @@ export function ProjectEntry({ reason, team = false, entryLayout = false }: { re
   }
 
   async function persist(draft: Awaited<ReturnType<typeof readProject>>, entry: Page) {
+    const importUrl = location.href;
     const project = { ...draft.project, entryPageId: entry.id };
     const inspectZip = !team && !project.figma;
     const readingMessage = "페이지가 어떤 순서로 이어지는지 살펴보고 있어요.";
@@ -122,6 +140,11 @@ export function ProjectEntry({ reason, team = false, entryLayout = false }: { re
     setStatus(inspectZip ? readingMessage : "화면과 동선 코드 분석 중");
 
     function openResult(path: string) {
+      if (location.href !== importUrl) {
+        locked.current = false;
+        setStatus("");
+        return;
+      }
       if (project.figma) router.push(path);
       else openScreeningRoom(path);
     }
@@ -174,14 +197,14 @@ export function ProjectEntry({ reason, team = false, entryLayout = false }: { re
     setStatus("프로젝트 저장 중");
     try {
       if (parent) {
-        const original = await readProjectRecord(`project:${parent}`);
+        const original = await readProjectRecord(`project:${parent}`, account);
         if (!original) throw new Error("가져올 개인 프로젝트를 찾을 수 없어요.");
         project.parentProjectId = original.project.parentProjectId ?? original.project.id;
       }
       await saveProject({ project, blobs: draft.blobs, directories: draft.directories, analysis,
-        lastScreen: screen.id, canvasView: { journeyIndex: project.figma ? null : "summary" } });
+        lastScreen: screen.id, canvasView: { journeyIndex: project.figma ? null : "summary" } }, account);
     } catch {
-      setError("프로젝트를 저장하지 못했습니다. 브라우저 저장 공간을 확보하거나 저장 권한을 확인한 뒤 다시 가져와 주세요.");
+      setError(account ? "계정에 프로젝트를 저장하지 못했어요. 연결과 로그인 상태를 확인해 주세요." : "프로젝트를 저장하지 못했습니다. 브라우저 저장 공간을 확보하거나 저장 권한을 확인한 뒤 다시 가져와 주세요.");
       locked.current = false;
       setStatus("");
       return;
@@ -201,10 +224,18 @@ export function ProjectEntry({ reason, team = false, entryLayout = false }: { re
   function chooseSource(next: "zip" | "figma") {
     const url = new URL(window.location.href);
     if (next === "figma") {
+      const returnTo = url.href;
       url.searchParams.set("import", "figma");
       if (team && !parent) window.sessionStorage.setItem("lighter-team-import-name", displayName);
-    } else url.searchParams.delete("import");
-    window.history.replaceState(window.history.state, "", url);
+      window.history.pushState({ lighterImportReturn: returnTo }, "", url);
+    } else {
+      url.searchParams.delete("import");
+      if (window.history.state?.lighterImportReturn === url.href) {
+        window.history.back();
+        return;
+      }
+      window.history.replaceState(null, "", url);
+    }
     setError("");
     setFocusFigma(next === "figma");
     setSource(next);
@@ -365,7 +396,15 @@ export function ProjectEntry({ reason, team = false, entryLayout = false }: { re
     </div>
     {!team && <section className={styles.projects} aria-labelledby="personal-projects-title">
       <h2 id="personal-projects-title">최근 프로젝트</h2>
-      {recent.length > 0 ? <RecentProjects items={recent} onDelete={(id) => setRecent((items) => items.filter((item) => item.id !== id))} /> : <p>이 브라우저에 저장된 프로젝트가 여기 표시돼요.</p>}
+      {recentLoading ? <p role="status">프로젝트 목록을 불러오는 중이에요.</p> : recentError ?
+        <div><p role="alert">{recentError}</p><button type="button" className="import-secondary" onClick={() => {
+          setRecentError(""); setRecentLoading(true); setListAttempt((value) => value + 1);
+        }}>목록 다시 불러오기</button></div> :
+        recent.length > 0 ? <RecentProjects items={recent} account={account} onDelete={(id) => setRecent((items) => items.filter((item) => item.id !== id))} /> :
+        <p>{account ? "이 계정에 저장한 프로젝트가 여기 표시돼요." : "이 브라우저에 저장된 프로젝트가 여기 표시돼요."}</p>}
+      {account && !recentLoading && !recentError && <GuestProjectImport account={account} saved={recent} onImport={() => {
+        setRecentLoading(true); setListAttempt((value) => value + 1);
+      }} />}
     </section>}
   </EntryLayout>;
 
@@ -380,30 +419,30 @@ export function ProjectEntry({ reason, team = false, entryLayout = false }: { re
   </main>;
 }
 
-export function OpenProject({ id }: { id: string }) {
+export function OpenProject({ id, account }: { id: string; account?: string }) {
   const [record, setRecord] = useState<SavedProject | undefined>();
   const [reason, setReason] = useState("");
   useEffect(() => {
     let active = true;
-    void readProjectRecord(`project:${id}` as ProjectId).then((value) => {
+    void readProjectRecord(`project:${id}` as ProjectId, account).then((value) => {
       if (!active) return;
       if (!value?.project.screens.length) {
         dismissHandoff("/projects/" + id);
-        setReason("이 브라우저에서 프로젝트를 찾을 수 없습니다. ZIP을 다시 가져와 주세요.");
+        setReason(account ? "이 계정에서 프로젝트를 찾을 수 없어요. 최근 프로젝트 목록을 확인해 주세요." : "이 브라우저에서 프로젝트를 찾을 수 없습니다. ZIP을 다시 가져와 주세요.");
       } else setRecord(value);
     }, () => {
       if (active) {
         dismissHandoff("/projects/" + id);
-        setReason("저장된 프로젝트를 읽을 수 없습니다. 저장 권한을 확인하거나 ZIP을 다시 가져와 주세요.");
+        setReason(account ? "계정에서 프로젝트를 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요." : "저장된 프로젝트를 읽을 수 없습니다. 저장 권한을 확인하거나 ZIP을 다시 가져와 주세요.");
       }
     });
     return () => { active = false; };
-  }, [id]);
+  }, [id, account]);
 
   if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) {
-    return <ProjectEntry reason="프로젝트 주소가 올바르지 않습니다. 최근 프로젝트를 열거나 ZIP을 다시 가져와 주세요." />;
+    return <ProjectEntry account={account} reason="프로젝트 주소가 올바르지 않습니다. 최근 프로젝트를 열거나 ZIP을 다시 가져와 주세요." />;
   }
-  if (reason) return <ProjectEntry reason={reason} />;
+  if (reason) return <ProjectEntry reason={reason} account={account} />;
   if (!record) return <ProjectWait message="저장된 프로젝트를 여는 중이에요" />;
-  return <Workspace key={record.project.id} record={record} />;
+  return <Workspace key={record.project.id} record={record} account={account} />;
 }

@@ -50,8 +50,8 @@ function addVersions(record: SavedProject, additions: { version: FileVersion; by
 
 const staleMessage = "소스가 바뀌었거나 위치를 확인할 수 없습니다. 현재 미리보기에서 요소를 다시 선택해 주세요.";
 
-export async function applyCopyPatch(patch: CopyPatch) {
-  const snapshot = await readProjectRecord(patch.target.projectId);
+export async function applyCopyPatch(patch: CopyPatch, account?: string) {
+  const snapshot = await readProjectRecord(patch.target.projectId, account);
   const change = snapshot && await prepareCopyPatch(snapshot, patch);
   if (!change) throw new ProjectEditError(staleMessage);
 
@@ -69,7 +69,7 @@ export async function applyCopyPatch(patch: CopyPatch) {
       id: `history:${id}`, kind: "apply", proposalId: `proposal:${id}`, at: new Date().toISOString(),
       change: { fileId: file.id, from: file.workingVersionId, to: version.id },
     });
-  });
+  }, account);
   return { record, text: change.text, location: { ...change.location, versionId: version.id } };
 }
 
@@ -99,8 +99,8 @@ export function restoreAppliedEdit(record: SavedProject, expected: AppliedEdit["
   });
 }
 
-export function undoCopyPatch(projectId: ProjectId, expected: AppliedEdit["id"]) {
-  return updateProjectRecord(projectId, (record) => restoreAppliedEdit(record, expected));
+export function undoCopyPatch(projectId: ProjectId, expected: AppliedEdit["id"], account?: string) {
+  return updateProjectRecord(projectId, (record) => restoreAppliedEdit(record, expected), account);
 }
 
 const staleReview = "기준 버전이나 원문이 바뀌었습니다. 현재 작업본에서 수정안을 다시 만들어 주세요.";
@@ -171,14 +171,14 @@ export async function stageReviewRevision(record: SavedProject, revision: Review
   return commitStagedReview(record, revision, await planReview(record, revision));
 }
 
-export async function applyReviewRevision(revision: ReviewRevision) {
-  const snapshot = await readProjectRecord(revision.projectId);
+export async function applyReviewRevision(revision: ReviewRevision, account?: string) {
+  const snapshot = await readProjectRecord(revision.projectId, account);
   if (!snapshot) throw new ProjectEditError(staleReview);
   const staged = await planReview(snapshot, revision);
-  return updateProjectRecord(revision.projectId, (current) => commitStagedReview(current, revision, staged));
+  return updateProjectRecord(revision.projectId, (current) => commitStagedReview(current, revision, staged), account);
 }
 
-export async function sendReviewHistory(projectId: ProjectId, events: readonly ReviewHistoryEvent[]) {
+export async function sendReviewHistory(projectId: ProjectId, events: readonly ReviewHistoryEvent[], account?: string) {
   if (!events.length) return null;
   const acknowledged = new Set<HistoryEntry["id"]>();
   for (const event of events) {
@@ -192,11 +192,11 @@ export async function sendReviewHistory(projectId: ProjectId, events: readonly R
   if (!acknowledged.size) return null;
   return updateProjectRecord(projectId, (record) => ({
     ...record, pendingReviewHistory: record.pendingReviewHistory?.filter(({ operationId }) => !acknowledged.has(operationId)),
-  }));
+  }), account);
 }
 
-export async function exportWorkingZip(projectId: ProjectId) {
-  const record = await readProjectRecord(projectId);
+export async function exportWorkingZip(projectId: ProjectId, account?: string) {
+  const record = await readProjectRecord(projectId, account);
   if (!record) throw new ProjectEditError("저장된 프로젝트를 찾을 수 없습니다.");
   const writer = new ZipWriter(new BlobWriter("application/zip"), { level: 9 });
   try {

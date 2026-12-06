@@ -58,3 +58,8 @@ export const authConfig = (): NextAuthConfig => ({
 });
 export const { auth, handlers, signOut } = NextAuth(authConfig);
 
+export async function signedInAccountId() {
+  const id = authConfigured() ? (await auth())?.user?.id : undefined;
+  return validAccountId(id) ? id : undefined;
+}
+
