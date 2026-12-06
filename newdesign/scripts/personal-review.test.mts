@@ -799,6 +799,11 @@ test("the only unresolved question on a corroborated receipt or selected tier st
     assert.deepEqual(result.findings[0].audit?.contributions, ["static", "ai"]);
     assert.deepEqual(result.followUp, []);
     assert.deepEqual(result.coverageNotes, []);
+    if (sample.type === 1) {
+      const question = "무료 체험 종료 전 별도 동의·고지 기록 또는 자동 전환 결제 설정";
+      const withSettings = review([{ ...observation, rules: [{ ...rule, missing: [question] }] }]);
+      assert.deepEqual(withSettings.findings.map(item => item.severity), ["yellow"]);
+    }
     for (const uncertain of [
       { ...observation, fact: "관련 기록을 더 확인해 주세요." },
       { ...observation, fact: sample.type === 1 ? "결제 내역에 무료 체험 16,900원과 정기결제 0원이 차례로 표시돼요."

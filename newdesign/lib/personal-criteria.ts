@@ -1,7 +1,7 @@
 import workbook from "../data/personal-taxonomy.json";
 import library from "../../app/library-patterns.json";
 
-export const personalCriteriaVersion = "personal-zip-2026-12-06-v6";
+export const personalCriteriaVersion = "personal-zip-2026-12-06-v7";
 const sqlite: Record<string, string[]> = {
   hierarchy: ["choice_hierarchy"],
   cancel: ["cancel_channel", "cancel_friction", "cancel_discoverability"],

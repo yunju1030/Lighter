@@ -120,16 +120,14 @@ function observedHistoryRisk(candidate: PersonalFinding, fact: string, rationale
   const plan = candidate.audit?.ruleIds.includes("personal:highest-plan-default");
   const renewal = candidate.audit?.ruleIds.includes("personal:trial-to-paid-history");
   if ((!plan && !renewal) || candidate.severity !== "yellow" || !missing.length) return false;
-  const subject = plan ? /이전|기존|직전|직접|미리|과거|저장|복원|선택\s*이력/ : /고지|통지|안내|동의|알림/;
-  // Accept only questions about prior choice or pre-conversion consent/notice.
-  // Unfamiliar or mixed questions still go to follow-up instead of being guessed.
-  const vocabulary = new Set(("가입 시점 이전 직전 당시 기존 실제 별도 일괄 사전 기록 이력 로그 내역 근거 여부 자료 정보 확인 필요 관련 또는 및 언제 어떤 이용자 사용자 고객 회원 화면 최초 처음 전 후 시 했 받았 있었 이루어졌 해 주세요 " +
-    (plan ? "요금제 등급 선택 선택값 고른 골랐는지 직접 과거 미리 저장 복원 반영 방문 접속"
-      : "무료 체험 종료 만료 유료 전환 첫 자동 정기 결제 청구 고지 통지 안내 알림 동의 명시적 약관 메일 이메일 발송 수신 기간 이내 사이 무료체험 유료전환 정기결제")).split(" "));
-  const suffix = /(?:했는지|받았는지|되었는지|됐는지|이었는지|였는지|되는지|는지|인지|해요|합니다|했|한|된|적인|에서|으로|여부|이|가|을|를|의|은|는|와|과|나|만|도|전|에|로)$/u;
-  if (renewal && missing.some(note => /(?:전환|결제|청구|갱신)(?:이|가)?\s*(?:이후|후|뒤)|사후/.test(note))) return false;
-  if (!missing.every(note => subject.test(note) && (note.match(/[\p{L}\p{N}]+/gu) ?? []).every(word =>
-    vocabulary.has(word) || vocabulary.has(word.replace(suffix, "")) || (!plan && /^\d+일$/.test(word))))) return false;
+  const externalRecord = plan
+    ? /(?:이전|기존|직전|과거|직접|저장|복원|미리).{0,40}(?:선택|등급|요금제|고[른르])|선택\s*(?:기록|이력|복원)/
+    : /동의|고지|통지|안내|알림|(?:자동|유료|정기)\s*(?:전환|결제|갱신)(?:\s*(?:운영|결제|청구|갱신))?\s*설정/;
+  // Account settings and notification logs can qualify a risk the page already shows.
+  // A question about the displayed price, selected state or authenticity still blocks it.
+  const sourceDisputed = /(?:실제|표시|청구|결제)\s*(?:표시\s*)?금액\s*(?:확인|불명|오류|불일치)|(?:거래|영수증|내역)\s*(?:진위|진정성)|(?:기본|최초)\s*(?:선택|체크)\s*(?:여부|불명)|(?:전환|결제|청구|갱신)(?:이|가)?\s*(?:이후|후|뒤).*동의|사후\s*동의/;
+  if (!missing.every(note => !sourceDisputed.test(note) &&
+      note.split(/\s+(?:및|또는|그리고|혹은)\s+|[;；]/).every(part => externalRecord.test(part)))) return false;
 
   const cited = verified.filter(code => proof.some(item => item.file === code.file && item.line === code.line));
   const amounts = (text: string) => [...text.matchAll(/([\d,]+)\s*원/g)].map(match => Number(match[1].replaceAll(",", "")));
