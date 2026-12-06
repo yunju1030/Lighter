@@ -29,7 +29,7 @@ async function loadList(scope: Scope, account: string, signal: AbortSignal): Pro
   return { kind: scope, items: projects };
 }
 
-function ProjectList({ scope, account, hidden }: { scope: Scope; account: string; hidden: boolean }) {
+function ProjectList({ scope, account }: { scope: Scope; account: string }) {
   const personal = scope === "personal";
   const label = personal ? "개인 프로젝트" : "팀 프로젝트";
   const [result, setResult] = useState<Result | null>(null);
@@ -44,7 +44,7 @@ function ProjectList({ scope, account, hidden }: { scope: Scope; account: string
     return () => controller.abort();
   }, [scope, account, attempt]);
 
-  return <section className={styles.group} aria-labelledby={"dashboard-" + scope} hidden={hidden}>
+  return <section className={styles.group} aria-labelledby={"dashboard-" + scope}>
     <div className={styles.subhead}>
       <span className={styles.symbol} data-scope={scope} aria-hidden="true">
         {personal ? <FolderOpen size={17} /> : <UsersRound size={17} />}
@@ -59,12 +59,9 @@ function ProjectList({ scope, account, hidden }: { scope: Scope; account: string
           <RotateCw size={14} aria-hidden="true" />다시 시도
         </button>
       </div> :
-      result.items.length === 0 ? <div className={styles.feedback}>
-        <p>{personal ? "아직 개인 프로젝트가 없어요." : "아직 참여한 팀 프로젝트가 없어요."}</p>
-        <Link className={styles.action} href={personal ? "/personal" : "/teams/join"}>
-          {personal ? "프로젝트 가져오기" : "코드로 참여"} <ArrowRight size={14} aria-hidden="true" />
-        </Link>
-      </div> :
+      result.items.length === 0 ? <p className={styles.feedback}>
+        {personal ? "아직 개인 프로젝트가 없어요." : "아직 참여한 팀 프로젝트가 없어요."}
+      </p> :
       result.kind === "personal" ? <RecentProjects items={result.items} account={account}
         onDelete={(id) => setResult((current) => current?.kind === "personal" ?
           { ...current, items: current.items.filter((item) => item.id !== id) } : current)} /> :
@@ -81,14 +78,18 @@ export function DashboardProjects({ account }: { account: string }) {
   return <section className={styles.projects} aria-labelledby="dashboard-projects-title">
     <header className={styles.header}>
       <h2 id="dashboard-projects-title">진행 중인 프로젝트</h2>
-      <div className={styles.filters} role="group" aria-label="프로젝트 필터">
+      <div className={styles.filters} role="group" aria-label="프로젝트 필터" data-filter={filter}>
         {filters.map(({ value, text }) => <button key={value} type="button" aria-label={text + " 프로젝트"}
           aria-pressed={filter === value} onClick={() => setFilter(value)}>{text}</button>)}
       </div>
     </header>
     <div className={styles.lists} data-filter={filter}>
-      <ProjectList key={"personal:" + account} account={account} scope="personal" hidden={filter === "team"} />
-      <ProjectList key={"team:" + account} account={account} scope="team" hidden={filter === "personal"} />
+      {(["personal", "team"] as const).map((scope) => {
+        const hidden = filter !== "all" && filter !== scope;
+        return <div key={scope + account} className={styles.listSlot} inert={hidden} aria-hidden={hidden || undefined}>
+          <ProjectList account={account} scope={scope} />
+        </div>;
+      })}
     </div>
   </section>;
 }
