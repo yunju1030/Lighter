@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, UserRound, UsersRound, Zap } from "lucide-react";
-import { auth, authConfigured, googleConfigured, signOut, validAccountId } from "../../server/auth";
+import { auth, authConfigured, availableLoginMethods, signOut, validAccountId } from "../../server/auth";
 import { LoginForm } from "./login-form";
 import { authReturn } from "../../lib/auth-return";
 import entry from "../../components/entry/entry.module.css";
@@ -16,7 +16,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const session = authConfigured() ? await auth() : null;
   const signedIn = validAccountId(session?.user?.id);
   if (mode && signedIn) redirect(next);
-  const credentials = Boolean(process.env.AUTH_SECRET && process.env.DATABASE_URL);
   return <div className={entry.surface}>
     <header className={entry.header}>
       <Link href="/" prefetch={false} className={entry.brand}><span><Zap size={17} fill="currentColor" aria-hidden="true" /></span>Lighter</Link>
@@ -37,7 +36,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </form>
       </> : <>
         {query.error && <p role="alert">인증을 완료하지 못했어요. 다시 로그인해 주세요.</p>}
-        <LoginForm credentials={credentials} google={credentials && googleConfigured()} next={next} mode={mode} />
+        <LoginForm methods={availableLoginMethods()} next={next} mode={mode} />
       </>}
     </section>
     </main>

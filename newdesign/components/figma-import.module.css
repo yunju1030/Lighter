@@ -84,6 +84,9 @@
   padding: clamp(20px, 3vw, 28px);
 }
 .body p { margin: 0; color: #455e6c; font-size: 14px; line-height: 1.6; word-break: keep-all; }
+.authActions { display: flex; flex-wrap: wrap; gap: 9px; }
+.authActions .secondary { background: white; }
+.body .availability { color: #536a78; font-size: 12px; }
 .primary, .secondary {
   min-height: 42px;
   padding: 0 16px;
@@ -139,6 +142,7 @@
 .footer button { min-height: 34px; padding: 0 5px; border: 0; background: transparent; color: #4a6572; font: inherit; cursor: pointer; }
 .footer button:hover:enabled { text-decoration: underline; }
 @media (max-width: 560px) {
+  .authActions { display: grid; width: 100%; }
   .row { flex-direction: column; align-items: stretch; }
   .row select { flex: auto; }
   .launch { gap: 9px; padding-inline: 12px; }

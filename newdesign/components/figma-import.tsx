@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ChevronRight, Link2, LoaderCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Link2, LoaderCircle, Mail } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
-import { loginHref } from "../lib/auth-return";
+import { loginHref, type LoginMethods } from "../lib/auth-return";
+import { GoogleSignInButton, loginAvailabilityNote } from "./google-sign-in";
 import styles from "./figma-import.module.css";
 
 type Frame = { id: string; name: string; path: string };
+
+class LoginRequired extends Error {
+  constructor(message: string, readonly methods: LoginMethods) { super(message); }
+}
 
 function FigmaMark() {
   return <span className={styles.mark} aria-hidden="true"><svg width="16" height="24" viewBox="0 0 20 30">
@@ -33,6 +38,7 @@ export async function figmaCall(input: Record<string, unknown>, signal = AbortSi
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
+    if (response.status === 401 && payload?.loginMethods) throw new LoginRequired(payload.error, payload.loginMethods);
     throw new Error(payload?.error ?? "Figma 요청을 완료하지 못했어요.");
   }
   return response;
@@ -48,7 +54,8 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
   const [version, setVersion] = useState<string>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [loggedOut, setLoggedOut] = useState(false);
+  const [loginMethods, setLoginMethods] = useState<LoginMethods>();
+  const availabilityNote = loginMethods && loginAvailabilityNote(loginMethods);
   const [statusAttempt, setStatusAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const operation = useRef<AbortController | null>(null);
@@ -63,7 +70,7 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
     const controller = new AbortController();
     void figmaCall({ action: "status", team }, controller.signal).then((response) => response.json()).then(setStatus).catch((reason) => {
       if (controller.signal.aborted) return;
-      if (reason.message === "Lighter 계정에 로그인해 주세요.") setLoggedOut(true);
+      if (reason instanceof LoginRequired) setLoginMethods(reason.methods);
       else setError(reason.message);
     });
     return () => controller.abort();
@@ -108,11 +115,21 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
       </button>
     </header>
     <div className={styles.body}>
-      {loggedOut && <>
+      {loginMethods && <>
         <p>Lighter에 로그인하면 Figma 계정을 연결해 프레임을 가져올 수 있어요.</p>
-        <Link className={styles.primary} href={loginHref(next)}>Lighter에 로그인 <ArrowRight size={15} aria-hidden="true" /></Link>
+        <div className={styles.authActions}>
+          <GoogleSignInButton className={styles.secondary} available={loginMethods.google} busy={!!activity}
+            next={next} onBusy={(waiting) => setBusy(waiting ? "Google 로그인 중" : "")} onError={setError}
+            description={availabilityNote ? "figma-login-availability" : undefined} />
+          {loginMethods.email && !activity
+            ? <Link className={styles.primary} href={loginHref(next)}><Mail size={17} aria-hidden="true" /> Lighter 계정으로 로그인</Link>
+            : <button type="button" className={styles.primary} disabled aria-describedby={availabilityNote ? "figma-login-availability" : undefined}>
+                <Mail size={17} aria-hidden="true" /> Lighter 계정으로 로그인
+              </button>}
+        </div>
+        {availabilityNote && <p className={styles.availability} id="figma-login-availability">{availabilityNote}</p>}
       </>}
-      {!status && !loggedOut && !error && <p role="status" className={styles.activity}><LoaderCircle size={16} aria-hidden="true" /> Figma 연결 확인 중</p>}
+      {!status && !loginMethods && !error && <p role="status" className={styles.activity}><LoaderCircle size={16} aria-hidden="true" /> Figma 연결 확인 중</p>}
       {status && !status.configured && <p>현재 이 환경에서는 Figma 계정을 연결할 수 없어요. ZIP 파일로 프로젝트를 가져올 수 있어요.</p>}
       {status?.configured && !status.connected && <>
         <p>파일을 읽으려면 Figma 계정을 별도로 연결해 주세요.</p>
@@ -148,7 +165,7 @@ export function FigmaImport({ next, team, processing, focusHeading, onBack, acce
       </>}
       {activity && <p className={styles.activity} role="status"><LoaderCircle size={16} aria-hidden="true" /> {activity}</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {error && !status && !loggedOut && <button className={styles.secondary} type="button" onClick={() => {
+      {error && !status && !loginMethods && <button className={styles.secondary} type="button" onClick={() => {
         setError(""); setStatusAttempt((value) => value + 1);
       }}>연결 다시 확인하기</button>}
     </div>

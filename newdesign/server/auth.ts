@@ -3,8 +3,13 @@ import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import { database } from "./db";
 import { authorizePassword } from "./password-auth";
+import type { LoginMethods } from "../lib/auth-return";
 
 export const googleConfigured = () => Boolean(process.env.AUTH_SECRET && process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+export function availableLoginMethods(): LoginMethods {
+  const email = Boolean(process.env.AUTH_SECRET && process.env.DATABASE_URL);
+  return { email, google: email && googleConfigured() };
+}
 export const authConfigured = () => Boolean(process.env.AUTH_SECRET && (googleConfigured() || process.env.DATABASE_URL));
 export const validAccountId = (id: string | undefined) => Boolean(id && /^(google:|email:).+/.test(id));
 export const authConfig = (): NextAuthConfig => ({

@@ -163,7 +163,7 @@ Neon SQL Editor에서 `lib/server/team-editing-schema.sql`을 실행합니다. �
 
 격리된 로컬 PostgreSQL에 루트의 `migrations/001_account.sql`, `migrations/008_password_accounts.sql`과 `newdesign/lib/server/`의 `team-schema.sql`, `team-layout-schema.sql`, `team-comment-schema.sql`, `team-editing-schema.sql`, `figma-schema.sql`, `review-history-schema.sql`을 이 순서로 적용합니다. 기존 로컬 팀 DB에서는 갱신된 `team-schema.sql`을 다시 적용하면 하위 검토 작업을 저장할 수 있습니다. 개인 계정 동기화는 기존 계정 테이블과 `DATABASE_URL`, `AUTH_SECRET`을 사용합니다. 첫 동기화 요청에서 `personal-project-schema.sql`을 적용하며, 런타임 DB 역할의 테이블 생성 권한이 제한된 환경에서는 이 파일을 미리 적용합니다. 연결 정보와 인증 설정은 `newdesign/.env.example`을 참고해 로컬 환경 파일에 넣습니다.
 
-Google 로그인은 Lighter 계정용이며, 로컬 Google 콜백은 `http://127.0.0.1:3100/api/auth/callback/google`입니다. Figma는 별도의 OAuth 앱과 HTTPS 콜백 `/api/figma/callback`이 필요합니다. 로컬 중계가 필요하면 기존 `scripts/figma-callback-relay.mjs`를 사용해 이 로봇 앱의 포트로 전달합니다. Figma 프레임 분석에는 OpenRouter 설정이 필요합니다. 분석 서비스에 연결되지 않아도 프레임을 저장해 수동으로 검토할 수 있습니다.
+로컬 Google 로그인은 브라우저 주소와 `AUTH_URL`을 같은 `http://localhost:<포트>`로 맞추고 Google OAuth 클라이언트에 그 주소의 `/api/auth/callback/google`을 등록합니다. 예를 들어 3198로 실행하면 `http://localhost:3198/api/auth/callback/google`입니다. Google 로그인에는 `AUTH_GOOGLE_ID`와 `AUTH_GOOGLE_SECRET`이 필요합니다. Figma는 별도의 OAuth 앱과 HTTPS 콜백 `/api/figma/callback`이 필요합니다. 로컬 중계가 필요하면 기존 `scripts/figma-callback-relay.mjs`를 사용해 이 로봇 앱의 포트로 전달합니다. Figma 프레임 분석에는 OpenRouter 설정이 필요합니다. 분석 서비스에 연결되지 않아도 프레임을 저장해 수동으로 검토할 수 있습니다.
 # 개인 ZIP 판정 기준과 검증
 
 `personal-zip-2026-12-05-v2`는 팀 엑셀의 정의·사례를 그대로 보존하고, 실제 ZIP에는 별도 판정기준표의 적용·확인·예외 조건을 함께 사용한다. 라이브러리 문구는 용어와 설명을 연결한다. 아래 표의 SQLite 열은 기존 상세 규칙이며 공란은 기존 상세 규칙이 없다는 뜻이다. 공란인 유형도 공식 판정기준표를 모델 입력에 포함한다.

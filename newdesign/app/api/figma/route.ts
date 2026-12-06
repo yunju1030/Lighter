@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { createHash, randomUUID } from "node:crypto";
-import { auth, authConfigured, validAccountId } from "../../../server/auth";
+import { auth, authConfigured, availableLoginMethods, validAccountId } from "../../../server/auth";
 import { database, transaction } from "../../../server/db";
 import { beginFigma } from "../../../lib/server/figma-oauth";
 import { importFigma } from "../../../lib/server/figma-import";
@@ -17,7 +17,9 @@ export async function POST(request: NextRequest) {
   if (!teamWriteAllowed(request)) return teamJson({ error: "같은 사이트에서 다시 시도해 주세요." }, 403);
   try {
     const user = authConfigured() ? (await auth())?.user?.id : undefined;
-    if (!validAccountId(user) || !user) return teamJson({ error: "Lighter 계정에 로그인해 주세요." }, 401);
+    if (!validAccountId(user) || !user) {
+      return teamJson({ error: "Lighter 계정에 로그인해 주세요.", loginMethods: availableLoginMethods() }, 401);
+    }
     await ensureWorkspaceSchema();
     const data = await boundedJson(request, 12_000) as Record<string, unknown> | null;
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new Problem("가져오기 요청을 읽지 못했어요.");

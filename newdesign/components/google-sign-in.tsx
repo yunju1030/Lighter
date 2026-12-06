@@ -1,0 +1,39 @@
+"use client";
+
+import type { LoginMethods } from "../lib/auth-return";
+
+export function loginAvailabilityNote({ email, google }: LoginMethods) {
+  if (!email && !google) return "현재 이 환경에서는 계정 로그인을 사용할 수 없어요.";
+  if (!google) return "이 환경에서는 이메일로 로그인할 수 있어요. Google 로그인은 아직 설정되지 않았어요.";
+}
+
+export function GoogleSignInButton({ next, replace, available, busy, className, description, onBusy, onError }: {
+  next: string; replace?: boolean; available: boolean; busy: boolean; className: string; description?: string;
+  onBusy: (busy: boolean) => void; onError: (message: string) => void;
+}) {
+  async function openGoogle() {
+    onBusy(true);
+    onError("");
+    try {
+      const { signIn } = await import("next-auth/react");
+      const result = await signIn("google", { redirectTo: next, redirect: false });
+      if (!result?.ok || !result.url) throw new Error();
+      if (replace) window.location.replace(result.url);
+      else window.location.assign(result.url);
+    } catch {
+      onError("Google 로그인을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      onBusy(false);
+    }
+  }
+
+  return <button type="button" disabled={!available || busy} className={className} aria-describedby={description}
+    onClick={openGoogle}>
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" />
+      <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z" />
+    </svg>
+    Google로 로그인
+  </button>;
+}
