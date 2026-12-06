@@ -50,7 +50,10 @@ export function Intro({ signedIn = false }: { signedIn?: boolean }) {
     let active = true;
     const watchScroll = () => {
       const range = scrollRange();
-      scene.current?.seek(range ? window.scrollY / range : 0);
+      // Layout heights are rounded to CSS pixels, while scrollY can end on a fraction.
+      const offset = window.scrollY;
+      const atEnd = range > 0 && range - offset <= 1;
+      scene.current?.seek(atEnd ? 1 : range ? offset / range : 0);
     };
     window.addEventListener("scroll", watchScroll, { passive: true });
     window.addEventListener("resize", watchScroll);
