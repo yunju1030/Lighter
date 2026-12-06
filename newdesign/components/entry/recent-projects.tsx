@@ -5,7 +5,7 @@ import { FolderOpen, MoreHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ProjectId } from "../../lib/domain";
 import type { ProjectDetails } from "../../lib/project-details";
-import { deleteProject, readProjectRecord, recentProjects, saveProject, type ProjectSummary } from "../../lib/project-storage";
+import { deleteProject, recentProjects, saveDeviceProjectToAccount, type ProjectSummary } from "../../lib/project-storage";
 import styles from "./entry-journey.module.css";
 import dashboard from "./dashboard-projects.module.css";
 
@@ -112,9 +112,7 @@ export function GuestProjectImport({ account, saved, onImport }: {
     setBusy(item.id);
     setError("");
     try {
-      const project = await readProjectRecord(item.id);
-      if (!project) throw new Error("이 브라우저에서 프로젝트를 찾을 수 없어요.");
-      await saveProject(project, account);
+      await saveDeviceProjectToAccount(item.id, account);
       onImport();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "계정에 저장하지 못했어요. 다시 시도해 주세요.");

@@ -160,6 +160,34 @@ export function recentDeviceProjects(owner?: string) {
   });
 }
 
+export async function saveDeviceProjectToAccount(id: ProjectId, owner: string) {
+  const record = await readDeviceProject(id, owner);
+  if (!record) throw new Error("기기에서 프로젝트를 찾을 수 없어요.");
+  const { accountCopy, ...snapshot } = record;
+  if (accountCopy && accountCopy.owner !== owner) throw new Error("로그인한 계정을 확인해 주세요.");
+  // Keep the device bytes for retry, scoped to this owner even if upload is interrupted.
+  const claimed = await transaction(["projects", "recent"], "readwrite", (tx) => {
+    const projects = tx.objectStore("projects");
+    const recent = tx.objectStore("recent");
+    let owned = false;
+    const request = projects.get(id) as IDBRequest<DeviceRecord | undefined>;
+    request.onsuccess = () => {
+      const current = request.result;
+      if (!current || (current.accountCopy && current.accountCopy.owner !== owner)) return;
+      owned = true;
+      const copy = { owner };
+      projects.put({ ...current, accountCopy: copy });
+      const summary = recent.get(id) as IDBRequest<DeviceSummary | undefined>;
+      summary.onsuccess = () => {
+        if (summary.result) recent.put({ ...summary.result, accountCopy: copy });
+      };
+    };
+    return () => owned;
+  });
+  if (!claimed) throw new Error("로그인한 계정을 확인해 주세요.");
+  await saveProject(snapshot, owner);
+}
+
 export async function deleteProject(id: ProjectId, account?: string) {
   if (account) return (await import("./personal-cloud")).cloudDelete(account, id);
   await transaction(["projects", "recent"], "readwrite", (tx) => {

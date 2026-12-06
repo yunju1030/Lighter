@@ -4,7 +4,7 @@ import { ArrowRight, FolderOpen, RotateCw, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { projectDetails } from "../../lib/project-details";
-import { readDeviceProject, recentDeviceProjects, recentProjects, saveProject, type ProjectSummary } from "../../lib/project-storage";
+import { readDeviceProject, recentDeviceProjects, recentProjects, saveDeviceProjectToAccount, type ProjectSummary } from "../../lib/project-storage";
 import type { TeamLink } from "../../lib/team-project";
 import { ProjectStatus, RecentProjects } from "./recent-projects";
 import styles from "./dashboard-projects.module.css";
@@ -76,11 +76,7 @@ export function DashboardProjects({ account }: { account?: string }) {
     setBusy(item.id);
     setMessage(undefined);
     try {
-      const record = await readDeviceProject(item.id, account);
-      if (!record) throw new Error("기기에서 프로젝트를 찾을 수 없어요.");
-      const { accountCopy, ...snapshot } = record;
-      if (accountCopy && accountCopy.owner !== account) throw new Error("로그인한 계정을 확인해 주세요.");
-      await saveProject(snapshot, account);
+      await saveDeviceProjectToAccount(item.id, account);
       refresh((n) => n + 1);
       setMessage({ text: "내 계정에 프로젝트를 저장했어요." });
     } catch (error) {
