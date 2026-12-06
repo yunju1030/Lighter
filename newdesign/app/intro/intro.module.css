@@ -21,31 +21,11 @@
   height: 100%;
 }
 
-.header {
+.navigation {
   position: absolute;
-  top: max(26px, env(safe-area-inset-top));
-  left: max(31px, env(safe-area-inset-left));
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: #142035;
-}
-
-.header h1 {
-  font-size: 20px;
-  line-height: 1;
-  font-weight: 720;
-  letter-spacing: -.055em;
-}
-
-.mark {
-  display: grid;
-  width: 27px;
-  height: 27px;
-  border-radius: 8px;
-  place-items: center;
-  color: #24497d;
-  background: #e9f1fc;
+  inset: 0 0 auto;
+  z-index: 2;
+  pointer-events: none;
 }
 
 .continue {
@@ -146,7 +126,6 @@
 }
 
 @media (max-width: 600px) {
-  .header { top: max(20px, env(safe-area-inset-top)); left: max(19px, env(safe-area-inset-left)); }
   .continue { bottom: max(30px, calc(env(safe-area-inset-bottom) + 18px)); }
 }
 
@@ -227,9 +206,3 @@
 @media (prefers-reduced-motion: reduce) {
   .handoff::after { animation: none; }
 }
-
-.header { right: max(31px, env(safe-area-inset-right)); z-index: 2; pointer-events: none; }
-.account { margin-left: auto; pointer-events: auto; display: grid; place-items: center; min-height: 44px; padding: 0 18px; border-radius: 10px; background: #e9f1fc; color: #24497d; font-weight: 650; text-decoration: none; }
-.account:hover { background: #dae8fa; }
-.account:focus-visible { outline: 2px solid #15477f; outline-offset: 3px; }
-@media (max-width: 600px) { .header { right: max(19px, env(safe-area-inset-right)); } }

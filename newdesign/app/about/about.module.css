@@ -1,0 +1,94 @@
+.page {
+  min-height: 100svh;
+  color: #162b44;
+  background: #fafcff;
+  word-break: keep-all;
+}
+.content {
+  width: min(calc(100% - clamp(40px, 9vw, 160px)), 1240px);
+  margin-inline: auto;
+  padding-block: clamp(38px, 7vw, 104px) clamp(52px, 6vw, 86px);
+}
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, .76fr) minmax(0, 1.24fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 80px);
+}
+.story h1 {
+  color: #152944;
+  font-size: clamp(36px, 3.65vw, 56px);
+  font-weight: 740;
+  line-height: 1.2;
+  letter-spacing: -.065em;
+}
+.story p {
+  max-width: 29em;
+  margin-block: 22px 15px;
+  color: #475e73;
+  font-size: clamp(16px, 1.1vw, 18px);
+  line-height: 1.8;
+  letter-spacing: -.024em;
+}
+.caseLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: #235581;
+  font-size: 14px;
+  font-weight: 660;
+  text-decoration: none;
+}
+.caseLink:hover { text-decoration: underline; text-underline-offset: .25em; }
+.example { min-width: 0; margin: 0; }
+.imageFrame {
+  padding: clamp(6px, 1.25vw, 20px);
+  border: 1px solid #dce8ef;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #f2f8fc, #e5eff6);
+}
+.imageFrame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #d6e2e9;
+  border-radius: 9px;
+  box-shadow: 0 4px 14px #223d5310;
+}
+.example figcaption {
+  margin-top: 10px;
+  color: #5a6d7e;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: end;
+}
+.process {
+  margin-top: clamp(50px, 6.3vw, 100px);
+  padding-top: 24px;
+  border-top: 1px solid #d8e4ed;
+}
+.process h2 {
+  font-size: clamp(22px, 2vw, 29px);
+  letter-spacing: -.045em;
+  line-height: 1.35;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(28px, 5vw, 80px);
+  margin: 23px 0 0;
+  padding: 0;
+  list-style-position: inside;
+  list-style-type: decimal-leading-zero;
+}
+.steps li::marker { color: #48718d; font: 590 13px/1.5 ui-monospace, monospace; }
+.steps h3 { display: inline; margin-left: .35em; font-size: 17px; letter-spacing: -.03em; }
+.steps p { margin-top: 8px; color: #4a6277; font-size: 15px; line-height: 1.75; letter-spacing: -.02em; }
+
+@media (max-width: 800px) {
+  .intro { grid-template-columns: 1fr; }
+  .story p { max-width: 36em; }
+  .example figcaption { text-align: start; }
+  .steps { grid-template-columns: 1fr; gap: 20px; }
+}

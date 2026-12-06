@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDown, ArrowRight, Folder, Zap } from "lucide-react";
+import { ArrowDown, ArrowRight, Folder } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { libraryShortcut, nextRoute, type DesktopAction, type DesktopRoute } from "./desktop-screen";
+import { LandingHeader } from "./landing-header";
 import { CrtExplorer } from "./crt-explorer";
 import type { Phase, Point } from "./scene";
 import styles from "./intro.module.css";
@@ -14,9 +15,9 @@ function scrollRange() {
   return root ? Math.max(0, root.scrollHeight - root.clientHeight) : 0;
 }
 
-const startPath = "/projects";
+const startPath = "/start";
 
-export function Intro({ signedIn = false }: { signedIn?: boolean }) {
+export function Intro() {
   const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
   const start = useRef<HTMLButtonElement>(null);
@@ -94,11 +95,7 @@ export function Intro({ signedIn = false }: { signedIn?: boolean }) {
           style={{ "--portal-x": `${(origin?.x ?? .5) * 100}%`, "--portal-y": `${(origin?.y ?? .5) * 100}%` } as React.CSSProperties} />}
         <canvas ref={canvas} className={styles.canvas} aria-hidden="true" />
         <p ref={greeting} className={styles.greeting}>한 번 살펴볼까요?</p>
-        <header className={styles.header}>
-          <span className={styles.mark} aria-hidden="true"><Zap size={15} fill="currentColor" strokeWidth={2.2} /></span>
-          <h1>Lighter</h1>
-          <Link className={styles.account} href={signedIn ? "/start" : "/auth"}>{signedIn ? "마이페이지" : "로그인"}</Link>
-        </header>
+        <div className={styles.navigation}><LandingHeader /></div>
         <button className={styles.continue} type="button" hidden={!entrance} onClick={reveal}>
           <span>스크롤하여 계속</span>
           <ArrowDown size={14} aria-hidden="true" />

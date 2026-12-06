@@ -1,0 +1,108 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 2.3vw, 36px);
+  padding: max(26px, env(safe-area-inset-top)) max(31px, env(safe-area-inset-right)) 0 max(31px, env(safe-area-inset-left));
+  color: #142035;
+  pointer-events: none;
+}
+
+.header a {
+  pointer-events: auto;
+  text-decoration: none;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 720;
+  letter-spacing: -.055em;
+}
+
+.mark {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border-radius: 8px;
+  color: #24497d;
+  background: #e9f1fc;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 1.7vw, 25px);
+}
+
+.nav a, .projects {
+  display: inline-block;
+  min-height: 44px;
+  align-content: center;
+  border-radius: 4px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 560;
+  letter-spacing: -.025em;
+  line-height: 1.4;
+}
+
+.nav a {
+  color: #485b71;
+  transition: color 150ms ease;
+}
+
+.nav a:hover, .nav [aria-current="page"] { color: #132d4b; }
+.nav [aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: #7392ae;
+  text-underline-offset: 6px;
+}
+
+.projects {
+  margin-left: auto;
+  padding-inline: 16px;
+  background: #e9f1fc;
+  color: #24497d;
+  border-radius: 10px;
+  font-weight: 650;
+  transition: background-color 150ms ease;
+}
+
+.projects:hover { background: #dae8fa; }
+.header a:focus-visible { outline: 2px solid #15477f; outline-offset: 3px; }
+
+@media (max-width: 600px) {
+  .header {
+    gap: 16px;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  }
+  .brand { gap: 6px; font-size: 18px; }
+  .nav { gap: 14px; }
+  .nav a, .projects { font-size: 13px; }
+  .projects { padding-inline: 10px; }
+}
+
+@media (max-width: 450px) {
+  .libraryPrefix {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 359px) {
+  .header, .nav { gap: 8px; }
+  .header { padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav a, .projects { transition: none; }
+}
