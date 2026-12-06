@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import cases from "../../data/pattern-cases.json";
 import { personalCriteriaVersion, personalType, personalTypes } from "../personal-criteria";
+import { readZipInspectionEnv } from "./env";
 import { rankCases } from "../case-ranking";
 import { openEvidenceDb } from "./evidence-db.mjs";
 import reference from "../../data/evidence-reference.json";
@@ -50,7 +51,10 @@ export function personalEvidenceVersion() {
   }
   const base = basename(process.cwd()) === "newdesign" ? dirname(process.cwd()) : process.cwd();
   const official = createHash("sha256").update(readFileSync(join(base, "LIGHTER_다크패턴_판정기준표.md"))).digest("hex");
-  return `${personalCriteriaVersion}:${datasetVersion}:${official}`;
+  const config = readZipInspectionEnv();
+  const model = "error" in config ? "unconfigured" : config.provider + "/" + config.model;
+  const engine = createHash("sha256").update(model).digest("hex").slice(0, 16);
+  return `${personalCriteriaVersion}:${datasetVersion}:${official}:${engine}`;
 }
 
 export function personalEvidence(types: string[], behavior: string) {
@@ -66,7 +70,7 @@ export function personalEvidence(types: string[], behavior: string) {
       .flatMap((type) => personalType(type)?.sqliteIds ?? []))];
     return {
       rules: ids.length ? searchEvidence({ query: "", ruleIds: ids, limit: ids.length }) : [],
-      cases: examples.map(({ score: _score, ...item }) => item),
+      cases: examples.map(({ id, type, summary, kind, color, typeId, common, role }) => ({ id, type, summary, kind, color, typeId, common, role })),
     };
   } finally { db.close(); }
 }

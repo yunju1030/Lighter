@@ -14,3 +14,12 @@ export function readServerEnv() {
     model: process.env.LIGHTER_AI_MODEL?.trim() || "gpt-4.1-mini",
   } as const;
 }
+
+export function readZipInspectionEnv() {
+  const model = process.env.LIGHTER_ZIP_OPENROUTER_MODEL?.trim();
+  if (model) return { provider: "openrouter", model,
+    apiKey: process.env.OPENROUTER_API_KEY?.trim() || process.env.openrouter_api_key?.trim() } as const;
+  const key = process.env.LIGHTER_PERSONAL_OPENAI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim();
+  return key ? { provider: "openai", model: process.env.LIGHTER_PERSONAL_OPENAI_MODEL?.trim() || "gpt-4.1-mini",
+    apiKey: key } as const : readServerEnv();
+}

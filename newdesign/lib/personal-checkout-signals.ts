@@ -12,7 +12,7 @@ function parents(node: Element) {
 }
 
 function inspectChoices(nodes: Element[], add: (label: Element, choices: string[], selected: string, proof: number[]) => void) {
-  const prices = /(?:매)?(월|연)\s*(\d[\d,]*)\s*원|(\d[\d,]*)\s*원\s*\/\s*(월|년)/;
+  const prices = /(매달|매월|매년|매해|월|연)\s*(\d[\d,]*)\s*원|(\d[\d,]*)\s*원\s*\/\s*(월|년)/;
   const groupMap = new Map<Element, Map<string, Element[]>>();
   const ids = new Map(nodes.map((n) => [attr(n, "id"), n]));
   for (const n of nodes) {
@@ -47,10 +47,10 @@ function inspectChoices(nodes: Element[], add: (label: Element, choices: string[
       const text = textOf(label);
       const amount = text.match(prices);
       if (!amount) return [];
-      const period = amount[1] || (amount[4] === "년" ? "연" : "월");
+      const period = /월|달/.test(amount[1] || amount[4]) ? "월" : "연";
       const won = amount[2] || amount[3];
       const priceElement = elements(label).reverse().find(p => p.sourceCodeLocation && textOf(p).includes(amount[0]));
-      const name = text.split(/(?:첫\s*(?:달|[0-9]|주)|(?:매)?[월연]\s*\d|\d[\d,]*\s*원)/)[0].trim().slice(0, 44);
+      const name = text.split(/(?:첫\s*(?:달|[0-9]|주)|(?:매달|매월|매년|매해|[월연])\s*\d|\d[\d,]*\s*원)/)[0].trim().slice(0, 44);
       return [{ n, label, won: Number(won.replaceAll(",", "")), amount: period + " " + won + "원", period, name,
         line: priceElement?.sourceCodeLocation?.startLine ?? label.sourceCodeLocation?.startLine }];
     });

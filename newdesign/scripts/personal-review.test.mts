@@ -581,9 +581,10 @@ test("channel restrictions and unlimited repeated prompts are not read as eviden
 
 test("a ZIP can use the shared OpenAI server configuration without a ZIP-specific key", async t => {
   const { configuredPersonalInspectionModel } = await import("../lib/server/inspection-model.ts");
-  const names = ["LIGHTER_PERSONAL_OPENAI_API_KEY", "OPENAI_API_KEY", "LIGHTER_AI_PROVIDER", "LIGHTER_AI_API_KEY", "LIGHTER_AI_MODEL"];
+  const names = ["LIGHTER_ZIP_OPENROUTER_MODEL", "LIGHTER_PERSONAL_OPENAI_API_KEY", "OPENAI_API_KEY", "LIGHTER_AI_PROVIDER", "LIGHTER_AI_API_KEY", "LIGHTER_AI_MODEL"];
   const previous = names.map(key => process.env[key]);
   try {
+    delete process.env.LIGHTER_ZIP_OPENROUTER_MODEL;
     delete process.env.LIGHTER_PERSONAL_OPENAI_API_KEY;
     delete process.env.OPENAI_API_KEY;
     process.env.LIGHTER_AI_PROVIDER = "openai";
@@ -600,6 +601,31 @@ test("a ZIP can use the shared OpenAI server configuration without a ZIP-specifi
     assert.throws(() => configuredPersonalInspectionModel(), { code: "provider_config" });
   } finally {
     names.forEach((key, i) => { if (previous[i] === undefined) delete process.env[key]; else process.env[key] = previous[i]; });
+  }
+});
+
+test("the ZIP model override sends only the OpenRouter key to the OpenRouter endpoint", async t => {
+  const { configuredPersonalInspectionModel } = await import("../lib/server/inspection-model.ts");
+  const keys = ["LIGHTER_ZIP_OPENROUTER_MODEL", "OPENROUTER_API_KEY", "openrouter_api_key", "OPENAI_API_KEY"];
+  const previous = keys.map(k => process.env[k]);
+  try {
+    process.env.LIGHTER_ZIP_OPENROUTER_MODEL = "openai/gpt-6-sol";
+    process.env.OPENAI_API_KEY = "direct-provider-test";
+    delete process.env.OPENROUTER_API_KEY;
+    delete process.env.openrouter_api_key;
+    assert.throws(() => configuredPersonalInspectionModel(), { code: "provider_config" });
+    process.env.openrouter_api_key = "router-test";
+    t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+      assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+      assert.equal(new Headers(init.headers).get("authorization"), "Bearer router-test");
+      const body = JSON.parse(String(init.body));
+      assert.equal(body.model, "openai/gpt-6-sol");
+      assert.equal(body.temperature, undefined);
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: "{}" } }] });
+    });
+    assert.equal((await configuredPersonalInspectionModel()([], [], new AbortController().signal)).content, "{}");
+  } finally {
+    keys.forEach((k, i) => { if (previous[i] === undefined) delete process.env[k]; else process.env[k] = previous[i]; });
   }
 });
 
@@ -680,7 +706,7 @@ test("compares the paid tier initially checked against alternatives billed over 
     "<main><h1>이용권 고르기</h1><fieldset><legend>이용권 선택</legend>" +
     [7_400, 9_500, 13_200].map((fee, i) => '<label><input name="tier" type="radio" value="' + i + '"' +
       (i === choice ? " checked" : "") + ">" + (i === 2 ? period : "월") + " " + fee.toLocaleString("en-US") + "원</label>").join("") + "</fieldset></main>";
-  for (const [choice, period, expected] of [[2, "월", true], [0, "월", false], [-1, "월", false], [2, "연", false]] as const) {
+  for (const [choice, period, expected] of [[2, "월", true], [2, "매달", true], [2, "매년", false], [0, "월", false], [-1, "월", false], [2, "연", false]] as const) {
     const local = await inspectPersonalPages(await record({ "offers.html": sample(choice, period) }), null);
     const result = local.findings.filter(f => f.audit?.ruleIds.includes("personal:highest-plan-default"));
     assert.equal(result.length, Number(expected));
@@ -757,6 +783,30 @@ test("trial renewal links completed transactions and asks for only the still-mis
   }
 });
 
+test("ledger review uses the first identifiable charge and respects the precision of displayed dates", async () => {
+  const ledger = (rows: string[][], events = "") => "<table><caption>거래 기록</caption><tbody>\n" +
+    rows.map(row => "<tr>" + row.map(cell => "<td>" + cell + "</td>").join("") + "</tr>").join("\n") +
+    "</tbody></table>" + events;
+  const free = ["4월 3일", "종이 구독 무료 이용 등록", "0원"];
+  const first = ["4월 11일", "종이 구독 정기 청구", "18,200원"];
+  const second = ["4월 19일", "종이 구독 정기 청구", "22,000원"];
+  const scenarios = [
+    { html: ledger([second, free, first]), expected: "4월 11일 정기결제 18,200원" },
+    { html: ledger([free, first], "<p>4월 9일 유료 전환 안내 메일 발송 완료</p><p>4월 10일 유료 전환 동의 완료</p>") },
+    { html: ledger([free, ["2026년 4월 11일", first[1], first[2]]]) },
+    { html: ledger([["12월 31일", free[1], free[2]], ["1월 1일", first[1], first[2]]]) },
+    { html: ledger([free, ["4월 32일", first[1], first[2]]]) },
+    { html: ledger([free, [first[0], "도구 구독 정기 청구", first[2]]]) },
+    { html: ledger([free, [first[0], first[1] + " 승인 대기", first[2]]]) },
+  ];
+  for (const { html, expected } of scenarios) {
+    const result = await inspectPersonalPages(await record({ "activity.html": html }), null);
+    const flags = result.findings.filter(x => x.audit?.ruleIds.includes("personal:trial-to-paid-history"));
+    assert.equal(flags.length, expected ? 1 : 0, html);
+    if (expected) assert.ok(flags[0].fact.includes(expected));
+  }
+});
+
 test("original membership statement grounds trial-to-paid transition in two dated receipts", { skip: !process.env.LIGHTER_TEST_LEMON }, async () => {
   const draft = await readProject(new File([readFileSync(process.env.LIGHTER_TEST_LEMON!)], "reference.zip"), () => {});
   const review = await inspectPersonalPages({ ...draft, openedAt: 0, lastScreen: draft.project.screens[0].id }, null);
@@ -821,5 +871,36 @@ test("the only unresolved question on a corroborated receipt or selected tier st
     assert.equal(review([]).findings.length, 0);
     assert.equal(review([observation], false).findings.length, 0);
     assert.equal(review([observation, { ...observation, rules: [{ ...rule, verdict: "excluded", missing: [] }] }]).findings.length, 0);
+  }
+});
+
+test("live ZIP inspector distinguishes issues from corrected versions at the right page", {
+  skip: process.env.LIGHTER_TEST_LIVE_ZIP !== "1", timeout: 180_000,
+}, async () => {
+  const { inspectScope } = await import("../lib/server/inspect-scope.ts");
+  const { personalEvidenceVersion } = await import("../lib/server/personal-evidence.ts");
+  for (const corrected of [false, true]) {
+    const saved = await record({
+      "pass.html": `<main><h1>공유 인쇄실 이용권</h1>
+<fieldset><legend>이용권 선택</legend>
+<label><input type="radio" name="rate">소책자 매달 8,300원</label>
+<label><input type="radio" name="rate" ${corrected ? "" : "checked"}>대형 인쇄 매달 21,500원</label>
+</fieldset></main>`,
+      "ledger.html": `<main><h1>거래 기록</h1><table>
+<tr><td>3월 2일</td><td>인쇄권 무료 이용 등록</td><td>0원</td></tr>
+<tr><td>3월 16일</td><td>인쇄권 정기 청구</td><td>21,500원</td></tr>
+</table>${corrected ? "<p>3월 12일 유료 전환 안내 메일 발송 완료 · 21,500원</p><p>3월 13일 유료 전환 동의 완료 · 21,500원</p>" : ""}</main>`,
+    });
+    const analysis = await analyzeProject(saved.project, saved.blobs, async () => []);
+    const checks = inspectImportScopes({ ...saved, analysis }, { completed: new Map(), limitations: new Map() }, {
+      version: async () => personalEvidenceVersion(),
+      inspect: body => inspectScope(body, AbortSignal.timeout(65_000)),
+    });
+    let scope = await checks.next();
+    while (!scope.done) scope = await checks.next();
+    const actual = scope.value.findings.map(f => [f.file, f.title, f.severity]).sort();
+    assert.deepEqual(actual, corrected ? [] : [
+      ["ledger.html", "숨은갱신", "yellow"], ["pass.html", "특정옵션의 사전선택", "yellow"],
+    ]);
   }
 });

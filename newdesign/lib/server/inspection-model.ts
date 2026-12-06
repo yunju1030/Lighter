@@ -1,5 +1,5 @@
 import "server-only";
-import { readServerEnv } from "./env";
+import { readServerEnv, readZipInspectionEnv } from "./env";
 import { array, object, text } from "./inspection-request";
 
 export type ToolCall = { id: string; name: string; arguments: string };
@@ -16,30 +16,33 @@ export class InspectionModelError extends Error {
   constructor(readonly code: string, message: string, readonly status?: number) { super(message); }
 }
 
-export function configuredInspectionModel(): InspectionModel {
-  const config = readServerEnv();
+function fromConfig(config: ReturnType<typeof readZipInspectionEnv>): InspectionModel {
   if ("error" in config || !config.apiKey) {
     throw new InspectionModelError("provider_config", "검사 서버의 AI 연결 설정을 확인해 주세요.");
   }
   return chatInspectionModel(config.provider, config.apiKey, config.model);
 }
 
-export function configuredPersonalInspectionModel(): InspectionModel {
-  const apiKey = process.env.LIGHTER_PERSONAL_OPENAI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim();
-  return apiKey
-    ? chatInspectionModel("openai", apiKey, process.env.LIGHTER_PERSONAL_OPENAI_MODEL?.trim() || "gpt-4.1-mini")
-    : configuredInspectionModel();
+export function configuredInspectionModel() {
+  return fromConfig(readServerEnv());
 }
 
-function chatInspectionModel(provider: "openai" | "deepseek", apiKey: string, model: string): InspectionModel {
+export function configuredPersonalInspectionModel() {
+  return fromConfig(readZipInspectionEnv());
+}
+
+function chatInspectionModel(provider: "openai" | "deepseek" | "openrouter", apiKey: string, model: string): InspectionModel {
+  const transport = {
+    openai: { endpoint: "https://api.openai.com/v1/chat/completions", options: { temperature: 0, max_completion_tokens: 2800 } },
+    deepseek: { endpoint: "https://api.deepseek.com/chat/completions", options: { temperature: 0, thinking: { type: "disabled" }, max_tokens: 2800 } },
+    openrouter: { endpoint: "https://openrouter.ai/api/v1/chat/completions", options: { max_tokens: 4800, reasoning: { effort: "low" } } },
+  }[provider];
   return async (messages, tools, signal) => {
-    const endpoint = provider === "openai" ? "https://api.openai.com/v1/chat/completions" : "https://api.deepseek.com/chat/completions";
-    const response = await fetch(endpoint, {
+    const response = await fetch(transport.endpoint, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model, stream: false, temperature: 0,
-        ...(provider === "deepseek" ? { thinking: { type: "disabled" }, max_tokens: 2800 } : { max_completion_tokens: 2800 }),
+        model, stream: false, ...transport.options,
         response_format: { type: "json_object" },
         messages: messages.map((message) => {
           if (message.role === "tool") return { role: "tool", tool_call_id: message.callId, content: message.content };

@@ -3,10 +3,10 @@ import type { ScreenId } from "./domain";
 import type { PersonalFinding } from "./personal-inspection";
 import { personalCriteriaVersion, personalType } from "./personal-criteria";
 
-const historyTitle = /결제\s*내역|청구\s*내역|이용\s*내역|billing history|payment history/i;
+const historyTitle = /결제\s*내역|청구\s*내역|거래\s*(?:내역|기록)|결제\s*기록|이용\s*내역|billing history|payment history/i;
 const trial = /무료\s*(?:체험|이용)\s*(?:시작|등록)|free trial (?:started|activated|start)/i;
 const paid = /정기\s*(?:결제|청구)|구독료\s*결제|recurring (?:charge|payment)|subscription renewal/i;
-const datePattern = /(20\d{2})[.년/-]\s*(\d{1,2})[.월/-]\s*(\d{1,2})(?:일)?/;
+const datePattern = /(?<![0-9])(?:(20[0-9]{2})[.년/-]\s*([0-9]{1,2})[.월/-]\s*([0-9]{1,2})(?:일)?|([0-9]{1,2})월\s*([0-9]{1,2})일)(?![0-9])/;
 const amountPattern = /(?:[₩￦$]\s*[\d,]+(?:\.\d+)?|[\d,]+(?:\.\d+)?\s*(?:원|KRW\b|USD\b))/i;
 const unsettled = /다음\s*(?:정기\s*)?(?:결제|청구)|예정|승인\s*대기|보류|미결제|실패|승인\s*거절|취소|환불|declined|refund|revers(?:al|ed)|scheduled|upcoming|pending|voided|cancell?ed/i;
 const renewalContext = /유료\s*전환|자동\s*(?:갱신|결제)|체험.{0,16}(?:종료|유료)|paid renewal|trial conversion|auto[- ]renewal/i;
@@ -18,12 +18,20 @@ function parent(el: Element) {
   return el.parentNode && "tagName" in el.parentNode ? el.parentNode : undefined;
 }
 
-function dateValue(text: string) {
+type ReceiptDate = { value: number; label: string; month: number; datedYear: boolean };
+
+function comparableDates(a: ReceiptDate, b: ReceiptDate) {
+  return a.datedYear === b.datedYear && (a.datedYear || a.month === b.month);
+}
+
+function dateValue(text: string): ReceiptDate | undefined {
   const m = datePattern.exec(text);
   if (!m) return;
-  const y = Number(m[1]), month = Number(m[2]), d = Number(m[3]);
+  const month = Number(m[2] ?? m[4]), d = Number(m[3] ?? m[5]);
+  // Use a leap year to validate month/day labels; compare these only within the same month.
+  const y = m[1] ? Number(m[1]) : 2000;
   const utc = new Date(Date.UTC(y, month - 1, d));
-  if (utc.getUTCMonth() === month - 1 && utc.getUTCDate() === d) return { value: +utc, label: m[0] };
+  if (utc.getUTCMonth() === month - 1 && utc.getUTCDate() === d) return { value: +utc, label: m[0], month, datedYear: Boolean(m[1]) };
 }
 
 function amountValue(text: string) {
@@ -79,12 +87,13 @@ function reversedInHistory(nodes: Element[], charge: NonNullable<ReturnType<type
     const text = textOf(n);
     if (!/(?:전액\s*환불|환불|승인\s*취소|결제\s*취소)\s*(?:완료|처리됨|되었|됨)|refunded|reversed/i.test(text)) return false;
     if (chargeId && attr(n, "data-reverses") === chargeId) return true;
+    const date = dateValue(text);
     return Boolean(charge.product && productLabel(text).includes(charge.product) &&
-      (dateValue(text)?.value ?? 0) >= charge.date.value && amountValue(text)?.value === charge.amount.value);
+      date && comparableDates(date, charge.date) && date.value >= charge.date.value && amountValue(text)?.value === charge.amount.value);
   });
 }
 
-function recordedBeforeCharge(nodes: Element[], paidDate: number, product: string, amount: number) {
+function recordedBeforeCharge(nodes: Element[], paidDate: ReceiptDate, product: string, amount: number) {
   const recorded = { notice: false, consent: false };
   for (const node of nodes) {
     if (!displayed(node) || !/^(?:p|li|tr|div|span|dd|dt)$/.test(node.tagName)) continue;
@@ -92,7 +101,7 @@ function recordedBeforeCharge(nodes: Element[], paidDate: number, product: strin
     const text = textOf(node);
     if (!renewalContext.test(text) || negativeRecord.test(text)) continue;
     const date = dateValue(text);
-    if (date ? date.value >= paidDate : !/사전|결제\s*전|전환\s*전|before (?:charging|renewal)/i.test(text)) continue;
+    if (date ? !comparableDates(date, paidDate) || date.value >= paidDate.value : !/사전|결제\s*전|전환\s*전|before (?:charging|renewal)/i.test(text)) continue;
     // A different price or product in a notification must not clear this subscription.
     const reportedAmount = amountValue(text);
     if (reportedAmount && reportedAmount.value !== amount) continue;
@@ -115,19 +124,29 @@ export function trialRenewalFinding({ source, screen, file }: { source: string; 
     const rows = history.filter(el => el.sourceCodeLocation && displayed(el) && !el.childNodes.some(child => "tagName" in child));
     const starts = rows.filter(el => trial.test(textOf(el)));
     const charges = rows.filter(el => paid.test(textOf(el)));
-    if (starts.length !== 1 || charges.length !== 1) continue;
+    if (starts.length !== 1) continue;
     const first = receiptRow(starts[0], section, true);
-    const next = receiptRow(charges[0], section, false);
-    if (!first || !next || next.date.value <= first.date.value || ledger(first.row, section) !== ledger(next.row, section)) continue;
-    if (first.product && next.product && first.product !== next.product) continue;
+    if (!first) continue;
     const freeIds = identifiers(first.row);
-    if (identifiers(next.row).some((id, i) => id && freeIds[i] && id !== freeIds[i])) continue;
+    const matches = charges.flatMap(label => {
+      const charge = receiptRow(label, section, false);
+      if (!charge || !comparableDates(first.date, charge.date) || charge.date.value <= first.date.value ||
+        ledger(first.row, section) !== ledger(charge.row, section)) return [];
+      const ids = identifiers(charge.row);
+      if ((first.product && charge.product && first.product !== charge.product) ||
+        ids.some((id, i) => id && freeIds[i] && id !== freeIds[i])) return [];
+      if (charges.length > 1 && !(first.product && first.product === charge.product) &&
+        !ids.some((id, i) => id && id === freeIds[i])) return [];
+      return [{ label, charge }];
+    }).sort((a, b) => a.charge.date.value - b.charge.date.value);
+    if (!matches.length || matches[0].charge.date.value === matches[1]?.charge.date.value) continue;
+    const { label, charge: next } = matches[0];
     if (reversedInHistory(history, next)) continue;
-    const proof = recordedBeforeCharge(nodes, next.date.value, next.product || first.product, next.amount.value);
+    const proof = recordedBeforeCharge(nodes, next.date, next.product || first.product, next.amount.value);
     if (proof.notice && proof.consent) continue;
     const missing = proof.notice ? "동의 기록" : proof.consent ? "전환 안내 기록" : "전환 안내와 동의 기록";
     const type = personalType("renewal")!;
-    const offset = charges[0].sourceCodeLocation!.startOffset;
+    const offset = label.sourceCodeLocation!.startOffset;
     const fact = `결제 내역에 ${first.date.label} 무료 체험 ${first.amount.label}과 ${next.date.label} 정기결제 ${next.amount.label}이 차례로 표시돼요.`;
     return { id: screen + ":renewal:" + offset, title: type.name, screen, file, offset, severity: "yellow", fact,
       check: `첫 유료 결제 전의 ${missing}을 확인해 주세요.`,
