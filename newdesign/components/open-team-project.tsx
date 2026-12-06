@@ -13,7 +13,7 @@ import { TeamCommentProvider } from "./team-comments";
 import { Workspace } from "./workspace";
 import { loginHref } from "../lib/auth-return";
 
-export function OpenTeamProject({ id }: { id: string }) {
+export function OpenTeamProject({ id, resume }: { id: string; resume?: boolean }) {
   const [team, setTeam] = useState<{ metadata: TeamProject; record: SavedProject } | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -56,11 +56,11 @@ export function OpenTeamProject({ id }: { id: string }) {
   </TeamSurface>;
   if (!team) return <ProjectWait message="팀 프로젝트를 여는 중이에요" />;
   return <TeamCommentProvider key={id} id={id}>
-    <SharedWorkspace id={id} original={team.record} metadata={team.metadata} />
+    <SharedWorkspace id={id} original={team.record} metadata={team.metadata} resume={resume} />
   </TeamCommentProvider>;
 }
 
-function SharedWorkspace({ id, original, metadata }: { id: string; original: SavedProject; metadata: TeamProject }) {
+function SharedWorkspace({ id, original, metadata, resume }: { id: string; original: SavedProject; metadata: TeamProject; resume?: boolean }) {
   const editing = useSharedTeamEditing(id, original);
   const version = editing.version;
   const isZip = !original.project.figma;
@@ -98,5 +98,5 @@ function SharedWorkspace({ id, original, metadata }: { id: string; original: Sav
     review: current?.review, error: current?.error, retry: () => setAttempt((n) => n + 1),
   } : undefined;
   if (editing.version === "-1") return <ProjectWait message="팀의 최신 작업본을 불러오고 있어요" />;
-  return <Workspace record={original} team={metadata} teamEditing={editing} teamInspection={teamInspection} />;
+  return <Workspace record={original} team={metadata} teamEditing={editing} teamInspection={teamInspection} resume={resume} />;
 }

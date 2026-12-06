@@ -1,7 +1,11 @@
 import type { CanvasPoint, CanvasView, SavedProject } from "./import-project";
 import type { ProjectId, ScreenId } from "./domain";
 
-export type ProjectSummary = { id: ProjectId; name: string; lastScreen: ScreenId; openedAt: number; openScreenIds?: ScreenId[]; canvasView?: CanvasView; parentProjectId?: ProjectId };
+import { projectDetails, type ProjectDetails } from "./project-details";
+
+export type ProjectSummary = { id: ProjectId; name: string; lastScreen: ScreenId; openedAt: number; openScreenIds?: ScreenId[]; canvasView?: CanvasView; parentProjectId?: ProjectId; details?: ProjectDetails };
+type DeviceSummary = ProjectSummary & { accountCopy?: { owner: string } };
+type DeviceRecord = SavedProject & { accountCopy?: { owner: string } };
 export type ProjectView = { lastScreen?: ScreenId; openScreenIds?: ScreenId[]; canvasView?: CanvasView };
 
 const viewKey = (id: ProjectId) => `lighter:view:${id}`;
@@ -99,7 +103,7 @@ export async function saveProject(input: Omit<SavedProject, "openedAt">, account
     tx.objectStore("projects").add(record);
     const summary = tx.objectStore("recent").add({
       id: record.project.id, name: record.project.name, lastScreen: record.lastScreen, openedAt: record.openedAt,
-      openScreenIds: record.openScreenIds, canvasView: record.canvasView, parentProjectId: record.project.parentProjectId,
+      openScreenIds: record.openScreenIds, canvasView: record.canvasView, parentProjectId: record.project.parentProjectId, details: projectDetails(record),
     } satisfies ProjectSummary);
     return () => summary.result;
   });
@@ -107,18 +111,22 @@ export async function saveProject(input: Omit<SavedProject, "openedAt">, account
 
 export async function readProjectRecord(id: ProjectId, account?: string) {
   if (account) return (await import("./personal-cloud")).cloudRead(account, id);
+  return readDeviceProject(id);
+}
+
+export function readDeviceProject(id: ProjectId, owner?: string) {
   return transaction(["projects", "recent"], "readonly", (tx) => {
-    const project = tx.objectStore("projects").get(id) as IDBRequest<SavedProject | undefined>;
+    const project = tx.objectStore("projects").get(id) as IDBRequest<DeviceRecord | undefined>;
     const recent = tx.objectStore("recent").get(id) as IDBRequest<ProjectSummary | undefined>;
     return () => {
       const record = project.result;
-      if (!record) return;
+      if (!record || (record.accountCopy && record.accountCopy.owner !== owner)) return;
       return restoreProjectView(record, recent.result);
     };
   });
 }
 
-export function restoreProjectView(record: SavedProject, recent?: ProjectSummary): SavedProject {
+export function restoreProjectView<T extends SavedProject>(record: T, recent?: ProjectSummary): T {
   const view = localView(record.project.id);
   const validScreenIds = new Set(record.project.screens.map(({ id }) => id));
   const lastScreen = [view?.lastScreen, recent?.lastScreen, record.lastScreen]
@@ -142,9 +150,13 @@ export function restoreProjectView(record: SavedProject, recent?: ProjectSummary
 
 export async function recentProjects(account?: string): Promise<ProjectSummary[]> {
   if (account) return (await import("./personal-cloud")).cloudRecent(account);
+  return recentDeviceProjects();
+}
+
+export function recentDeviceProjects(owner?: string) {
   return transaction(["recent"], "readonly", (tx) => {
-    const request = tx.objectStore("recent").getAll() as IDBRequest<ProjectSummary[]>;
-    return () => request.result;
+    const request = tx.objectStore("recent").getAll() as IDBRequest<DeviceSummary[]>;
+    return () => request.result.filter(({ accountCopy }) => !accountCopy || accountCopy.owner === owner);
   });
 }
 

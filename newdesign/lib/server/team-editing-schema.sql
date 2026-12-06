@@ -1,4 +1,5 @@
 ALTER TABLE lighter_team_projects
+  ADD COLUMN IF NOT EXISTS repository_updated_at timestamptz,
   ADD COLUMN IF NOT EXISTS work_version bigint NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS lock_revision bigint NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS editor_member_id uuid REFERENCES lighter_team_members(id),

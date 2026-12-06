@@ -31,3 +31,4 @@ CREATE TABLE IF NOT EXISTS lighter_personal_projects (
   FOREIGN KEY (user_id, project_id, transfer) REFERENCES lighter_personal_transfers
 );
 CREATE INDEX IF NOT EXISTS lighter_personal_recent ON lighter_personal_projects(user_id, opened_at DESC);
+ALTER TABLE lighter_personal_projects ADD COLUMN IF NOT EXISTS details jsonb;

@@ -6,7 +6,7 @@ export type TeamInspection = { state: "running" | "done" | "failed"; review?: Te
 export type TeamSnapshot = Pick<SavedProject, "project" | "analysis" | "directories" | "lastScreen" | "openedAt"> & { inspectionCache?: { version: string; review: TeamReview } };
 export type TeamMember = { id: string; displayName: string; role: "owner" | "member" };
 export type TeamProject = { workVersion: string; snapshot: TeamSnapshot; member: TeamMember; code?: string; groupId?: string; reviews?: TeamLink[] };
-export type TeamLink = { id: string; name: string };
+export type TeamLink = { id: string; name: string; teamName?: string; updatedAt?: string; details?: import("./project-details").ProjectDetails };
 
 export const nameRequired = "표시 이름을 입력해 주세요.";
 export function displayNameError(input: string) {

@@ -117,7 +117,12 @@ export function POST(request: Request, context: Context) {
         !number(s.openedAt) || !Number.isSafeInteger(s.openedAt) || s.openedAt < 0 ||
         !screenId(s.lastScreen) || (s.parentProjectId !== undefined && !(typeof s.parentProjectId === "string" &&
         s.parentProjectId.startsWith("project:") && idPattern.test(s.parentProjectId.slice(8))))) throw badInput();
-    const summary = { ...readView(s), lastScreen:s.lastScreen, name:s.name, openedAt:s.openedAt, parentProjectId:s.parentProjectId };
+    const details = s.details;
+    if (details !== undefined && (!object(details) || (details.kind !== "ZIP" && details.kind !== "Figma") ||
+      [details.warnings, details.cautions].some((n) => n !== undefined && (!number(n) || !Number.isSafeInteger(n) || n < 0)) ||
+      (details.flowReview !== undefined && typeof details.flowReview !== "boolean"))) throw badInput();
+    const summary = { ...readView(s), lastScreen:s.lastScreen, name:s.name, openedAt:s.openedAt, parentProjectId:s.parentProjectId,
+      details: details as import("../../../../lib/project-details").ProjectDetails | undefined };
     return teamJson({ revision:await commitPersonal(owner,id,data.transfer.toLowerCase(),data.parts,data.base,summary) });
   });
 }

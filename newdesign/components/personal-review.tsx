@@ -71,7 +71,7 @@ export function PersonalPreviewMarkers({ frame, channel, screen }: {
 }
 type Attempt = { state: "running" | "done" | "failed"; findings: PersonalFinding[]; error?: string; followUp?: string[] };
 
-export function usePersonalInspection(record: SavedProject, index: number | null, account?: string) {
+export function usePersonalInspection(record: SavedProject, index: number | null, account?: string, auto = true) {
   const [entries, setEntries] = useState<Record<string, Attempt>>({});
   const pending = useRef(new Set<string>());
   const memory = useRef(new Map<string, PersonalResult>());
@@ -133,11 +133,13 @@ export function usePersonalInspection(record: SavedProject, index: number | null
   }
 
   useEffect(() => {
-    if (identity && entries[identity]?.state !== "failed") void run();
+    if (auto && identity && entries[identity]?.state !== "failed") void run();
     // A changed flow/source identity starts a new independent request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [identity]);
-  return { attempt: entries[identity], retry: run };
+  }, [identity, auto]);
+  const saved = index === null ? undefined : record.personalInspections?.[index];
+  return { attempt: entries[identity] ?? (saved && !saved.error
+    ? { state: "done" as const, findings: saved.findings, followUp: saved.followUp } : undefined), retry: run };
 }
 
 function FindingEvidence({ item }: { item: PersonalFinding }) {

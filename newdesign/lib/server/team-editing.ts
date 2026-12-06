@@ -132,7 +132,7 @@ export async function teamEditingCommand(request: NextRequest, id: string, comma
     .map(async ([ref, blob]) => ({ ref, data: Buffer.from(await blob.arrayBuffer()).toString("base64") })));
   const [saved] = await sql`WITH member AS (${member}), changed AS (
       UPDATE lighter_team_projects p SET snapshot = jsonb_set(p.snapshot - 'inspectionCache' - 'inspectionProgress' - 'inspectionLease', '{project}', ${JSON.stringify(updated.project)}::jsonb),
-        work_version = work_version + 1
+        work_version = work_version + 1, repository_updated_at = now()
       FROM member WHERE p.id = ${id}::uuid AND p.editor_member_id = member.id AND p.editor_token = ${command.token}::uuid
         AND p.editor_claim_id = ${command.claimId}::uuid AND p.editor_expires_at > clock_timestamp() AND p.work_version::text = ${command.version}
       RETURNING p.id, p.work_version::text AS version, member.id AS actor

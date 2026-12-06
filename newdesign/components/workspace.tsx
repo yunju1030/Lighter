@@ -113,8 +113,8 @@ function Review({ project, selection, evidence, flowInspection, origin, team }: 
   );
 }
 
-export function Workspace({ record: initialRecord, team, teamEditing, teamInspection, account }: {
-  record: SavedProject; team?: TeamProject; teamEditing?: TeamEditing; teamInspection?: TeamInspection; account?: string;
+export function Workspace({ record: initialRecord, team, teamEditing, teamInspection, account, resume }: {
+  record: SavedProject; team?: TeamProject; teamEditing?: TeamEditing; teamInspection?: TeamInspection; account?: string; resume?: boolean;
 }) {
   const comments = useTeamComments();
   const sharedLayout = useTeamFrameLayout(comments?.layout);
@@ -131,9 +131,10 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const [entryPlace] = useState(() => readReviewLocation(path, project.screens, analysis?.journeys.length ?? 0));
   const [journeyIndex, setJourneyIndex] = useState<ReviewLocation["journey"]>(() => {
     if (project.figma) return null;
-    if (hasProjection(path)) return "summary";
+    if (!resume && hasProjection(path)) return "summary";
     if (entryPlace) return entryPlace.journey;
     const saved = initialRecord.canvasView?.journeyIndex;
+    if (resume && saved === "summary") return null;
     if (saved === "summary" || saved === null) return saved;
     return analysis?.journeys.length ? saved !== undefined && analysis.journeys[saved] ? saved : 0 : null;
   });
@@ -142,13 +143,15 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const zipStudio = !project.figma;
   const showFindingPanels = personal || zipStudio;
   const findingScope = typeof journeyIndex === "number" ? journeyIndex : null;
-  const workingInspection = useWorkingInspection(record, personal && zipStudio, (source, review) => {
+  const workingInspection = useWorkingInspection(record, personal && zipStudio && (!resume ||
+    record.workingImportReview?.source === changedInspectionSource(record.project) ||
+    changedInspectionSource(record.project) !== changedInspectionSource(initialRecord.project)), (source, review) => {
     setRecord((latest) => changedInspectionSource(latest.project) === source
       ? { ...latest, workingImportReview: { source, review } } : latest);
   }, account);
   const currentInspection = teamInspection ?? workingInspection;
   const importedReview = currentInspection ? currentInspection.review : record.personalImportReview;
-  const localInspection = usePersonalInspection(record, personal && !importedReview && !workingInspection ? findingScope : null, account);
+  const localInspection = usePersonalInspection(record, personal && !importedReview && !workingInspection ? findingScope : null, account, !resume);
   const findings = project.figma ? personalFigmaFindings(project.figma)
     : importedReview ? findingScope === null ? importedReview.findings : importedReview.flows[findingScope] ?? []
       : currentInspection ? [] : localInspection.attempt?.findings ?? [];
@@ -711,8 +714,8 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
           <div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div>
           <ChevronRight className="breadcrumb-arrow" size={15} />
           <span className="project-name">{project.name}</span>
+          <Link className="sample-link" href="/projects">내 프로젝트</Link>
           {team && <div className="journey-overview-team">
-            <Link className="sample-link" href="/teams">팀 프로젝트 목록</Link>
             <TeamProjectAccess member={team.member} code={team.code} />
           </div>}
         </header>
@@ -766,7 +769,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
       if (event.key === "Escape" && mobile && drawer) dismissDrawer();
     }}>
       <header className="topbar">
-        {zipStudio ? <Link href="/start" className="brand studio-home" aria-label="Lighter · 시작 화면">
+        {zipStudio ? <Link href="/projects" className="brand studio-home" aria-label="Lighter · 내 프로젝트">
           <span className="brand-mark"><Zap size={17} fill="currentColor" aria-hidden="true" /></span><strong>Lighter</strong>
         </Link> : <div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div>}
         <ChevronRight className="breadcrumb-arrow" size={15} aria-hidden="true" />
@@ -798,10 +801,10 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
           </div>}
           {zipStudio && <StudioInspectionStatus state={attempt?.state} limited={scopeLimitations.length > 0}
             warnings={studioWarnings} cautions={findings.length - studioWarnings} open={openInspectionResults} />}
-          <Link className={zipStudio ? "sample-link studio-import" : "sample-link"} aria-label={team ? "팀 프로젝트 목록" : zipStudio ? "프로젝트 목록" : "프로젝트 가져오기"}
-            href={team ? "/teams" : zipStudio ? "/personal#personal-projects-title" : "/personal"}>
+          <Link className={zipStudio ? "sample-link studio-import" : "sample-link"} aria-label="내 프로젝트"
+            href="/projects">
             {zipStudio && <FolderOpen size={15} aria-hidden="true" />}
-            <span>{team ? "팀 프로젝트 목록" : zipStudio ? "프로젝트 목록" : "프로젝트 가져오기"}</span>
+            <span>내 프로젝트</span>
           </Link>
           <span className="tool-divider" />
           <button ref={navigationToggle} className="icon-button" type="button" onClick={() => togglePanel("navigation")}

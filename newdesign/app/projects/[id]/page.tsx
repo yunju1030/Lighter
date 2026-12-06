@@ -1,7 +1,10 @@
 import { OpenProject } from "../../../components/project-entry";
 import { signedInAccountId } from "../../../server/auth";
 
-export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, account] = await Promise.all([params, signedInAccountId()]);
-  return <OpenProject key={`${account ?? "guest"}/${id}`} id={id} account={account} />;
+export default async function ProjectPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ resume?: string; device?: string }>;
+}) {
+  const [{ id }, account, query] = await Promise.all([params, signedInAccountId(), searchParams]);
+  return <OpenProject key={`${account ?? "guest"}/${id}/${query.device ?? ""}`} id={id}
+    account={query.device === "1" ? undefined : account} resume={query.resume === "1"} />;
 }

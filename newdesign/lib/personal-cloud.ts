@@ -1,6 +1,7 @@
 import type { ProjectId } from "./domain";
 import type { SavedProject } from "./import-project";
 import type { ProjectSummary, ProjectView } from "./project-storage";
+import { projectDetails } from "./project-details.ts";
 
 const root = "/api/personal-projects";
 const partSize = 2 * 1024 * 1024;
@@ -124,7 +125,7 @@ async function latest(account: string, id: ProjectId) {
 
 async function commit(account: string, record: SavedProject, base: number | null) {
   const { project, openedAt, lastScreen, openScreenIds, canvasView } = record;
-  const summary: ProjectSummary = { id: project.id, name: project.name, lastScreen, openedAt, openScreenIds, canvasView, parentProjectId: project.parentProjectId };
+  const summary: ProjectSummary = { id: project.id, name: project.name, lastScreen, openedAt, openScreenIds, canvasView, parentProjectId: project.parentProjectId, details: projectDetails(record) };
   const payload = pack(record);
   const parts = Math.ceil(payload.size / partSize);
   if (parts > maxParts) throw new Error("이 프로젝트의 저장 용량을 초과했어요. 불필요한 파일을 줄여 주세요.");

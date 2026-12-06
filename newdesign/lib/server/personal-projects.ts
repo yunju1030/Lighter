@@ -6,6 +6,7 @@ import { signedInAccountId } from "../../server/auth";
 import { database, transaction } from "../../server/db";
 import type { CanvasView } from "../import-project";
 import type { ScreenId } from "../domain";
+import type { ProjectDetails } from "../project-details";
 import { teamJson, teamWriteAllowed } from "./team-projects";
 
 export const partBytes = 2 * 1024 * 1024;
@@ -13,7 +14,7 @@ export const maxParts = 96;
 
 type View = { lastScreen?: ScreenId; openScreenIds?: ScreenId[]; canvasView?: CanvasView };
 export type ProjectSummaryInput = View & {
-  name: string; openedAt: number; lastScreen: ScreenId; parentProjectId?: string;
+  name: string; openedAt: number; lastScreen: ScreenId; parentProjectId?: string; details?: ProjectDetails;
 };
 export class StorageFailure extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -27,7 +28,7 @@ let nextSweep = 0;
 async function prepareDatabase() {
   schema ??= transaction(async (db) => {
     await db.query("SELECT pg_advisory_xact_lock(45916204)");
-    const { rows } = await db.query("SELECT to_regclass('lighter_personal_projects') IS NOT NULL AS ready");
+    const { rows } = await db.query("SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('lighter_personal_projects') AND attname='details' AND NOT attisdropped) AS ready");
     if (!rows[0].ready) await db.query(await readFile(join(process.cwd(), "lib/server/personal-project-schema.sql"), "utf8"));
   }).catch(error => { schema = undefined; throw error; });
   await schema;
@@ -64,11 +65,11 @@ function writeProject<T>(owner: string, id: string, run: (db: PoolClient) => Pro
 }
 
 export async function listPersonal(owner: string) {
-  const { rows } = await database().query(`SELECT project_id, name, opened_at, parent_id, view->>'lastScreen' AS last_screen FROM lighter_personal_projects
+  const { rows } = await database().query(`SELECT project_id, name, opened_at, parent_id, details, view->>'lastScreen' AS last_screen FROM lighter_personal_projects
     WHERE user_id=$1 ORDER BY opened_at DESC, project_id`, [owner]);
   return rows.map(row => ({
     id: "project:" + row.project_id, name: row.name, lastScreen: row.last_screen,
-    openedAt: Number(row.opened_at), ...(row.parent_id ? { parentProjectId: "project:" + row.parent_id } : {}),
+    openedAt: Number(row.opened_at), ...(row.parent_id ? { parentProjectId: "project:" + row.parent_id } : {}), details: row.details ?? undefined,
   }));
 }
 
@@ -131,13 +132,14 @@ export function commitPersonal(owner: string, id: string, transfer: string, part
     const { rows:[check] } = await db.query(`SELECT count(*)::int AS count, max(part) AS last FROM lighter_personal_parts
       WHERE user_id=$1 AND project_id=$2 AND transfer=$3`, params);
     if (check.count !== parts || check.last !== parts - 1) throw new StorageFailure(409, "프로젝트 파일 전송이 아직 끝나지 않았어요.");
-    const { name, openedAt, parentProjectId, ...view } = summary;
+    const { name, openedAt, parentProjectId, details, ...view } = summary;
     // Changing file content must preserve the latest navigation saved from any device.
-    const result = await db.query(`INSERT INTO lighter_personal_projects(user_id,project_id,transfer,parts,revision,name,opened_at,parent_id,view)
-      VALUES($1,$2,$3,$4,1,$5,$6,$7,$8) ON CONFLICT (user_id,project_id) DO UPDATE SET
+    const result = await db.query(`INSERT INTO lighter_personal_projects(user_id,project_id,transfer,parts,revision,name,opened_at,parent_id,view,details)
+      VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,$9) ON CONFLICT (user_id,project_id) DO UPDATE SET
       transfer=EXCLUDED.transfer, parts=EXCLUDED.parts, revision=lighter_personal_projects.revision+1, name=EXCLUDED.name,
-      opened_at=GREATEST(lighter_personal_projects.opened_at,EXCLUDED.opened_at),parent_id=EXCLUDED.parent_id RETURNING revision`,
-      [...params,parts,name,openedAt,parentProjectId?.slice(8) ?? null,view]);
+      opened_at=GREATEST(lighter_personal_projects.opened_at,EXCLUDED.opened_at),parent_id=EXCLUDED.parent_id,
+      details=COALESCE(EXCLUDED.details,lighter_personal_projects.details) RETURNING revision`,
+      [...params,parts,name,openedAt,parentProjectId?.slice(8) ?? null,view,details ?? null]);
     if (current) await db.query("DELETE FROM lighter_personal_transfers WHERE user_id=$1 AND project_id=$2 AND transfer=$3", [owner,id,current.transfer]);
     return result.rows[0].revision as number;
   }).then(revision => {

@@ -18,7 +18,9 @@ export function ensureWorkspaceSchema() {
         AND to_regclass('lighter_workspace_figma_comments') IS NOT NULL
         AND to_regclass('lighter_review_history') IS NOT NULL
         AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('lighter_team_projects')
-          AND attname='parent_id' AND NOT attisdropped) AS ready
+          AND attname='parent_id' AND NOT attisdropped)
+        AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('lighter_team_projects')
+          AND attname='repository_updated_at' AND NOT attisdropped) AS ready
     `);
     if (state.ready) return;
     for (const source of [

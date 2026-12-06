@@ -30,7 +30,7 @@ export function Welcome({ next, accountId }: { next: string; accountId: string }
 
   if (!ready) return <p role="status" className={styles.wait}>계정을 확인하고 있어요…</p>;
 
-  const hasDestination = next !== "/start";
+  const hasDestination = next !== "/projects";
   return <section className={styles.card} aria-labelledby="welcome-heading">
     <div className={styles.greeting} aria-hidden="true"><i /><i /><i /><i /></div>
     <h1 id="welcome-heading" ref={heading} tabIndex={-1}>가입을 축하해요!</h1>
@@ -39,7 +39,7 @@ export function Welcome({ next, accountId }: { next: string; accountId: string }
       {hasDestination && <Link href={next} replace prefetch={false} className={styles.primary}>
         계속하기 <ArrowRight size={16} aria-hidden="true" />
       </Link>}
-      <Link href="/start" replace prefetch={false} className={hasDestination ? styles.secondary : styles.primary}>
+      <Link href="/projects" replace prefetch={false} className={hasDestination ? styles.secondary : styles.primary}>
         마이페이지로 가기 {!hasDestination && <ArrowRight size={16} aria-hidden="true" />}
       </Link>
     </div>

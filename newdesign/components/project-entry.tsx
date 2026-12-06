@@ -445,7 +445,7 @@ export function ProjectEntry({ reason, team = false, entryLayout = false, accoun
   </main>;
 }
 
-export function OpenProject({ id, account }: { id: string; account?: string }) {
+export function OpenProject({ id, account, resume }: { id: string; account?: string; resume?: boolean }) {
   const [record, setRecord] = useState<SavedProject | undefined>();
   const [reason, setReason] = useState("");
   useEffect(() => {
@@ -468,7 +468,10 @@ export function OpenProject({ id, account }: { id: string; account?: string }) {
   if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) {
     return <ProjectEntry account={account} reason="프로젝트 주소가 올바르지 않습니다. 최근 프로젝트를 열거나 ZIP을 다시 가져와 주세요." />;
   }
-  if (reason) return <ProjectEntry reason={reason} account={account} />;
+  if (reason) return <main className={styles.surface}><div className={styles.mode}><div className={styles.modeContent}>
+    <h1>프로젝트를 열 수 없어요</h1><p role="alert">{reason}</p>
+    <Link className={styles.back} href="/projects">내 프로젝트</Link>
+  </div></div></main>;
   if (!record) return <ProjectWait message="저장된 프로젝트를 여는 중이에요" />;
-  return <Workspace key={record.project.id} record={record} account={account} />;
+  return <Workspace key={record.project.id} record={record} account={account} resume={resume} />;
 }

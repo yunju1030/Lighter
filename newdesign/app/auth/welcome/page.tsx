@@ -17,7 +17,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
 
   return <div className={entry.surface}>
     <header className={entry.header}>
-      <Link href="/start" prefetch={false} className={entry.brand}><span><Zap size={17} fill="currentColor" aria-hidden="true" /></span>Lighter</Link>
+      <Link href="/projects" prefetch={false} className={entry.brand}><span><Zap size={17} fill="currentColor" aria-hidden="true" /></span>Lighter</Link>
     </header>
     <main className={styles.shell}>
       <Welcome key={id} accountId={id} next={next} />

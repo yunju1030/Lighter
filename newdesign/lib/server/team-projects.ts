@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { configuredNeon } from "./neon";
 import { auth, authConfigured, validAccountId } from "../../server/auth";
 import type { TeamLink, TeamProject, TeamSnapshot } from "../team-project";
+import { projectDetails } from "../project-details";
 
 export const idPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const cookieName = "lighter-team-session";
@@ -105,12 +106,26 @@ export async function joinTeam(request: NextRequest, code: string, displayName: 
   return row ? token ? sessionResponse(request, { id: row.id }, token, 200) : teamJson({ id: row.id }) : null;
 }
 
-export async function listTeams(request: NextRequest): Promise<TeamLink[] | null> {
+export async function listTeams(request: NextRequest, repository = false): Promise<TeamLink[] | null> {
   const expected = request.headers.get("X-Lighter-Account");
   const hash = expected === null ? await teamSessionHash(request) : await accountHash();
   if (expected !== null && hash !== tokenHash("account:" + expected)) return null;
   if (!hash) return [];
   const sql = configuredNeon(request.signal);
+  if (repository) {
+    const rows = await sql`SELECT p.id::text, p.snapshot #>> '{project,name}' AS name,
+      root.snapshot #>> '{project,name}' AS team_name, COALESCE(p.repository_updated_at,p.created_at) AS updated_at,
+      p.snapshot #> '{project,figma}' AS figma,
+      CASE WHEN p.snapshot #>> '{inspectionCache,version}' = p.work_version::text
+        THEN p.snapshot #> '{inspectionCache,review}' END AS review
+      FROM lighter_team_projects p JOIN lighter_team_projects root ON root.id=COALESCE(p.parent_id,p.id)
+      JOIN lighter_team_members m ON m.team_id=root.id JOIN lighter_team_sessions s ON s.id=m.session_id
+      WHERE s.token_hash=${hash} AND s.expires_at>now() ORDER BY updated_at DESC`;
+    return rows.map(({ id, name, team_name, updated_at, figma, review }) => ({
+      id, name, teamName: team_name, updatedAt: new Date(updated_at).toISOString(),
+      details: projectDetails({ project: { figma }, personalImportReview: review ?? undefined }),
+    }));
+  }
   const rows = await sql`SELECT p.id::text, p.snapshot->'project'->>'name' AS name
     FROM lighter_team_projects p JOIN lighter_team_members m ON m.team_id = p.id
     JOIN lighter_team_sessions s ON s.id = m.session_id

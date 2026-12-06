@@ -14,7 +14,7 @@ function scrollRange() {
   return root ? Math.max(0, root.scrollHeight - root.clientHeight) : 0;
 }
 
-const startPath = "/start";
+const startPath = "/projects";
 
 export function Intro({ signedIn = false }: { signedIn?: boolean }) {
   const router = useRouter();
@@ -125,7 +125,7 @@ export function Intro({ signedIn = false }: { signedIn?: boolean }) {
           {phase === "scanning" ? "로봇이 모니터를 스캔하고 있습니다." : ready && !explorerOpen ? "프로젝트 시작 버튼을 사용할 수 있습니다." : ""}
         </span>
       </section>
-      <noscript><a className={styles.noScript} href={startPath}>프로젝트 시작 화면 열기</a></noscript>
+      <noscript><Link className={styles.noScript} href={startPath}>프로젝트 시작 화면 열기</Link></noscript>
     </main>
   );
 }
