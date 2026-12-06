@@ -14,6 +14,7 @@
   text-align: center;
 }
 .card h1 { margin: 14px 0 10px; font-size: clamp(30px, 3.7vw, 37px); letter-spacing: -.06em; line-height: 1.25; }
+.card h1:focus { outline: none; }
 .card p, .wait { color: #4f6578; font-size: 15px; line-height: 1.65; }
 .card p { margin: 0; word-break: keep-all; }
 .greeting { position: relative; width: 165px; height: 100px; margin: 0 auto; }

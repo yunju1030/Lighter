@@ -3,10 +3,10 @@
 import { auth, authConfigured, validAccountId } from "../../../server/auth";
 import { claimSignupWelcome } from "../../../server/signup-welcome";
 
-export async function claimFirstWelcome() {
+export async function claimFirstWelcome(expectedId: string) {
   const session = authConfigured() ? await auth() : null;
   const id = session?.user?.id;
-  if (!session?.signupWelcome || !id || !validAccountId(id)) return false;
+  if (!session?.signupWelcome || !id || id !== expectedId || !validAccountId(id)) return false;
   try {
     return await claimSignupWelcome(id);
   } catch {
