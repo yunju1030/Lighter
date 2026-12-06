@@ -35,3 +35,13 @@ npx --yes @gltf-transform/cli@4.5.1 optimize \
 [13초 시연 녹화](browser-walkthrough.webm)는 Chrome에서 포인터를 옮겨 암벽을 비추고, 휠로 끝까지 진행한 뒤 입구로 돌아와 ‘시작하기’를 누르는 흐름이다. 원형 표시는 녹화에서 마우스 위치를 보여 준다.
 
 Chrome 데스크톱과 iPhone 14 크기의 터치 에뮬레이션에서 검증했다. 모션 감소, WebGL 비활성화, JavaScript 비활성화에서도 정지 화면에서 ‘시작하기’로 진입했다. 개인 흐름에서는 번들 ZIP을 열어 프로젝트 캔버스까지 확인했고, 팀 흐름에서는 팀 프로젝트 만들기 화면까지 확인했다.
+
+## 3D 기록실 파일철
+
+`archive/record-binder.blend`에서 플라스틱 표지, 링, 종이와 조명을 각각 편집할 수 있다. 1프레임은 닫힌 자세이고 52프레임은 펼친 자세다. 웹은 `CoverHinge`와 `PaperHinge`를 조작하고, `FrontLabel`과 `SpineLabel`에 라이브러리의 유형명을 인쇄한다.
+
+프로젝트의 `newdesign` 디렉터리에서 다음 명령을 실행하면 편집 원본을 보존하면서 `public/archive/binder.glb`를 다시 만든다.
+
+```sh
+blender -b scene/archive/record-binder.blend -P scene/archive/export_binder.py
+```
