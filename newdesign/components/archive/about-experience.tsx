@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { CaptureAsset } from "./catalog";
 import { FlipQuestion } from "./flip-question";
 import { useCheckout } from "./checkout-order";
@@ -99,6 +99,7 @@ function watchHistory(notify: () => void) {
 
 const readBookmark = (): string => typeof history.state?.lighterAbout === "string" ? history.state.lighterAbout : "";
 const emptyBookmark = () => "";
+const exampleDurationMs = 4500;
 
 export function AboutExperience({ examples }: { examples: readonly AboutExample[] }) {
   const router = useRouter();
@@ -113,8 +114,9 @@ export function AboutExperience({ examples }: { examples: readonly AboutExample[
   const [playing, setPlaying] = useState<boolean | null>(null);
   const [reduced, setReduced] = useState(true);
   const [visible, setVisible] = useState(false);
-  const [reading, setReading] = useState(false);
-  const auto = playing ?? (!reduced && !bookmark);
+  const [keyboardReading, setKeyboardReading] = useState(false);
+  const [interaction, restartCountdown] = useReducer((n: number) => n + 1, 0);
+  const auto = playing ?? !reduced;
   const example = examples[index];
   const isCheckout = example.id === "preselect";
   const detailUrl = "/library/" + example.routeId + (isCheckout ? "?example=checkout" : "");
@@ -141,16 +143,15 @@ export function AboutExperience({ examples }: { examples: readonly AboutExample[
   }, []);
 
   useEffect(() => {
-    if (!auto || !visible || reading) return;
+    if (!auto || !visible || keyboardReading) return;
     const timer = window.setTimeout(() => {
       setKind("bad");
       setIndex((index + 1) % examples.length);
-    }, 8500);
+    }, exampleDurationMs);
     return () => window.clearTimeout(timer);
-  }, [auto, visible, reading, index, examples.length]);
+  }, [auto, visible, keyboardReading, interaction, index, examples.length]);
 
   function selectExample(next: number) {
-    setPlaying(false);
     setKind("bad");
     setIndex(next);
   }
@@ -165,10 +166,7 @@ export function AboutExperience({ examples }: { examples: readonly AboutExample[
 
   return (
     <div className={styles.about}>
-      <section className={styles.hero} aria-labelledby="about-title" ref={hero}
-        onFocusCapture={event => {
-          if (!event.target.closest("[data-playback]")) setPlaying(false);
-        }}>
+      <section className={styles.hero} aria-labelledby="about-title" ref={hero} onClickCapture={restartCountdown}>
         <div className={styles.story}>
           <p className={styles.kicker}>다크패턴 체험</p>
           <FlipQuestion lines={example.lines} />
@@ -179,7 +177,7 @@ export function AboutExperience({ examples }: { examples: readonly AboutExample[
                 aria-label={item.group + " 사례 보기"} aria-pressed={index === i}
                 onClick={() => selectExample(i)}>{item.group}</button>)}
             </div>
-            <button data-playback type="button" className={styles.playback}
+            <button type="button" className={styles.playback}
               aria-label={auto ? "자동 넘김 일시정지" : "자동 넘김 재생"}
               title={auto ? "자동 넘김 일시정지" : "자동 넘김 재생"} onClick={() => setPlaying(!auto)}>
               {auto ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
@@ -194,8 +192,8 @@ export function AboutExperience({ examples }: { examples: readonly AboutExample[
           }}>라이브러리에서 이 유형 보기 <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
         <div className={styles.stage} ref={stage}
-          onPointerEnter={event => { if (event.pointerType === "mouse") setReading(true); }}
-          onPointerLeave={() => setReading(false)} onClickCapture={() => setPlaying(false)}>
+          onFocusCapture={event => setKeyboardReading(event.target.matches(":focus-visible"))}
+          onBlurCapture={() => setKeyboardReading(false)}>
           <div className={styles.guideNote}>
             <span className={guide.dock} data-flight-dock="about" data-flight-look="right" aria-hidden="true" />
             <p>{isCheckout ? finding : example.notes?.[kind]}</p>
