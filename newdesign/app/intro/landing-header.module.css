@@ -53,16 +53,23 @@
 }
 
 .nav a {
+  position: relative;
   color: #485b71;
   transition: color 150ms ease;
 }
 
 .nav a:hover, .nav [aria-current="page"] { color: #132d4b; }
-.nav [aria-current="page"] {
-  text-decoration: underline;
-  text-decoration-color: #7392ae;
-  text-underline-offset: 6px;
+.nav a::after {
+  position: absolute;
+  content: "";
+  height: 1px;
+  inset: auto 0 8px;
+  background: #7392ae;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 210ms cubic-bezier(.22,.68,.27,1);
 }
+.nav a[aria-current="page"]::after { transform: scaleX(1); }
 
 .projects {
   margin-left: auto;
@@ -104,5 +111,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav a, .projects { transition: none; }
+  .nav a, .nav a::after, .projects { transition: none; }
+}
+
+.projects[aria-current="page"] { background: #dce9f6; color: #193d64; }
+.account { display: flex; align-items: center; gap: 12px; color: #415c6d; font-size: 13px; pointer-events: auto; }
+.account button { min-height: 36px; padding: 0 6px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.account button:hover { color: #193d64; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 740px) {
+  .header:has(.account) { flex-wrap: wrap; row-gap: 2px; }
+  .account { justify-content: flex-end; flex-basis: 100%; }
 }

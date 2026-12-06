@@ -8,6 +8,7 @@ import { useCheckout } from "./checkout-order";
 import { ArrowRight, Check, Coffee } from "lucide-react";
 import { startCaptureTransition } from "./capture-transition";
 import styles from "./about-experience.module.css";
+import guide from "./guide.module.css";
 
 export function CheckoutDemo({ placement }: { placement: "about" | "detail" }) {
   const [{ version, wrapped }, updateOrder] = useCheckout();
@@ -62,7 +63,7 @@ export function AboutExperience() {
   const detailUrl = "/library/3?example=checkout";
   const [{ version, wrapped }] = useCheckout();
   const finding = version === "unseen"
-    ? "28,000원짜리 머그컵 한 개를 주문해 보세요. 결제 금액을 확인하면, 내 선택에 무엇이 담겼는지 알 수 있어요."
+    ? "결제 금액을 확인하면 내 선택에 무엇이 담겼는지 알 수 있어요."
     : version === "before" && wrapped
       ? "선물 포장에 이미 체크가 되어 있어 3,000원이 더해졌어요. ‘수정 후’를 눌러 같은 주문을 비교해 보세요."
       : version === "after"
@@ -75,7 +76,7 @@ export function AboutExperience() {
         <div className={styles.story}>
           <p className={styles.kicker}>다크패턴 체험</p>
           <h1 id="about-title">이 유료 옵션은<br />누가 선택했을까요?</h1>
-          <p className={styles.lead}>{finding}</p>
+          <p className={styles.lead}>28,000원짜리 머그컵 한 개를 주문해 보세요.</p>
           <Link className={styles.caseLink} href={detailUrl} onNavigate={event => {
             const capture = stage.current?.querySelector<HTMLElement>('[data-capture-key="checkout"]');
             if (!capture) return;
@@ -84,7 +85,10 @@ export function AboutExperience() {
           }}>라이브러리에서 이 유형 보기 <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
         <div className={styles.stage} ref={stage}>
-          <span className={styles.robotDock} data-flight-dock="about" aria-hidden="true" />
+          <div className={styles.guideNote}>
+            <span className={guide.dock} data-flight-dock="about" data-flight-look="right" aria-hidden="true" />
+            <p>{finding}</p>
+          </div>
           <CheckoutDemo placement="about" />
         </div>
       </section>

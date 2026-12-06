@@ -517,3 +517,13 @@ svg { flex-shrink: 0; }
 .personal-review-marker[aria-pressed="true"] { outline: 2px solid #1759aa; }
 .personal-marker-tip { display: none; position: absolute; z-index: 5; right: 0; bottom: calc(100% + 4px); padding: 5px 8px; border-radius: 5px; background: #172943; color: white; font: 600 12px/1.4 system-ui; white-space: nowrap; pointer-events: none; }
 .personal-review-marker:is(:hover,:focus-visible) .personal-marker-tip { display: block; }
+
+html[data-robot-destination="/about"] [data-flight-content="about"],
+html[data-robot-destination="/library"] [data-flight-content="library"],
+html[data-robot-destination="/projects"] [data-flight-content="projects"] {
+  animation: flight-content-arrive 280ms cubic-bezier(.18,.64,.28,1) both;
+}
+@keyframes flight-content-arrive { from { opacity: .5; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-robot-destination] [data-flight-content] { animation-duration: 95ms; }
+}

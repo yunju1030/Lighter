@@ -158,6 +158,8 @@ export function mountIntro(
   let frame: number | undefined;
   let disposed = false;
   let transferred = false;
+  let painted = false;
+  const returning = document.documentElement.dataset.robotDestination === "/";
   let unregisterFlight: (() => void) | undefined;
   let phase: Phase = "loading";
   let scrollProgress = 0;
@@ -533,7 +535,7 @@ export function mountIntro(
     }
 
     function render(now: number) {
-      startTime ??= now;
+      startTime ??= returning ? now - arrivalDuration * 1000 : now;
       const age = Math.max(0, (now - startTime) / 1000);
       const dt = previousFrame ? Math.min(.05, (now - previousFrame) / 1000) : 0;
       previousFrame = now;
@@ -837,14 +839,16 @@ export function mountIntro(
         hoverAction = null;
         proximity = lerp(proximity, 0, 1 - Math.exp(-dt * 10));
       }
+      if (document.documentElement.dataset.robotDestination) robot.visible = false;
       renderer.render(world, camera);
+      painted = true;
 
       if (launchTime >= timing.launch) handoff();
       else if (!reduced || launchAt !== undefined) wake();
     }
 
     unregisterFlight = registerFlightSource(() => {
-      if (disposed || transferred || phase === "launching" || phase === "fallback") return;
+      if (!painted || disposed || transferred || phase === "launching" || phase === "fallback") return;
       const rect = canvas.getBoundingClientRect();
       const position = model.getWorldPosition(new THREE.Vector3());
       const projected = position.clone().project(camera);
@@ -876,7 +880,11 @@ export function mountIntro(
         restore() {
           transferred = false;
           delete stage.dataset.archiveDeparting;
-          if (!disposed) { robot.visible = robotShadow.visible = true; wake(); }
+          if (!disposed) {
+            robot.visible = robotShadow.visible = true;
+            renderer.render(world, camera);
+            wake();
+          }
         },
       };
     });

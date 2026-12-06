@@ -94,6 +94,7 @@ export function Intro() {
         {phase === "launching" && <div className={styles.handoff} aria-hidden="true"
           style={{ "--portal-x": `${(origin?.x ?? .5) * 100}%`, "--portal-y": `${(origin?.y ?? .5) * 100}%` } as React.CSSProperties} />}
         <canvas ref={canvas} className={styles.canvas} aria-hidden="true" />
+        {phase === "fallback" && <span data-landing-poster="" className={styles.offlineRobot} aria-hidden="true" />}
         <p ref={greeting} className={styles.greeting}>한 번 살펴볼까요?</p>
         <div className={styles.navigation}><LandingHeader /></div>
         <button className={styles.continue} type="button" hidden={!entrance} onClick={reveal}>

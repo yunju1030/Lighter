@@ -9,6 +9,7 @@ import { flushSync } from "react-dom";
 import { startCaptureTransition } from "./capture-transition";
 import type { CatalogFolder, CatalogItem } from "./catalog";
 import styles from "./library-index.module.css";
+import guide from "./guide.module.css";
 
 type Props = { items: CatalogItem[]; folders: CatalogFolder[]; category?: CatalogFolder };
 type View = { path: string; scrollY: number; routeId: string; expanded?: boolean; focused?: boolean };
@@ -105,7 +106,10 @@ function IndexView({ items, folders, category }: Props) {
   return <section ref={root} className={styles.index} aria-labelledby="library-index-title">
     <header className={styles.intro}>
       <h1 id="library-index-title">다크패턴 라이브러리</h1>
-      <p>{items.length}가지 다크패턴의 문제 화면과 개선안을 살펴보세요.</p>
+      <div className={styles.introGuide}>
+        <span className={guide.dock} data-flight-dock="library" data-flight-look="right" aria-hidden="true" />
+        <p>{items.length}가지 다크패턴의 문제 화면과 개선안을 살펴보세요.</p>
+      </div>
     </header>
     <nav className={styles.filters} aria-label="다크패턴 분류">
       <Link className={styles.filter} href="/library" aria-current={!category ? "page" : undefined} scroll={false}>
@@ -142,16 +146,17 @@ function IndexView({ items, folders, category }: Props) {
         })}
       </ol>
       {active && <aside className={styles.preview} aria-label="선택한 유형의 화면 미리보기">
-        <span data-flight-dock="library" className={styles.dock} aria-hidden />
+        <div className={styles.caption}>
+          <span className={guide.dock} data-flight-dock="library" data-flight-look="right" aria-hidden="true" />
+          <h2>{active.name}</h2>
+          <Link href={detailPath(active)} className={styles.go} aria-label={active.name + " 상세 보기"} onNavigate={e => showDetail(e, active)}><ArrowUpRight size={20} strokeWidth={1.6} aria-hidden /></Link>
+        </div>
         <div className={styles.stage} data-group={active.group}>
           <Link href={detailPath(active)} className={styles.stageLink} onNavigate={e => showDetail(e, active)} aria-label={active.name + " 사례 보기"}>
             <Captures key={active.routeId} item={active} />
           </Link>
         </div>
-        <div className={styles.caption}>
-          <div><h2>{active.name}</h2><p>{active.definition}</p></div>
-          <Link href={detailPath(active)} className={styles.go} aria-label={active.name + " 상세 보기"} onNavigate={e => showDetail(e, active)}><ArrowUpRight size={20} strokeWidth={1.6} aria-hidden /></Link>
-        </div>
+        <p className={styles.summary}>{active.definition}</p>
       </aside>}
     </div>
   </section>;

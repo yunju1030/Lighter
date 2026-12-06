@@ -212,3 +212,15 @@
   pointer-events: none;
 }
 @keyframes archive-depart { to { opacity: 0; } }
+
+.offlineRobot {
+  position: absolute;
+  width: 110px;
+  aspect-ratio: 1;
+  left: 50%;
+  top: max(125px, calc(50% - 144px));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: url("/projection/loader-robot.webp") center / 77% auto no-repeat;
+}
+:global(html[data-robot-destination]) .offlineRobot { visibility: hidden; }

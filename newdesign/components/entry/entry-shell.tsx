@@ -1,17 +1,18 @@
 "use client";
 
-import { Zap } from "lucide-react";
+import { CircleUserRound, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { LandingHeader } from "../../app/intro/landing-header";
 import styles from "./entry.module.css";
 import journey from "./entry-journey.module.css";
 
-export function useEntryRobots(surface: RefObject<HTMLDivElement | null>, canvas: RefObject<HTMLCanvasElement | null>, scene: "entry" | "room" = "entry") {
+export function useEntryRobots(surface: RefObject<HTMLDivElement | null>, canvas: RefObject<HTMLCanvasElement | null>, scene: "entry" | "room" | null = "entry") {
   useEffect(() => {
     const root = surface.current;
     const target = canvas.current;
-    if (!root || !target) return;
+    if (!root || !target || !scene) return;
     const mountPoint = { root, target };
     const desktop = window.matchMedia("(min-width: 900px)");
     let disposed = false;
@@ -44,14 +45,15 @@ export function useEntryRobots(surface: RefObject<HTMLDivElement | null>, canvas
   }, [surface, canvas, scene]);
 }
 
-export function EntryShell({ children, accountNav }: { children: ReactNode; accountNav: ReactNode }) {
+export function EntryShell({ children, accountActions }: { children: ReactNode; accountActions: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const surface = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const light = useRef<HTMLDivElement>(null);
   const cut = useRef<{ link: HTMLAnchorElement; from: DOMRect; timer: number; recovery: number } | null>(null);
-  useEntryRobots(surface, canvas);
+  const showEntryCast = path !== "/projects";
+  useEntryRobots(surface, canvas, showEntryCast ? "entry" : null);
 
   useLayoutEffect(() => {
     const transition = cut.current;
@@ -105,15 +107,18 @@ export function EntryShell({ children, accountNav }: { children: ReactNode; acco
   }
 
   return <div className={styles.surface + " " + journey.shell} ref={surface} onClickCapture={choose}>
-    <header className={styles.header}>
+    {path === "/projects" ? <LandingHeader current="projects" accountActions={accountActions} /> : <header className={styles.header}>
       <Link href="/" prefetch={false} className={styles.brand}>
         <span><Zap size={17} fill="currentColor" aria-hidden="true" /></span>
         Lighter
       </Link>
-      {accountNav}
-    </header>
+      {accountActions && <nav className={styles.accountNav} aria-label="계정">
+        <Link href="/projects"><CircleUserRound size={17} aria-hidden="true" />마이페이지</Link>
+        {accountActions}
+      </nav>}
+    </header>}
     {children}
     <div className={journey.light} ref={light} aria-hidden="true" />
-    <canvas ref={canvas} className={styles.robots} aria-hidden="true" />
+    {showEntryCast && <canvas ref={canvas} className={styles.robots} aria-hidden="true" />}
   </div>;
 }

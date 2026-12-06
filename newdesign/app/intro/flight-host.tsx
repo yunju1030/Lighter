@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { landingRobotFrame, type FlightDestination, type FlightSource } from "./flight-source";
 import type { createFlightModel, FlightPose } from "./flight-model";
+import { beginContentHandoff } from "./content-handoff";
 import styles from "./flight.module.css";
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
@@ -12,19 +13,20 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 type Point = { x: number; y: number; size: number };
 type Model = Awaited<ReturnType<typeof createFlightModel>>;
 type Trip = {
-  href: FlightDestination; start: Point; source?: FlightSource; plate?: HTMLCanvasElement;
-  started: number; clock: number; lastTick: number; navigated: boolean; commit?: { clock: number; progress: number; speed: number };
+  href: string; from: string; start: Point; source?: FlightSource; plate?: HTMLCanvasElement;
+  heading: number; homeTarget?: FlightSource; content?: ReturnType<typeof beginContentHandoff>;
+  started: number; clock: number; lastTick: number; navigated: boolean; commit?: { clock: number; progress: number };
 };
 
-function isArchive(path: string) {
-  return path === "/about" || path === "/library" || path.startsWith("/library/");
+function hasPilot(path: string) {
+  return path === "/projects" || path === "/about" || path === "/library" || path.startsWith("/library/");
 }
 
 function arrivalBox(dock?: HTMLElement | null): Point | undefined {
   if (!dock?.isConnected) return;
   const rect = dock.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, size: Math.min(rect.width, rect.height) * 1.28 };
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, size: Math.min(rect.width, rect.height) * (dock.hasAttribute("data-landing-poster") ? 1 : 1.28) };
 }
 
 export function ArchiveFlightHost() {
@@ -45,7 +47,8 @@ export function ArchiveFlightHost() {
     let loading: Promise<void> | undefined;
     let avatar: HTMLCanvasElement | undefined;
     let fallback = false;
-    let pending = false;
+    let requested: string | undefined;
+    let request = 0;
     let trip: Trip | undefined;
     let dock: HTMLElement | null = null;
     let cueAt = -Infinity;
@@ -82,10 +85,14 @@ export function ArchiveFlightHost() {
       const canvas = document.createElement("canvas");
       canvas.className = styles.avatar;
       avatar = canvas;
+      canvas.classList.add(styles.poster);
+      fallback = true;
       host.appendChild(canvas);
       loading = import("./flight-model").then(mod => mod.createFlightModel(canvas, source)).then((pilot) => {
         if (!live || generation !== token) { pilot.dispose(); return; }
         model = pilot;
+        fallback = false;
+        canvas.classList.remove(styles.poster);
         if (source) {
           pilot.render({ heading: 0, bank: 0, pitch: 0, gaze: 0, blink: 0, sourceMix: 1 }, source.size, source);
         }
@@ -96,10 +103,14 @@ export function ArchiveFlightHost() {
     }
 
     function clearTrip() {
+      ++request;
+      delete document.documentElement.dataset.robotDestination;
       trip?.plate?.remove();
+      trip?.content?.cancel();
       trip?.source?.restore();
+      trip?.homeTarget?.restore();
       trip = undefined;
-      pending = false;
+      requested = undefined;
       host.removeAttribute("data-flying");
     }
 
@@ -136,14 +147,18 @@ export function ArchiveFlightHost() {
       avatar.style.filter = blur > .15 && travelled > 1
         ? `drop-shadow(${-3 * blur * dx / travelled}px ${-3 * blur * dy / travelled}px 1px #7295ae66) blur(${blur * .45}px)`
         : "";
-      if (model) model.render(pose, point.size, trip?.source);
+      if (model) model.render(pose, point.size, trip?.source ?? trip?.homeTarget);
     }
 
     function draw(now: number) {
       frame = 0;
       if (!avatar || (!model && !fallback)) return;
-      if (!dock?.isConnected || !dock.getClientRects().length) updateDock();
-      const target = arrivalBox(dock);
+      if (hasPilot(route.current) && (!dock?.isConnected || !dock.getClientRects().length)) updateDock();
+      const homeTarget = route.current === "/" && trip?.href === "/" ? landingRobotFrame() : undefined;
+      const poster = route.current === "/" && trip?.href === "/" && !homeTarget
+        ? document.querySelector<HTMLElement>("[data-landing-poster]") : null;
+      const target = route.current === "/" ? (homeTarget ?? arrivalBox(poster)) : arrivalBox(dock);
+      const look = dock?.dataset.flightLook === "right" ? 1 : -1;
       const reduced = media.matches;
       let location: Point;
       if (trip) {
@@ -152,28 +167,25 @@ export function ArchiveFlightHost() {
         // Resume a dropped frame along the path instead of visibly snapping to wall-clock time.
         t.clock += Math.max(0, Math.min(34, now - t.lastTick));
         t.lastTick = now;
-        const duration = reduced ? 130 : 625;
+        const duration = reduced ? 130 : t.from === "/" || t.href === "/" ? 625 : 500;
         if (!t.navigated && time >= (reduced ? 0 : 82)) {
           t.navigated = true;
           router.push(t.href);
         }
         const timeFraction = t.clock / duration;
-        // On a slow route, decelerate continuously while keeping the photographed landing visible.
-        const waitingSpeed = Math.exp(-Math.max(0, timeFraction - .32) / .18);
-        const waitingProgress = timeFraction < .32 ? timeFraction : .32 + .18 * (1 - waitingSpeed);
-        if (route.current === t.href && target && !t.commit) {
-          t.commit = { clock: t.clock, progress: waitingProgress, speed: waitingSpeed };
+        // Anticipate the turn on the source page. Wait for the real landing pad before travelling.
+        const waitingProgress = timeFraction < .09 ? timeFraction : .09 + .04 * (1 - Math.exp(-Math.max(0, timeFraction - .09) / .04));
+        if (route.current === t.href) {
+          if (homeTarget) t.homeTarget = homeTarget;
+          if (target && !t.commit) t.commit = { clock: t.clock, progress: waitingProgress };
         }
-        const elapsed = t.commit ? (t.clock - t.commit.clock) / duration : 0;
+        const remaining = t.commit ? Math.max(duration * .62, duration - t.commit.clock) : duration;
         const progress = t.commit
-          ? clamp(t.commit.progress + elapsed - (1 - t.commit.speed) * .10 * (1 - Math.exp(-elapsed / .10)))
+          ? mix(t.commit.progress, 1, clamp((t.clock - t.commit.clock) / remaining))
           : waitingProgress;
-        // Ease the provisional aim into the measured dock once Next commits the destination.
-        const align = target && t.commit ? (reduced ? 1 : smooth(elapsed * duration / 130)) : 0;
-        const end = {
-          x: mix(innerWidth * .805, target?.x ?? 0, align),
-          y: mix(innerHeight * .33, target?.y ?? 0, align),
-          size: mix(96, target?.size ?? 0, align),
+        const end = t.commit && target ? target : {
+          x: innerWidth * (t.href === "/" ? .5 : t.href === "/projects" ? .25 : .70),
+          y: innerHeight * .45, size: 90,
         };
         const dx = end.x - t.start.x;
         const direction = dx < 0 ? -1 : 1;
@@ -186,10 +198,13 @@ export function ArchiveFlightHost() {
           y: mix(t.start.y, end.y, distance) - arc * lift,
           size: mix(t.start.size, end.size, distance),
         };
-        pose.sourceMix = 1 - smooth((progress - .06) / .29);
-        pose.gaze = reduced ? 0 : direction * Math.sin(Math.PI * smooth(progress / .88));
-        pose.heading = mix(direction * .9, -.32, smooth((progress - .52) / .48));
-        pose.pitch = mix(-.16, .06, distance);
+        const settle = smooth((progress - .52) / .48);
+        const turn = smooth((progress - .035) / .35);
+        const aim = homeTarget ? 0 : look * .37;
+        pose.sourceMix = t.source ? 1 - smooth((progress - .06) / .29) : homeTarget ? settle : 0;
+        pose.gaze = reduced ? 0 : direction * Math.sin(Math.PI * smooth(progress / .88)) + aim * settle;
+        pose.heading = mix(mix(t.heading, direction * .90, turn), aim, settle);
+        pose.pitch = mix(-.14 * turn, .045, distance);
         pose.bank = reduced ? 0 : -direction * (.23 * Math.sin(Math.PI * smooth(progress / .82)));
         pose.blink = 0;
         const blur = reduced ? 0 : Math.max(0, speed - .76) * 3;
@@ -202,10 +217,13 @@ export function ArchiveFlightHost() {
         }
         avatar.style.opacity = reduced ? String(Math.abs(progress * 2 - 1)) : "1";
         paint(location, blur);
-        if (progress >= 1 || (time > 8000 && (route.current !== t.href || !target))) clearTrip();
+        if (progress >= 1 || (time > 8000 && (route.current !== t.href || !target))) {
+          if (!hasPilot(route.current)) { release(); return; }
+          clearTrip();
+        }
         wake();
       } else {
-        if (!isArchive(route.current) || !target || !visible) { avatar.hidden = true; return; }
+        if (!hasPilot(route.current) || !target || !visible) { avatar.hidden = true; return; }
         if (now - lastPaint < 32 && !reduced) { wake(); return; }
         const cue = reduced ? 0 : Math.max(0, Math.sin(Math.PI * clamp((now - cueAt) / 430)));
         location = { ...target, y: target.y + (reduced ? 0 : Math.sin(now / 900) * 1.6) };
@@ -218,8 +236,8 @@ export function ArchiveFlightHost() {
         }
         pose.sourceMix = 0;
         pose.pitch = .06 + cue * .12;
-        pose.heading = -.32 + cue * .52;
-        pose.gaze = -.20 + cue * .77;
+        pose.heading = look * (.37 + cue * .20);
+        pose.gaze = look * (.30 + cue * .35);
         pose.bank = cue * -.07;
         pose.blink = reduced ? 0 : Math.max(0, 1 - Math.abs((now % 4680) - 3400) / 80);
         avatar.style.opacity = "1";
@@ -235,12 +253,14 @@ export function ArchiveFlightHost() {
         cueAt = performance.now() - 80;
       }
       activePath = route.current;
-      if (!isArchive(route.current)) {
-        if (route.current !== "/" || !pending) release();
+      if (trip && route.current !== trip.href && route.current !== trip.from) clearTrip();
+      if (trip && route.current === trip.href) trip.content?.arrive();
+      if (trip?.plate && route.current === trip.href && trip.plate.parentElement !== host) host.prepend(trip.plate);
+      if (!hasPilot(route.current)) {
+        if (!trip) release();
+        else { observer.disconnect(); dock = null; wake(); }
         return;
       }
-      if (trip && route.current !== trip.href) clearTrip();
-      if (trip?.plate && trip.plate.parentElement !== host) host.prepend(trip.plate);
       updateDock();
       if (dock || trip) void ensureModel().then(wake);
       if (!dock) arrival.observe(document.body, { childList: true, subtree: true });
@@ -250,34 +270,62 @@ export function ArchiveFlightHost() {
 
     function warm(event: Event) {
       if (route.current !== "/" || !(event.target instanceof Element) ||
-          !event.target.closest('a[href="/about"], a[href="/library"]')) return;
+          !event.target.closest('a[href="/about"], a[href="/library"], a[href="/projects"]')) return;
       const source = landingRobotFrame();
       if (source) void ensureModel(source);
       else void import("./flight-model").catch(() => {});
     }
 
     function depart(event: Event) {
-      if (route.current !== "/") return;
-      event.preventDefault();
-      if (pending) return;
-      pending = true;
+      const from = route.current;
       const href = (event as CustomEvent<FlightDestination>).detail;
-      router.prefetch(href);
-      const source = landingRobotFrame();
+      if (from !== "/" && !hasPilot(from)) return;
+      if (from === href) {
+        if (requested && requested !== href) {
+          event.preventDefault();
+          const undoNavigation = trip?.navigated;
+          clearTrip();
+          if (undoNavigation) router.replace(href, { scroll: false });
+          wake();
+        }
+        return;
+      }
+      event.preventDefault();
+      startTravel(from, href, false);
+    }
+
+    function startTravel(from: string, href: string, historyTraversal: boolean) {
+      if (requested === href) return;
+      const interrupted = trip ? lastPoint : undefined;
+      const supersede = !!trip?.navigated && route.current !== trip.href;
+      if (requested) clearTrip();
+      requested = href;
+      const revision = ++request;
+      if (!historyTraversal) router.prefetch(href);
+      const source = from === "/" ? landingRobotFrame() : undefined;
       const ready = ensureModel(source);
-      const generation = token;
-      void ready.then(() => {
-        if (!live || generation !== token || !pending || route.current !== "/") return;
-        const latest = landingRobotFrame();
-        const start = latest ?? { x: innerWidth / 2, y: innerHeight / 2, size: 110 };
+      function begin() {
+        if (!live || revision !== request || requested !== href || trip || route.current !== from) return;
+        const latest = from === "/" ? landingRobotFrame() : undefined;
+        const fallbackPoster = from === "/" ? document.querySelector<HTMLElement>("[data-landing-poster]") : null;
+        const start = interrupted ?? latest ?? (from === "/" ? arrivalBox(fallbackPoster) : arrivalBox(dock) ?? lastPoint)
+          ?? { x: innerWidth / 2, y: innerHeight / 2, size: 110 };
         const plate = latest?.transfer();
         if (plate) plate.className = styles.plate;
-        host.dataset.flying = href;
+        const content = from === "/" ? undefined : beginContentHandoff();
+        host.dataset.flying = document.documentElement.dataset.robotDestination = href;
         const now = performance.now();
-        trip = { href, source: latest, start, plate, started: now, clock: 0, lastTick: now, navigated: false };
+        trip = { href, from, heading: pose.heading, source: latest, start, plate, content, started: now, clock: 0, lastTick: now, navigated: historyTraversal || supersede };
+        if (supersede) router.push(href);
         cancelAnimationFrame(frame);
-        draw(performance.now());
-      });
+        draw(now);
+      }
+      if (model || historyTraversal) begin();
+      else {
+        // Navigating must still work if the WebGL module or robot asset is slow.
+        const timer = window.setTimeout(begin, 140);
+        void ready.then(() => { clearTimeout(timer); begin(); });
+      }
     }
 
     function cue(event: Event) {
@@ -285,12 +333,20 @@ export function ArchiveFlightHost() {
         cueAt = performance.now(); wake();
       }
     }
-    function pop() { clearTrip(); }
+    function pop() {
+      if (requested) { clearTrip(); wake(); return; }
+      const from = route.current;
+      const to = window.location.pathname;
+      // Lists/filters and individual cases restore their own capture and scroll state.
+      const section = (p: string) => /^\/library(?:\/[a-z-]+)?$/.test(p) ? "/library" :
+        p === "/" || p === "/about" || p === "/projects" ? p : undefined;
+      if (section(from) && section(to) && section(from) !== section(to)) startTravel(from, to, true);
+    }
     function layoutChange() { lastPaint = 0; wake(); }
     onRoute.current = archiveReady;
     archiveReady();
     window.addEventListener("lighter:archive-flight", depart);
-    window.addEventListener("popstate", pop);
+    window.addEventListener("popstate", pop, true);
     window.addEventListener("resize", layoutChange);
     window.addEventListener("scroll", layoutChange, { passive: true, capture: true });
     document.addEventListener("visibilitychange", wake);
@@ -303,7 +359,7 @@ export function ArchiveFlightHost() {
       onRoute.current = undefined;
       release();
       window.removeEventListener("lighter:archive-flight", depart);
-      window.removeEventListener("popstate", pop);
+      window.removeEventListener("popstate", pop, true);
       window.removeEventListener("resize", layoutChange);
       window.removeEventListener("scroll", layoutChange, true);
       document.removeEventListener("visibilitychange", wake);

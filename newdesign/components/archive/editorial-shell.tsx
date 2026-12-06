@@ -12,6 +12,6 @@ export function EditorialShell({ children }: { children: ReactNode }) {
   useLayoutEffect(() => { alignCaptureTransition(); }, [pathname]);
   return <div className={styles.shell}>
     <LandingHeader current={pathname === "/about" ? "about" : "library"} />
-    <CheckoutProvider><main>{children}</main></CheckoutProvider>
+    <CheckoutProvider><main data-flight-content={pathname === "/about" ? "about" : "library"}>{children}</main></CheckoutProvider>
   </div>;
 }

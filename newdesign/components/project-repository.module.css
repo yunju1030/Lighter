@@ -1,5 +1,6 @@
 .main { width: min(100% - 48px, 1060px); margin: 0 auto; padding: 38px 0 64px; color: var(--entry-ink); }
 .header, .controls { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.introduction { display: flex; align-items: center; gap: clamp(10px, 1.25vw, 18px); min-width: 0; }
 .header h1 { font-size: clamp(35px, 5vw, 55px); letter-spacing: -.07em; line-height: 1.1; }
 .header p, .guest, .deviceNote { color: var(--entry-muted); margin-top: 9px; line-height: 1.55; word-break: keep-all; }
 .primary, .account {
@@ -17,7 +18,8 @@
 .account { flex-shrink: 0; }
 @media (max-width: 620px) {
   .main { width: calc(100% - 32px); padding-top: 22px; }
-  .header { align-items: flex-start; }
+  .header { flex-wrap: wrap; column-gap: 16px; align-items: flex-start; }
+  .header h1 { white-space: nowrap; }
   .header p { font-size: 14px; }
   .primary { flex-shrink: 0; }
 }

@@ -1,0 +1,20 @@
+.dock {
+  position: relative;
+  display: block;
+  flex: none;
+  width: clamp(48px, 4.4vw, 65px);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.dock::after {
+  content: "";
+  position: absolute;
+  inset: auto 19% 6%;
+  height: 8%;
+  background: radial-gradient(ellipse, #38708930, transparent 72%);
+}
+
+@media (max-width: 700px) {
+  .dock { width: 45px; }
+}

@@ -1,17 +1,26 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { DashboardProjects } from "../../../components/entry/dashboard-projects";
 import { loginHref } from "../../../lib/auth-return";
 import { signedInAccountId } from "../../../server/auth";
+import guide from "../../../components/archive/guide.module.css";
 import styles from "../../../components/project-repository.module.css";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "마이페이지 · Lighter" };
 
 export default async function ProjectsPage() {
   const account = await signedInAccountId();
-  return <main className={styles.main}>
+  return <main className={styles.main} data-flight-content="projects">
     <header className={styles.header}>
-      <div><h1>내 프로젝트</h1><p>작업을 이어서 열거나 새 프로젝트를 시작하세요.</p></div>
+      <div className={styles.introduction}>
+        <span className={guide.dock} data-flight-dock="projects" data-flight-look="right" aria-hidden="true" />
+        <div>
+          <h1>마이페이지</h1>
+          <p>작업을 이어서 열거나 새 프로젝트를 시작하세요.</p>
+        </div>
+      </div>
       <Link className={styles.primary} href="/start"><Plus size={18} aria-hidden="true" /> 새 프로젝트</Link>
     </header>
     {!account && <div className={styles.controls}>

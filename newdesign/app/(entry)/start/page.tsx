@@ -18,7 +18,7 @@ export default async function StartPage() {
   return <main className={styles.choice}>
     <section className={styles.choicePanel} aria-labelledby="start-title">
       <div className={styles.choiceRobot} data-entry-robot="blue" aria-hidden="true" />
-      <Link href="/projects" className={styles.back}><ArrowLeft size={15} aria-hidden="true" /> 내 프로젝트</Link>
+      <Link href="/projects" className={styles.back}><ArrowLeft size={15} aria-hidden="true" /> 마이페이지</Link>
       <h1 id="start-title">어떻게 시작할까요?</h1>
       <div className={styles.choiceActions}>{choices}</div>
     </section>

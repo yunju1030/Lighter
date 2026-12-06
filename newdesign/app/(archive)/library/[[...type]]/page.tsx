@@ -9,6 +9,7 @@ import { LibraryIndex } from "../../../../components/archive/library-index";
 import { LibraryBackLink } from "../../../../components/archive/library-back-link";
 import { CheckoutDemo } from "../../../../components/archive/about-experience";
 import styles from "./dossier.module.css";
+import guide from "../../../../components/archive/guide.module.css";
 
 type RouteProps = { params: Promise<{ type?: string[] }>; searchParams: Promise<{ example?: string | string[] }> };
 const libraryTitle = "다크패턴 라이브러리";
@@ -118,12 +119,12 @@ export default async function LibraryPage({ params, searchParams }: RouteProps) 
     <article className={styles.dossier} aria-labelledby="case-title">
       <nav className={styles.back} aria-label="라이브러리 탐색"><LibraryBackLink routeId={pattern.routeId} categories={libraryFolders.map(f => f.slug)} fallback={"/library/" + folder.slug} /></nav>
       <header className={styles.recordHead}>
-        <div>
-          <p className={styles.category}>{folder.name}</p>
-          <h1 id="case-title" tabIndex={-1}>{pattern.name}</h1>
-          <p className={styles.definition}>{pattern.definition}</p>
+        <p className={styles.category}>{folder.name}</p>
+        <h1 id="case-title" tabIndex={-1}>{pattern.name}</h1>
+        <div className={styles.definition}>
+          <span className={guide.dock} data-flight-dock="detail" data-flight-look="right" aria-hidden="true" />
+          <p>{pattern.definition}</p>
         </div>
-        <span className={styles.dock} data-flight-dock="detail" aria-hidden="true" />
       </header>
       {showCheckout && <section className={styles.demo} aria-label="오후상점 결제 체험">
         <CheckoutDemo placement="detail" />

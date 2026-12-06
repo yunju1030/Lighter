@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Check, ChevronDown, ChevronRight, Download, FileCode2, FolderOpen, GitFork, Info, Layers2, PanelLeft, PanelRight, ScanSearch, Undo2, UserRound, UsersRound, Zap,
+  Check, ChevronDown, ChevronRight, CircleUserRound, Download, FileCode2, GitFork, Info, Layers2, PanelLeft, PanelRight, ScanSearch, Undo2, UserRound, UsersRound, Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { FigmaFindings, FigmaReviewPanel } from "./figma-review";
@@ -720,7 +720,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
           <div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div>
           <ChevronRight className="breadcrumb-arrow" size={15} />
           <span className="project-name">{project.name}</span>
-          <Link className="sample-link" href="/projects">내 프로젝트</Link>
+          <Link className="sample-link" href="/projects">마이페이지</Link>
           {team && <div className="journey-overview-team">
             <TeamProjectAccess member={team.member} code={team.code} />
           </div>}
@@ -775,7 +775,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
       if (event.key === "Escape" && mobile && drawer) dismissDrawer();
     }}>
       <header className="topbar">
-        {zipStudio ? <Link href="/projects" className="brand studio-home" aria-label="Lighter · 내 프로젝트">
+        {zipStudio ? <Link href="/projects" className="brand studio-home" aria-label="Lighter · 마이페이지">
           <span className="brand-mark"><Zap size={17} fill="currentColor" aria-hidden="true" /></span><strong>Lighter</strong>
         </Link> : <div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div>}
         <ChevronRight className="breadcrumb-arrow" size={15} aria-hidden="true" />
@@ -807,10 +807,10 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
           </div>}
           {zipStudio && <StudioInspectionStatus state={attempt?.state} limited={scopeLimitations.length > 0}
             warnings={studioWarnings} cautions={findings.length - studioWarnings} open={openInspectionResults} />}
-          <Link className={zipStudio ? "sample-link studio-import" : "sample-link"} aria-label="내 프로젝트"
+          <Link className={zipStudio ? "sample-link studio-import" : "sample-link"} aria-label="마이페이지"
             href="/projects">
-            {zipStudio && <FolderOpen size={15} aria-hidden="true" />}
-            <span>내 프로젝트</span>
+            {zipStudio && <CircleUserRound size={15} aria-hidden="true" />}
+            <span>마이페이지</span>
           </Link>
           <span className="tool-divider" />
           <button ref={navigationToggle} className="icon-button" type="button" onClick={() => togglePanel("navigation")}
