@@ -6,6 +6,7 @@
     "node": "^20.19.0 || ^22.13.0 || >=24"
   },
   "scripts": {
+    "postinstall": "npm --prefix .. ci --include=dev --no-audit --no-fund",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

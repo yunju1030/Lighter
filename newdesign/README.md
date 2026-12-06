@@ -159,7 +159,7 @@ Neon SQL Editor에서 `lib/server/team-editing-schema.sql`을 실행합니다. �
 팀원 커서는 댓글 SSE로 함께 전달합니다. 빈 캔버스에서는 캔버스 좌표를, 미리보기 안에서는 프레임 ID와 문서 좌표를 사용합니다. 프로젝트 멤버의 탭별 위치를 PostgreSQL에서 공유해 서로 다른 서버에 연결된 브라우저에서도 표시합니다. 마지막 갱신에서 5.5초가 지나면 해당 커서의 표시가 만료됩니다.
 ## 통합 워크스페이스 로컬 설정
 
-저장소 루트와 `newdesign/`에서 각각 `npm ci`를 실행한 뒤, `newdesign/`에서 `npm run dev -- --hostname 127.0.0.1 --port 3100`으로 실행합니다. 루트 앱은 기존 Figma API 및 검토 규칙을 제공하고, 로봇 앱이 사용자 화면을 제공합니다.
+`newdesign/`에서 `npm ci`를 실행하면 이 앱과 저장소 루트의 공통 코드에 필요한 패키지를 각각의 `package-lock.json`으로 설치합니다. 같은 폴더에서 `npm run dev -- --hostname 127.0.0.1 --port 3100`으로 실행합니다. 루트 앱은 기존 Figma API 및 검토 규칙을 제공하고, 로봇 앱이 사용자 화면을 제공합니다.
 
 격리된 로컬 PostgreSQL에 루트의 `migrations/001_account.sql`, `migrations/008_password_accounts.sql`과 `newdesign/lib/server/`의 `team-schema.sql`, `team-layout-schema.sql`, `team-comment-schema.sql`, `team-editing-schema.sql`, `figma-schema.sql`, `review-history-schema.sql`을 이 순서로 적용합니다. 기존 로컬 팀 DB에서는 갱신된 `team-schema.sql`을 다시 적용하면 하위 검토 작업을 저장할 수 있습니다. 개인 계정 동기화는 기존 계정 테이블과 `DATABASE_URL`, `AUTH_SECRET`을 사용합니다. 첫 동기화 요청에서 `personal-project-schema.sql`을 적용하며, 런타임 DB 역할의 테이블 생성 권한이 제한된 환경에서는 이 파일을 미리 적용합니다. 연결 정보와 인증 설정은 `newdesign/.env.example`을 참고해 로컬 환경 파일에 넣습니다.
 
