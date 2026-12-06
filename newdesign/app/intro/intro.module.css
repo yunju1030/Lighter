@@ -182,7 +182,7 @@
   transform: translate(-50%, -100%);
   margin: 0;
   color: #172943;
-  font-size: clamp(27px, 4.8vw, 50px);
+  font-size: clamp(min(27px, 7.8vw), 4.8vw, 50px);
   max-width: 92vw;
   overflow: hidden;
   text-overflow: ellipsis;
