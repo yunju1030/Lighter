@@ -113,7 +113,7 @@ export function EntryShell({ children, accountActions }: { children: ReactNode; 
         Lighter
       </FlightLink>
       {accountActions && <nav className={styles.accountNav} aria-label="계정">
-        <FlightLink href="/projects"><CircleUserRound size={17} aria-hidden="true" />마이페이지</FlightLink>
+        <FlightLink href="/projects"><CircleUserRound size={17} aria-hidden="true" />나의 저장소</FlightLink>
         {accountActions}
       </nav>}
     </header>}

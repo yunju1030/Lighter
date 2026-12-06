@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { lightRobotStudio, studioPixelRatio } from "../../lib/robot-studio";
 import { flightWindow, registerFlightSource } from "./flight-source";
 import { makePixelScreen } from "./pixel-screen";
-import { desktopAreas, type DesktopAction, type DesktopRoute } from "./desktop-screen";
+import { desktopAreas, desktopGlassMedia, type DesktopAction, type DesktopRoute } from "./desktop-apps";
 
 export type Point = { x: number; y: number };
 export type Phase = "loading" | "idle" | "looking" | "entering" | "scanning" | "ready" | "launching" | "fallback";
@@ -103,10 +103,10 @@ export function mountIntro(
   onAction: (action: DesktopAction) => void,
 ) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const desktopViewport = window.matchMedia("(min-width: 800px) and (hover: hover) and (pointer: fine)");
+  const desktopViewport = window.matchMedia(desktopGlassMedia);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   const paper = new THREE.Color(getComputedStyle(canvas).getPropertyValue("--intro-paper").trim());
-  renderer.setClearColor(paper);
+  renderer.setClearColor(paper, 0);
   const world = new THREE.Scene();
   const environment = lightRobotStudio(renderer, world);
 
@@ -182,10 +182,11 @@ export function mountIntro(
     const x = uv.x * 232;
     const y = uv.y * 174;
     return desktopAreas(route).find((area) =>
-      x >= area.x && x <= area.x + area.w && y >= area.y && y <= area.y + area.h)?.action ?? null;
+      !area.disabled && x >= area.x && x <= area.x + area.w && y >= area.y && y <= area.y + area.h)?.action ?? null;
   }
 
   function pointerMove(event: PointerEvent) {
+    keyboardAction = null;
     mouse = { x: event.clientX, y: event.clientY };
     wake();
   }
@@ -195,6 +196,7 @@ export function mountIntro(
     wake();
   }
   function pointerDown(event: PointerEvent) {
+    if (event.target instanceof Element && event.target.closest("button, a")) return;
     if (event.button === 0) fingerDown = desktopAction({ x: event.clientX, y: event.clientY });
   }
   function pointerUp(event: PointerEvent) {
@@ -236,6 +238,11 @@ export function mountIntro(
   const setPhase = (next: Phase) => {
     if (phase === next) return;
     phase = next;
+    if (next === "fallback") {
+      delete button.dataset.projected;
+      button.removeAttribute("style");
+      glass.style.visibility = "hidden";
+    }
     if (next !== "ready" && next !== "launching") route = null;
     onPhase(next);
   };
@@ -673,7 +680,7 @@ export function mountIntro(
       updateSignal(age, analog);
       const afterimage = analog ? Math.max(0, 1 - (now - afterimageAt) / 150) : 0;
       pixelScreen.draw(scan, ready, ready && launchAt === undefined && (hoverAction === "start" || button.matches(":focus-visible")),
-        desktop ? route : null, hoverAction ?? keyboardAction);
+        desktop ? route : null, keyboardAction ?? hoverAction);
       const opening = .19 * ease(launchTime, [.04, .55]) + .21 * ease(launchTime, [.72, 1.7]) +
         .60 * ease(launchTime, [1.72, 2.26]);
       transition.value.set(desktop && !route ? proximity : 0, opening, .15 * afterimage, vortexBias);
@@ -779,7 +786,7 @@ export function mountIntro(
         robotWake.value.z = 0;
       }
 
-      const greet = desktop && launchAt === undefined
+      const greet = launchAt === undefined
         ? (1 - ease(cue, [.02, .38])) * (reduced ? 1 : ease(age, [.30, .63]))
         : 0;
       greeting.style.visibility = greet > 0 ? "visible" : "hidden";
@@ -827,7 +834,9 @@ export function mountIntro(
       button.style.opacity = String(1 - ease(launchTime, [.04, .32]));
       canvas.style.opacity = String(1 - ease(launchTime, [2.12, 2.30]));
       if (desktop && ready && launchAt === undefined) {
-        hoverAction = mouse ? desktopAction(mouse) : null;
+        const target = mouse ? desktopAction(mouse) : null;
+        if (reduced && target !== hoverAction) wake();
+        hoverAction = target;
         const uv = mouse && !route ? hit?.(mouse) : undefined;
         const radius = uv ? Math.hypot((uv.x - .5) * 1.33, uv.y - .5) : 1;
         const near = reduced ? 0 : 1 - smoothstep(radius, .12, .37);
@@ -874,6 +883,7 @@ export function mountIntro(
           plate.width = canvas.width;
           plate.height = canvas.height;
           plate.getContext("2d")?.drawImage(canvas, 0, 0);
+          plate.style.backgroundImage = getComputedStyle(stage).backgroundImage;
           canvas.after(plate);
           return plate;
         },
@@ -900,10 +910,12 @@ export function mountIntro(
   return {
     setExplorer(next: DesktopRoute) {
       if (route === next) return;
+      if (route?.app !== next?.app) {
+        afterimageAt = performance.now();
+        keyboardAction = null;
+      }
       route = next;
       if (route !== null) proximity = 0;
-      afterimageAt = performance.now();
-      keyboardAction = null;
       wake();
     },
     focusDesktop(action: DesktopAction | null) {

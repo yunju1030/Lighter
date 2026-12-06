@@ -1,147 +1,141 @@
-import { caseFolders } from "./cases";
-
-export const libraryShortcut = "Library";
-
-export type DesktopRoute = "root" | { folder: number; file?: number } | null;
-export type DesktopAction = "start" | "open" | "close" | "back" | `folder:${number}` | `file:${number}`;
-
-export function nextRoute(route: DesktopRoute, action: DesktopAction): DesktopRoute {
-  if (action === "open") return "root";
-  if (action === "close") return null;
-  if (action === "back") return route && route !== "root" && route.file !== undefined
-    ? { folder: route.folder } : "root";
-  if (action.startsWith("folder:")) return { folder: Number(action.slice(7)) };
-  if (action.startsWith("file:") && route && route !== "root") {
-    return { folder: route.folder, file: Number(action.slice(5)) };
-  }
-  return route;
-}
-
-export function casePage(route: DesktopRoute) {
-  const folder = route && route !== "root" ? caseFolders[route.folder] : undefined;
-  const file = folder && route && route !== "root" && route.file !== undefined ? folder.cases[route.file] : undefined;
-  return { folder, file, path: [libraryShortcut, folder?.name, file?.title].filter(Boolean).join(" / ") };
-}
+import { cardFace, desktopAreas, desktopCopy, tracks, type DesktopAction, type DesktopRoute } from "./desktop-apps";
 
 type Surface = CanvasRenderingContext2D;
-type Area = { action: DesktopAction; x: number; y: number; w: number; h: number; label: string };
+const ink = "#19354b";
+const navy = "#163746";
+const mint = "#98f4df";
 
-export function desktopAreas(route: DesktopRoute): Area[] {
-  if (!route) return [
-    { action: "start", x: 62, y: 74, w: 108, h: 26, label: "프로젝트 시작" },
-    { action: "open", x: 15, y: 17, w: 40, h: 32, label: libraryShortcut },
-  ];
-  const { folder, file } = casePage(route);
-  const areas: Area[] = [{ action: "close", x: 195, y: 25, w: 13, h: 12, label: "창 닫기" }];
-  if (route !== "root") areas.push({ action: "back", x: 26, y: 42, w: 36, h: 11, label: "뒤로 가기" });
-  if (!folder) caseFolders.forEach((entry, index) => areas.push({
-    action: `folder:${index}`, x: 29 + (index % 2) * 89, y: 64 + Math.floor(index / 2) * 21,
-    w: 85, h: 16, label: entry.name,
-  }));
-  else if (!file) folder.cases.forEach((entry, index) => areas.push({
-    action: `file:${index}`, x: 29, y: 64 + index * 24, w: 174, h: 20, label: entry.title,
-  }));
-  return areas;
+function rect(c: Surface, x: number, y: number, w: number, h: number, fill: string) {
+  c.fillStyle = fill;
+  c.fillRect(x, y, w, h);
 }
 
-function box(ctx: Surface, x: number, y: number, w: number, h: number, color: string, border?: string) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, w, h);
-  if (border) {
-    ctx.strokeStyle = border;
-    ctx.lineWidth = .6;
-    ctx.strokeRect(x + .3, y + .3, w - .6, h - .6);
+function label(c: Surface, value: string, x: number, y: number, size = 7, color = ink, bold = false) {
+  c.font = `${bold ? 700 : 500} ${size}px "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`;
+  c.fillStyle = color;
+  c.fillText(value, x, y);
+}
+
+const sprites = {
+  star: ["...#...", "...#...", ".#####.", "..###..", "..###..", ".##.##."],
+  note: ["..####", "..#..#", "..#..#", "###.##", "##..##"],
+  pad: [".######.", "########", "##.#####", "#...##.#", "##.##.##", "###..###", "##....##"],
+  heart: [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."],
+  moon: ["..###.", ".###..", "###...", "###...", ".###.#", "..###."],
+  cards: ["#####..", "#...#..", "#.#####", "###...#", "..#.#.#", "..#...#", "..#####"],
+};
+
+function sprite(c: Surface, key: keyof typeof sprites, x: number, y: number, pixel: number, color: string) {
+  sprites[key].forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) if (row[i] === "#") rect(c, x + i * pixel, y + j * pixel, pixel, pixel, color);
+  });
+}
+
+function icon(c: Surface, action: DesktopAction, x: number, y: number) {
+  if (action === "music" || action === "arcade") {
+    const music = action === "music";
+    const edge = music ? "#845520" : "#275b62";
+    rect(c, x + 1, y, 8, 3, edge);
+    rect(c, x + 1, y + 2, 20, 13, edge);
+    rect(c, x + 2, y + 1, 6, 3, music ? "#f5c76a" : "#9cded2");
+    rect(c, x + 4, y + 3, 15, 8, "#fffcdf");
+    rect(c, x, y + 6, 22, 11, edge);
+    rect(c, x + 1, y + 7, 20, 9, music ? "#f7c75b" : "#77d3c6");
+    rect(c, x + 1, y + 7, 20, 1, music ? "#ffe69f" : "#c4fff2");
+    sprite(c, music ? "note" : "pad", x + 8, y + 8, .92, edge);
+  } else {
+    rect(c, x + 2, y, 16, 19, "#39456a");
+    rect(c, x + 3, y + 1, 14, 16, "#b9c5f5");
+    rect(c, x + 5, y + 3, 10, 9, "#38436a");
+    sprite(c, "star", x + 6.5, y + 4, 1, "#ffdb85");
+    rect(c, x + 5, y + 14, 7, 1, "#576698");
+    rect(c, x + 14, y + 13, 2, 2, "#6173a1");
   }
 }
 
-function text(ctx: Surface, value: string, x: number, y: number, size: number, color: string, bold = false, max?: number) {
-  ctx.font = `${bold ? 700 : 500} ${size}px "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`;
-  ctx.fillStyle = color;
-  if (max) {
-    let label = value;
-    while (label && ctx.measureText(label + (label !== value ? "…" : "")).width > max) label = label.slice(0, -1);
-    ctx.fillText(label + (label !== value ? "…" : ""), x, y);
-  } else ctx.fillText(value, x, y);
+function tape(c: Surface, color: string) {
+  rect(c, 36, 58, 61, 40, "#1d3642");
+  rect(c, 37, 59, 59, 38, color);
+  rect(c, 40, 62, 53, 23, "#fff5dc");
+  rect(c, 40, 63, 53, 2, color);
+  rect(c, 45, 72, 43, 8, "#30434b");
+  for (const x of [47, 78]) {
+    rect(c, x, 70, 8, 11, "#819299"); rect(c, x - 1, 72, 10, 7, "#c6d1cb");
+    rect(c, x + 2, 73, 4, 5, "#293a43");
+  }
+  rect(c, 47, 90, 39, 7, "#586a71");
+  rect(c, 52, 93, 4, 3, "#212f3c"); rect(c, 77, 93, 4, 3, "#212f3c");
 }
 
-function folderIcon(ctx: Surface, x: number, y: number, scale = 1) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  box(ctx, 1, 2, 8, 4, "#f6cb65", "#ba812d");
-  box(ctx, 1, 5, 19, 12, "#dfa84a", "#ae762d");
-  box(ctx, 4, 4, 14, 9, "#fffef4", "#e6d8b0");
-  box(ctx, 6, 6, 9, .6, "#a3b9c8");
-  box(ctx, 0, 8, 20, 10, "#ffcf65", "#ae762d");
-  box(ctx, 1, 9, 18, 1, "#ffe59d");
-  ctx.restore();
-}
-
-export function drawDesktop(ctx: Surface, route: DesktopRoute, hover: DesktopAction | null) {
-  ctx.save();
-  ctx.textBaseline = "middle";
+export function drawDesktop(c: Surface, route: DesktopRoute, hover: DesktopAction | null) {
+  c.save();
+  c.textBaseline = "middle";
   const areas = desktopAreas(route);
   if (!route) {
-    const icon = areas[1];
-    if (hover === "open") box(ctx, icon.x, icon.y, icon.w, icon.h, "#103b6d82", "#b6dbf5");
-    folderIcon(ctx, 25, 21);
-    ctx.shadowColor = "#061e39";
-    ctx.shadowBlur = 1.6;
-    ctx.textAlign = "center";
-    text(ctx, icon.label, icon.x + icon.w / 2, 45, 6.2, "#fff", true);
-  } else {
-    const { folder, file, path } = casePage(route);
-    ctx.shadowColor = "#07162a";
-    ctx.shadowBlur = 3;
-    ctx.shadowOffsetY = 1;
-    box(ctx, 22, 23, 188, 128, "#fffef8");
-    ctx.shadowBlur = ctx.shadowOffsetY = 0;
-    box(ctx, 22, 23, 188, 127, "#fffef8", "#3166a5");
-    const gradient = ctx.createLinearGradient(0, 23, 0, 39);
-    gradient.addColorStop(0, "#4f9be0");
-    gradient.addColorStop(.53, "#2064ac");
-    gradient.addColorStop(1, "#2d78c0");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(23, 24, 186, 15);
-    folderIcon(ctx, 27, 28, .42);
-    text(ctx, "Lighter 사례 탐색기", 38, 32, 7, "#fff", true);
-    box(ctx, 195, 25, 13, 12, hover === "close" ? "#e5825c" : "#bd513b", "#ffe9db");
-    text(ctx, "×", 198.5, 31.5, 8.5, "#fff", true);
-    box(ctx, 23, 39, 186, 17, "#f1f1e3", "#c8d1c4");
-    box(ctx, 26, 42, 36, 11, hover === "back" ? "#e0f3ee" : "#fafbf5", "#b0beaa");
-    text(ctx, "← 뒤로 가기", 28.2, 47.8, 5.8, route === "root" ? "#647770" : "#163b43", true);
-    box(ctx, 65, 42, 141, 11, "#fff", "#adbcc8");
-    text(ctx, "경로  " + path, 67, 48, 5.6, "#35506d", false, 136);
-    for (const area of areas.slice(route === "root" ? 1 : 2)) {
-      box(ctx, area.x, area.y, area.w, area.h, hover === area.action ? "#e1f0ff" : "#fcfdf9", "#b4c5d0");
-      if (!folder) folderIcon(ctx, area.x + 4, area.y + 3, .61);
-      else {
-        box(ctx, area.x + 5, area.y + 4, 8, 11, "#f0f7ff", "#6c88a5");
-        box(ctx, area.x + 6, area.y + 8, 5, .6, "#94b6cd");
-        box(ctx, area.x + 6, area.y + 11, 5, .6, "#94b6cd");
-      }
-      text(ctx, area.label, area.x + 20, area.y + area.h / 2, 6.6, "#142d4a", true, area.w - 23);
+    for (const a of areas.slice(1)) {
+      const cx = a.x + a.w / 2;
+      if (hover === a.action) rect(c, a.x, a.y, a.w, a.h, "#15385888");
+      icon(c, a.action, cx - 11, a.y + 1);
+      c.textAlign = "center";
+      c.shadowColor = "#132335"; c.shadowBlur = 2; c.shadowOffsetY = .7;
+      label(c, a.label, cx, a.y + 25, 6.8, "#fff", true);
+      c.shadowBlur = c.shadowOffsetY = 0;
     }
-    if (file) {
-      box(ctx, 29, 62, 27, 9, "#fff0be", "#cfb568");
-      text(ctx, "예시 데이터", 31, 67, 5.35, "#5b4513", true);
-      text(ctx, file.title, 29, 78, 7.45, "#152b45", true, 174);
-      function paragraph(label: string, value: string, y: number) {
-        text(ctx, label, 29, y, 6.2, "#205689", true);
-        let line = "";
-        ctx.font = '500 6.2px "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
-        for (const word of value.split(" ")) {
-          if (line && ctx.measureText(line + " " + word).width > 145) {
-            text(ctx, line, 57, y, 6.2, "#223750");
-            line = word;
-            y += 9.2;
-          } else line += (line ? " " : "") + word;
-        }
-        text(ctx, line, 57, y, 6.2, "#223750");
-        return y + 13;
-      }
-      paragraph("문제 지점", file.issue, paragraph("상황", file.situation, 92));
+    c.restore();
+    return;
+  }
+  const copy = desktopCopy(route);
+  rect(c, 26, 26, 182, 124, "#162d4260");
+  rect(c, 24, 23, 183, 125, "#27556b");
+  rect(c, 25, 24, 181, 123, "#edf4f2");
+  const bar = c.createLinearGradient(25, 0, 205, 0);
+  bar.addColorStop(0, "#18536d"); bar.addColorStop(1, "#337991");
+  c.fillStyle = bar; c.fillRect(25, 24, 181, 19);
+  sprite(c, route.app === "music" ? "note" : "pad", 32, 30, 1, mint);
+  label(c, copy.title, 45, 33.5, 8.3, "#fff", true);
+
+  if (route.app === "music") {
+    const track = tracks[route.song];
+    tape(c, track.color);
+    label(c, copy.heading, 104, 68, 10, ink, true);
+    label(c, copy.detail, 104, 83, 7.2);
+    label(c, copy.note, 104, 96, 6, "#446271");
+  } else if (route.app === "arcade") {
+    label(c, copy.heading, 35, 57, 8, ink, true);
+  } else {
+    const done = route.app === "stars" ? route.lights === 511 : route.matched === 63;
+    label(c, done ? copy.heading : route.app === "stars" ? "별을 모두 켜 보세요" : "같은 쌍을 찾아보세요", 33, 62, 7.8, ink, true);
+    for (const [i, line] of (route.app === "stars" ? ["누르면 상하좌우도", "함께 바뀌어요."] : ["카드를 두 장씩", "뒤집어 보세요."]).entries())
+      label(c, line, 33, 78 + 9 * i, 6.6);
+    label(c, "시도  " + copy.note, 33, 103, 6.8, "#276158", true);
+  }
+  for (const a of areas) {
+    const hot = hover === a.action && !a.disabled;
+    const cx = a.x + a.w / 2;
+    const cy = a.y + a.h / 2;
+    c.textAlign = "center";
+    if (a.action === "close") {
+      rect(c, a.x + 2, a.y + 2, a.w - 4, a.h - 4, hot ? "#a14337" : "#396477");
+      label(c, "×", cx, cy, 10, "#fff", true);
+    } else if (a.action.startsWith("tile:")) {
+      const i = Number(a.action.slice(5));
+      const face = route.app === "pairs" ? cardFace(route, i) : undefined;
+      const lit = route.app === "stars" ? Boolean(route.lights & (1 << i)) : Boolean(face);
+      rect(c, a.x, a.y, a.w, a.h, hot ? "#dd934b" : "#718c96");
+      rect(c, a.x + 1, a.y + 1, a.w - 2, a.h - 2, lit ? navy : hot ? "#c9e4dc" : "#dce9e7");
+      if (route.app === "stars" || face) sprite(c, face === "하트" ? "heart" : face === "달" ? "moon" : "star", cx - 5.25, cy - 4.5, 1.5, lit ? "#ffdc82" : "#8caeac");
+      else label(c, "?", cx, cy, 9, "#476b75", true);
+    } else if (route.app === "arcade") {
+      rect(c, a.x, a.y, a.w, a.h, hot ? "#398080" : "#94b0b5");
+      rect(c, a.x + 1, a.y + 1, a.w - 2, a.h - 2, hot ? "#d4eee8" : "#f9fbf2");
+      sprite(c, a.action === "stars" ? "star" : "cards", cx - 8, cy - 17, 2.5, a.action === "stars" ? "#967024" : "#456c8e");
+      label(c, a.label, cx, cy + 12, 7.6, ink, true);
+    } else {
+      const primary = a.action === "listen";
+      rect(c, a.x, a.y, a.w, a.h, primary ? navy : "#9db5b8");
+      rect(c, a.x + 1, a.y + 1, a.w - 2, a.h - 2, primary ? hot ? "#286875" : navy : hot ? "#d2eae3" : "#f8fbf5");
+      label(c, a.label, cx, cy, 6.8, primary ? "#f6fff7" : ink, true);
     }
   }
-  ctx.restore();
+  c.restore();
 }

@@ -11,7 +11,11 @@
   inset: 0;
   isolation: isolate;
   overflow: hidden;
-  background: var(--intro-paper);
+  background-color: var(--intro-paper);
+  background-image:
+    radial-gradient(ellipse at 28% 16%, #ffffffdd 0%, #ffffff00 58%),
+    radial-gradient(ellipse at 87% 37%, #bed5ed57 0%, #d3e6f200 53%),
+    linear-gradient(180deg, #eaf1f8 0%, #f7fafc 47%, #f4f8fb 66%, #e4edf4 100%);
 }
 
 .canvas {
@@ -78,32 +82,48 @@
 .start:hover { background: var(--intro-blue-hover); }
 .start:focus-visible { outline-color: #12467e; outline-offset: 3px; }
 
-.libraryFallback {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  position: absolute;
-  z-index: 1;
-  top: calc(50% - 72px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 8px 12px;
-  border: 1px solid #d3e3f0;
-  border-radius: 8px;
-  background: #e9f1fc;
-  color: #24497d;
-  text-decoration: none;
+/* Desktop actions are painted on the CRT glass. The same controls form a
+   compact, visible panel when the glass is too small or WebGL is unavailable. */
+.pocketToggle { display: none; }
+.desktopLayer { position: absolute; z-index: 2; }
+.desktopLayer:not([data-fallback="true"]) .apps { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.desktopLayer[data-fallback="true"] {
+  bottom: max(22px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
 }
-
-.libraryFallback svg { fill: #ffcf65; color: #83591f; }
-.libraryFallback[data-compact="true"] { top: auto; bottom: max(20px, env(safe-area-inset-bottom)); }
-
-@media (min-width: 800px) and (hover: hover) and (pointer: fine) {
-  .libraryFallback[data-compact="true"] { display: none; }
+.desktopLayer[data-fallback="true"] .pocketToggle { display: inline-flex; }
+.desktopLayer[data-fallback="true"]:not([data-expanded="true"]) .apps { display: none; }
+.pocketToggle, .desktopButtons button {
+  align-items: center; justify-content: center; gap: 7px; min-height: 40px;
+  color: #234b58; background: #f7fcfb; border: 1px solid #acbdc6;
+  border-radius: 7px; font: inherit; font-size: 13px; cursor: pointer;
 }
-
+.pocketToggle { padding: 0 14px; white-space: nowrap; }
+.desktopControls { color: #163746; }
+.desktopControls h2 { margin: 0; font-size: 18px; }
+.desktopControls p { margin: 8px 0 14px; font-size: 14px; line-height: 1.55; }
+.desktopButtons { display: flex; flex-wrap: wrap; gap: 5px; }
+.desktopButtons button { padding: 2px 9px; }
+.desktopButtons button:focus-visible, .pocketToggle:focus-visible { outline: 2px solid #246c86; outline-offset: 2px; }
+.desktopButtons button[aria-disabled="true"] { opacity: .65; cursor: default; }
+.desktopButtons[data-game="true"] { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.desktopButtons[data-game="true"] [data-action="close"],
+.desktopButtons[data-game="true"] [data-action="back"],
+.desktopButtons[data-game="true"] [data-action="again"] { grid-column: 1 / -1; }
+.desktopLayer[data-expanded="true"] .desktopControls {
+  width: min(310px, 85vw); padding: 16px; border: 1px solid #b4c9ce; border-radius: 12px;
+  box-shadow: 0 10px 38px #17364129; background: #f8fcfb;
+}
+.desktopLayer[data-expanded="true"] .apps {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  max-height: 70dvh; overflow: auto;
+}
 @media (max-width: 799px), (hover: none), (pointer: coarse) {
-  .desktopLibrary { display: none; }
+  .desktopLayer { bottom: max(22px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); }
+  .pocketToggle { display: inline-flex; }
+  .desktopLayer:not([data-expanded="true"]) .apps { display: none; }
+  .desktopLayer:not([data-fallback="true"])[data-expanded="true"] .apps {
+    width: auto; height: auto; clip-path: none;
+  }
 }
 
 .srOnly {
@@ -162,7 +182,10 @@
   transform: translate(-50%, -100%);
   margin: 0;
   color: #172943;
-  font-size: clamp(40.5px, 3.43vw, 55px);
+  font-size: clamp(27px, 4.8vw, 50px);
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 720;
   letter-spacing: -.05em;
   line-height: 1.15;
@@ -181,8 +204,9 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  background: var(--intro-paper);
+  animation: portal-paper 240ms 2010ms both ease-in;
 }
+@keyframes portal-paper { from { background-color: transparent; } to { background-color: var(--intro-paper); } }
 
 .handoff::after {
   position: absolute;
@@ -207,7 +231,7 @@
   .handoff::after { animation: none; }
 }
 
-.stage[data-archive-departing] :is(.greeting, .continue, .start, .glass, .libraryFallback) {
+.stage[data-archive-departing] :is(.greeting, .continue, .start, .glass, .desktopLayer) {
   animation: archive-depart 160ms 45ms ease-out forwards;
   pointer-events: none;
 }
@@ -224,3 +248,6 @@
   background: url("/projection/loader-robot.webp") center / 77% auto no-repeat;
 }
 :global(html[data-robot-destination]) .offlineRobot { visibility: hidden; }
+
+.runway[data-phase="fallback"] .canvas { visibility: hidden; }
+.runway[data-phase="fallback"] .greeting { visibility: visible !important; left: 50% !important; top: max(66px, calc(50% - 202px)) !important; opacity: 1 !important; }

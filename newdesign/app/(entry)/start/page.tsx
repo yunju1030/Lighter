@@ -18,7 +18,7 @@ export default async function StartPage() {
   return <main className={styles.choice} data-flight-content="start">
     <section className={styles.choicePanel} aria-labelledby="start-title">
       <div className={styles.choiceRobot} data-flight-dock="start" data-flight-look="right" aria-hidden="true" />
-      <FlightLink href="/projects" prefetch className={styles.back}><ArrowLeft size={15} aria-hidden="true" /> 마이페이지</FlightLink>
+      <FlightLink href="/projects" prefetch className={styles.back}><ArrowLeft size={15} aria-hidden="true" /> 나의 저장소</FlightLink>
       <h1 id="start-title">어떻게 시작할까요?</h1>
       <div className={styles.choiceActions}>{choices}</div>
     </section>

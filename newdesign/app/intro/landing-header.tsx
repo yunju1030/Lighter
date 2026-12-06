@@ -15,9 +15,9 @@ export function LandingHeader({ current = "home", accountActions }: { current?: 
       : <FlightLink className={styles.brand} href="/" aria-label="Lighter 홈">{logo}</FlightLink>}
     <nav className={styles.nav} aria-label="서비스 탐색">
       <FlightLink href="/about" aria-current={current === "about" ? "page" : undefined} prefetch>서비스 소개</FlightLink>
+      <FlightLink href="/projects" aria-current={current === "projects" ? "page" : undefined} prefetch>나의 저장소</FlightLink>
       <FlightLink href="/library" aria-current={current === "library" ? "page" : undefined} prefetch><span className={styles.libraryPrefix}>다크패턴 </span>라이브러리</FlightLink>
     </nav>
-    <FlightLink className={styles.projects} href="/projects" aria-current={current === "projects" ? "page" : undefined}>마이페이지</FlightLink>
     {accountActions && <nav className={styles.account} aria-label="계정">{accountActions}</nav>}
   </header>;
 }

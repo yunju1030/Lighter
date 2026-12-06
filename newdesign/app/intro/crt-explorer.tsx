@@ -1,37 +1,44 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { casePage, desktopAreas, type DesktopAction, type DesktopRoute } from "./desktop-screen";
+import { desktopAreas, desktopCopy, type DesktopAction, type DesktopRoute } from "./desktop-apps";
+import styles from "./intro.module.css";
 
 export function CrtExplorer({ route, onAction, onFocusItem }: {
   route: DesktopRoute;
   onAction: (action: DesktopAction) => void;
   onFocusItem: (action: DesktopAction | null) => void;
 }) {
-  const previous = useRef(false);
-  const shortcut = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const { file, path } = casePage(route);
+  const previous = useRef<string | undefined>(undefined);
+  const opener = useRef<DesktopAction>("music");
+  const app = route?.app;
   useLayoutEffect(() => {
-    if (route) title.current?.focus({ preventScroll: true });
-    else if (previous.current) shortcut.current?.focus({ preventScroll: true });
-    previous.current = route !== null;
-  }, [route]);
+    if (app) {
+      if (!previous.current) opener.current = app;
+      title.current?.focus({ preventScroll: true });
+    } else if (previous.current) {
+      root.current?.querySelector<HTMLButtonElement>(`[data-action="${opener.current}"]`)?.focus({ preventScroll: true });
+    }
+    previous.current = app;
+  }, [app]);
 
-  return <div role={route ? "dialog" : undefined} aria-label={route ? "Lighter 사례 탐색기" : undefined}
-    onKeyDown={(event) => { if (route && event.key === "Escape") onAction("close"); }}>
+  const copy = desktopCopy(route);
+  return <div ref={root} className={styles.desktopControls} role={route ? "dialog" : "group"} aria-label={copy.title}
+    onKeyDown={(event) => {
+      if (route && event.key === "Escape") { event.preventDefault(); onAction("close"); }
+    }}>
     {route && <>
-      <h2 tabIndex={-1} ref={title}>Lighter 사례 탐색기</h2>
-      <p>경로 {path}</p>
-      {file && <>
-        <p>예시 데이터</p><h3>{file.title}</h3>
-        <dl><dt>상황</dt><dd>{file.situation}</dd><dt>문제 지점</dt><dd>{file.issue}</dd></dl>
-      </>}
-      {route === "root" && <button type="button" disabled>뒤로 가기</button>}
+      <h2 tabIndex={-1} ref={title}>{copy.title}</h2>
+      <p aria-live="polite">{copy.heading} {copy.detail} {copy.note}</p>
     </>}
-    {desktopAreas(route).filter(({ action }) => action !== "start").map(({ action, label }) =>
-      <button type="button" key={action} ref={action === "open" ? shortcut : undefined} onFocus={() => onFocusItem(action)} onBlur={() => onFocusItem(null)} onClick={() => onAction(action)}>
-        {label}
-      </button>)}
+    <div className={styles.desktopButtons} data-game={app === "stars" || app === "pairs"}>
+      {desktopAreas(route).filter(({ action }) => action !== "start").map(({ action, label, disabled }) =>
+        <button type="button" key={action} data-action={action} aria-disabled={disabled || undefined}
+          onFocus={() => onFocusItem(action)} onBlur={() => onFocusItem(null)} onClick={() => { if (!disabled) onAction(action); }}>
+          {label}
+        </button>)}
+    </div>
   </div>;
 }

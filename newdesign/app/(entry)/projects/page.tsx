@@ -9,7 +9,7 @@ import guide from "../../../components/archive/guide.module.css";
 import styles from "../../../components/project-repository.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "마이페이지 · Lighter" };
+export const metadata: Metadata = { title: "나의 저장소 · Lighter" };
 
 export default async function ProjectsPage() {
   const account = await signedInAccountId();
@@ -18,7 +18,7 @@ export default async function ProjectsPage() {
       <div className={styles.introduction}>
         <span className={guide.dock} data-flight-dock="projects" data-flight-look="right" aria-hidden="true" />
         <div>
-          <h1>마이페이지</h1>
+          <h1>나의 저장소</h1>
           <p>작업을 이어서 열거나 새 프로젝트를 시작하세요.</p>
         </div>
       </div>

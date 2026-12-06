@@ -34,13 +34,13 @@ export function Welcome({ next, accountId }: { next: string; accountId: string }
   return <section className={styles.card} aria-labelledby="welcome-heading">
     <div className={styles.greeting} aria-hidden="true"><i /><i /><i /><i /></div>
     <h1 id="welcome-heading" ref={heading} tabIndex={-1}>가입을 축하해요!</h1>
-    <p>이제 마이페이지에서 프로젝트를 열고<br />지난 검토를 이어갈 수 있어요.</p>
+    <p>이제 나의 저장소에서 프로젝트를 열고<br />지난 검토를 이어갈 수 있어요.</p>
     <div className={styles.actions}>
       {hasDestination && <Link href={next} replace prefetch={false} className={styles.primary}>
         계속하기 <ArrowRight size={16} aria-hidden="true" />
       </Link>}
       <Link href="/projects" replace prefetch={false} className={hasDestination ? styles.secondary : styles.primary}>
-        마이페이지로 가기 {!hasDestination && <ArrowRight size={16} aria-hidden="true" />}
+        나의 저장소로 가기 {!hasDestination && <ArrowRight size={16} aria-hidden="true" />}
       </Link>
     </div>
   </section>;

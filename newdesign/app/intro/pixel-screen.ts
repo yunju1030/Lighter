@@ -1,6 +1,7 @@
 import { CanvasTexture, LinearFilter, NearestFilter, SRGBColorSpace } from "three";
 
-import { drawDesktop, type DesktopAction, type DesktopRoute } from "./desktop-screen";
+import { drawDesktop } from "./desktop-screen";
+import type { DesktopAction, DesktopRoute } from "./desktop-apps";
 
 const width = 232;
 const ink = "#e5f8ff";
@@ -108,14 +109,14 @@ export function makePixelScreen(tall = false, onWallpaperLoaded?: () => void) {
     draw(scan: number, ready: boolean, focused: boolean, route: DesktopRoute = null, hover: DesktopAction | null = null) {
       if (wallpaper && !wallpaper.src) wallpaper.src = "/intro/bliss.webp";
       const line = Math.ceil(scan * height);
-      const signature = [line, ready, focused, JSON.stringify(route), hover].join();
-      if (signature === previous) return;
+      const signature = [line, ready, focused, hover].join();
+      if (signature === previous && previousRoute === route) return;
       previous = signature;
-      if (tall && previousRoute !== route) {
+      if (tall && previousRoute?.app !== route?.app) {
         ghostCanvas.getContext("2d")!.drawImage(canvas, 0, 0);
         ghost.needsUpdate = true;
-        previousRoute = route;
       }
+      previousRoute = route;
 
       rect("#071222", 0, 0, width, height);
       if (line) {

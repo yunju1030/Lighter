@@ -747,7 +747,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
           <div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div>
           <ChevronRight className="breadcrumb-arrow" size={15} />
           <span className="project-name">{project.name}</span>
-          <Link className="sample-link" href="/projects">마이페이지</Link>
+          <Link className="sample-link" href="/projects">나의 저장소</Link>
           {team && <div className="journey-overview-team">
             <TeamProjectAccess member={team.member} code={team.code} />
           </div>}
@@ -811,7 +811,7 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
       if (event.key === "Escape" && mobile && drawer) dismissDrawer();
     }}>
       <header className="topbar">
-        {zipStudio ? <Link href="/projects" className="brand studio-home" aria-label="Lighter · 마이페이지">
+        {zipStudio ? <Link href="/projects" className="brand studio-home" aria-label="Lighter · 나의 저장소">
           <span className="brand-mark"><Zap size={17} fill="currentColor" aria-hidden="true" /></span><strong>Lighter</strong>
         </Link> : <div className="brand"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>Lighter</strong></div>}
         <ChevronRight className="breadcrumb-arrow" size={15} aria-hidden="true" />
@@ -843,10 +843,10 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
           </div>}
           {zipStudio && <StudioInspectionStatus state={attempt?.state} limited={projectLimitations.length > 0}
             warnings={studioWarnings} cautions={projectFindings.length - studioWarnings} open={openInspectionResults} />}
-          <Link className={zipStudio ? "sample-link studio-import" : "sample-link"} aria-label="마이페이지"
+          <Link className={zipStudio ? "sample-link studio-import" : "sample-link"} aria-label="나의 저장소"
             href="/projects">
             {zipStudio && <CircleUserRound size={15} aria-hidden="true" />}
-            <span>마이페이지</span>
+            <span>나의 저장소</span>
           </Link>
           <span className="tool-divider" />
           <button ref={navigationToggle} className="icon-button" type="button" onClick={() => togglePanel("navigation")}

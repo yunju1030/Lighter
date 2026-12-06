@@ -40,7 +40,7 @@
   gap: clamp(16px, 1.7vw, 25px);
 }
 
-.nav a, .projects {
+.nav a {
   display: inline-block;
   min-height: 44px;
   align-content: center;
@@ -50,9 +50,6 @@
   font-weight: 560;
   letter-spacing: -.025em;
   line-height: 1.4;
-}
-
-.nav a {
   position: relative;
   color: #485b71;
   transition: color 150ms ease;
@@ -69,19 +66,8 @@
   transform-origin: center;
   transition: transform 210ms cubic-bezier(.22,.68,.27,1);
 }
-.nav a[aria-current="page"]::after { transform: scaleX(1); }
+.nav a:hover::after, .nav a:focus-visible::after, .nav a[aria-current="page"]::after { transform: scaleX(1); }
 
-.projects {
-  margin-left: auto;
-  padding-inline: 16px;
-  background: #e9f1fc;
-  color: #24497d;
-  border-radius: 10px;
-  font-weight: 650;
-  transition: background-color 150ms ease;
-}
-
-.projects:hover { background: #dae8fa; }
 .header a:focus-visible { outline: 2px solid #15477f; outline-offset: 3px; }
 
 @media (max-width: 600px) {
@@ -91,8 +77,7 @@
   }
   .brand { gap: 6px; font-size: 18px; }
   .nav { gap: 14px; }
-  .nav a, .projects { font-size: 13px; }
-  .projects { padding-inline: 10px; }
+  .nav a { font-size: 13px; }
 }
 
 @media (max-width: 450px) {
@@ -111,11 +96,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav a, .nav a::after, .projects { transition: none; }
+  .nav a, .nav a::after { transition: none; }
 }
 
-.projects[aria-current="page"] { background: #dce9f6; color: #193d64; }
-.account { display: flex; align-items: center; gap: 12px; color: #415c6d; font-size: 13px; pointer-events: auto; }
+.account { margin-left: auto; display: flex; align-items: center; gap: 12px; color: #415c6d; font-size: 13px; pointer-events: auto; }
 .account button { min-height: 36px; padding: 0 6px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .account button:hover { color: #193d64; text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 740px) {

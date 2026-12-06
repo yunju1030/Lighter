@@ -470,7 +470,7 @@ export function OpenProject({ id, account, resume }: { id: string; account?: str
   }
   if (reason) return <main className={styles.surface}><div className={styles.mode}><div className={styles.modeContent}>
     <h1>프로젝트를 열 수 없어요</h1><p role="alert">{reason}</p>
-    <Link className={styles.back} href="/projects">마이페이지</Link>
+    <Link className={styles.back} href="/projects">나의 저장소</Link>
   </div></div></main>;
   if (!record) return <ProjectWait message="저장된 프로젝트를 여는 중이에요" />;
   return <Workspace key={record.project.id} record={record} account={account} resume={resume} />;
