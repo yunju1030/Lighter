@@ -151,7 +151,8 @@ export async function proposeFindingRevision(record: SavedProject, finding: Pers
   let edits: ReviewEdit[];
   if (finding.audit?.ruleIds.includes("static:3") || finding.id.startsWith(screen.id + ":option-")) {
     const match = inspectPage(html).findings.find((item) => item.typeId === "3" && item.severity === "red" &&
-      finding.id === screen.id + ":" + item.id && finding.fact.includes(item.label));
+      finding.id === screen.id + ":" + item.id && (finding.fact.includes(item.label) ||
+        evidence.some((entry) => entry.file === file.path && entry.line === item.line && entry.text === item.label)));
     const control = match && nodes.find((el) => el.sourceCodeLocation?.startOffset === match.offset);
     if (!match?.patch || !control) return insufficient("현재 작업본에서 같은 유료 옵션의 기본 체크를 확인할 수 없습니다. 이미 해제됐거나 소스가 바뀌었는지 확인해 주세요.");
     regionLine = match.line;

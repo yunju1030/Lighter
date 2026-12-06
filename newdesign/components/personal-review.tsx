@@ -6,6 +6,8 @@ import { ArrowRight, ChevronRight, FileCode2, GitFork, Layers, PanelLeft, Rotate
 import styles from "./review-rails.module.css";
 import { buildInspectionInput } from "../lib/inspection-input";
 import { adjudicatePersonalFlow, inspectCancellationControls, inspectJourneyConditions, inspectPersonalPages, type PersonalFinding, type PersonalImportReview, type PersonalResult } from "../lib/personal-inspection";
+import { inspectionPages } from "../lib/personal-import-review";
+import { personalCriteriaVersion } from "../lib/personal-criteria";
 import { buildPersonalFlowContext } from "../lib/personal-flow-context";
 import { updateProjectRecord } from "../lib/project-storage";
 import type { SavedProject } from "../lib/import-project";
@@ -75,8 +77,6 @@ export function usePersonalInspection(record: SavedProject, index: number | null
   const [entries, setEntries] = useState<Record<string, Attempt>>({});
   const pending = useRef(new Set<string>());
   const memory = useRef(new Map<string, PersonalResult>());
-  const current = useRef(record);
-  current.current = record;
   const identity = index === null ? "" : JSON.stringify([record.project.id, index,
     record.project.files.map(({ originalVersionId, workingVersionId }) => [originalVersionId, workingVersionId]),
     record.analysis?.journeys[index]]);
@@ -86,16 +86,12 @@ export function usePersonalInspection(record: SavedProject, index: number | null
   async function run() {
     if (index === null || pending.current.has(identity)) return;
     pending.current.add(identity);
-    const snapshot = current.current;
-    let findings: PersonalFinding[] = [];
-    const previous = entries[identity];
-    if (previous?.state !== "done") update({ state: "running", findings });
+    const snapshot = record;
     try {
       const [{ findings: rules, hashes }, input, configuration] = await Promise.all([
         inspectPersonalPages(snapshot, index), buildInspectionInput(snapshot, { index }, true),
         fetch("/api/inspection/personal", { cache: "no-store", signal: AbortSignal.timeout(8000) }),
       ]);
-      findings = rules;
       if (!input || !configuration.ok) throw new Error("SQLite 검사 근거 또는 흐름을 열지 못했습니다.");
       const { version } = await configuration.json();
       const key = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",
@@ -107,28 +103,22 @@ export function usePersonalInspection(record: SavedProject, index: number | null
       }
       const context = snapshot.analysis && buildPersonalFlowContext(snapshot.analysis.graph, input.journey, snapshot.analysis.status);
       const cancellation = await inspectCancellationControls(snapshot, input.journey, hashes, context);
-      findings = [...findings, ...inspectJourneyConditions(input.journey, hashes), ...cancellation.findings];
-      update({ state: "running", findings });
+      const signals = [...rules, ...inspectJourneyConditions(input.journey, hashes), ...cancellation.findings];
+      const { pages, excerptLimits } = inspectionPages(input, new Map(hashes.map(({ file, source }) => [file, source])), signals);
       const response = await fetch("/api/inspection/personal", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input, signals: findings, context }), signal: AbortSignal.timeout(62_000) });
+        body: JSON.stringify({ input, signals, pages, context }), signal: AbortSignal.timeout(62_000) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "흐름 검사에 실패했습니다.");
-      const decision = adjudicatePersonalFlow(payload.result, input.journey, hashes, findings, payload.caseIds ?? [], context);
-      findings = findings.map((finding) => {
-        const addition = decision.findings.find(({ id }) => id === finding.id)?.audit;
-        return finding.audit && addition ? { ...finding, audit: { ...finding.audit, ...addition,
-          evidence: [...finding.audit.evidence, ...addition.evidence], contributions: ["static", "ai"],
-          ruleIds: [...new Set([...finding.audit.ruleIds, ...addition.ruleIds])] } } : finding;
-      });
-      const followUp = [...new Set([...decision.followUp, ...cancellation.unresolved])];
-      const result = { version: payload.version, key, findings, followUp };
+      const decision = adjudicatePersonalFlow(payload.result, input.journey, hashes, signals, payload.caseIds ?? [], context, input.sources);
+      const followUp = [...new Set([...decision.followUp, ...cancellation.unresolved, ...excerptLimits])];
+      const result = { version: payload.version, key, findings: decision.findings, followUp };
       memory.current.set(identity, result);
       void updateProjectRecord(snapshot.project.id, (saved) => ({
         ...saved, personalInspections: { ...saved.personalInspections, [index]: result },
       }), account).catch(() => {});
-      update({ state: "done", findings, followUp });
+      update({ state: "done", findings: result.findings, followUp });
     } catch (error) {
-      update({ state: "failed", findings, error: error instanceof Error ? error.message : "흐름 검사에 실패했습니다." });
+      update({ state: "failed", findings: [], error: error instanceof Error ? error.message : "흐름 검사에 실패했습니다." });
     } finally { pending.current.delete(identity); }
   }
 
@@ -138,8 +128,14 @@ export function usePersonalInspection(record: SavedProject, index: number | null
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity, auto]);
   const saved = index === null ? undefined : record.personalInspections?.[index];
-  return { attempt: entries[identity] ?? (saved && !saved.error
-    ? { state: "done" as const, findings: saved.findings, followUp: saved.followUp } : undefined), retry: run };
+  const initial: Attempt | undefined = saved?.version?.startsWith(personalCriteriaVersion + ":") && !saved.error
+    ? { state: "done", findings: saved.findings, followUp: saved.followUp }
+    : auto && identity ? { state: "running", findings: [] } : undefined;
+  return { attempt: entries[identity] ?? initial, retry: () => {
+    if (index === null || pending.current.has(identity)) return;
+    update({ state: "running", findings: [] });
+    void run();
+  } };
 }
 
 function FindingEvidence({ item }: { item: PersonalFinding }) {

@@ -12,6 +12,7 @@ export type InspectionObservation = {
     missing: string[];
     caseIds?: string[];
     verdict?: "matched" | "unconfirmed" | "excluded";
+    severity?: "red" | "yellow";
     rationale?: string;
     exception: "unconfirmed" | "not-assessed";
   }[];

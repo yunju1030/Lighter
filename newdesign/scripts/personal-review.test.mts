@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
+import { registerHooks, stripTypeScriptTypes } from "node:module";
 import test from "node:test";
+import type { InspectionObservation } from "../lib/inspection-result.ts";
 import { BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js";
 import { cancellationFixture, fixtures, legacyFixtureResults } from "./personal-review-fixtures.mts";
 
 registerHooks({
   resolve(specifier, context, next) {
+    if (specifier === "server-only") return next(specifier, { ...context, conditions: [...context.conditions, "react-server"] });
     if (specifier.startsWith(".") && context.parentURL) {
       const candidate = new URL(specifier + ".ts", context.parentURL);
       if (existsSync(candidate)) return next(candidate.href, context);
@@ -14,6 +16,9 @@ registerHooks({
     return next(specifier, context);
   },
   load(url, context, next) {
+    if (url.endsWith(".ts") && url.includes("/lib/server/")) return {
+      format: "module", source: stripTypeScriptTypes(readFileSync(new URL(url), "utf8"), { mode: "transform" }), shortCircuit: true,
+    };
     if (url.endsWith(".json") && url.startsWith("file:")) return {
       format: "module", source: "export default " + readFileSync(new URL(url), "utf8"), shortCircuit: true,
     };
@@ -26,6 +31,7 @@ const { rankCases } = await import("../lib/case-ranking.ts");
 const { analyzeProject } = await import("../lib/analyze-project.ts");
 const { buildInspectionInput } = await import("../lib/inspection-input.ts");
 const { inspectImportScopes } = await import("../lib/personal-import-review.ts");
+const { inspectionPageLines } = await import("../lib/inspection-page-lines.ts");
 const { proposeFindingRevision } = await import("../lib/finding-revision.ts");
 const { previewReviewRevision, stageReviewRevision, restoreAppliedEdit } = await import("../lib/project-edits.ts");
 const { buildPersonalFlowContext, cancellationChecks, citesDirectCancellationOnly, flowBehavior } = await import("../lib/personal-flow-context.ts");
@@ -52,6 +58,13 @@ test("paid-option revision changes the working checkout defaults, then restores 
   const { revision } = answer;
   assert.match(revision.itemId, /^review:[0-9a-f]{64}$/);
   assert.equal(revision.edits.length, 4);
+  const paraphrased = { ...finding, fact: "첫 주문부터 부가 포장 비용이 합계에 더해져 있습니다." };
+  const approved = await proposeFindingRevision(saved, paraphrased, signal);
+  assert.equal(approved.kind, "revision");
+  if (approved.kind === "revision") assert.deepEqual(approved.revision.edits, revision.edits);
+  const unrelated = { ...paraphrased, audit: { ...finding.audit!,
+    evidence: finding.audit!.evidence.map((cite) => ({ ...cite, text: "다른 유료 상품" })) } };
+  assert.equal((await proposeFindingRevision(saved, unrelated, signal)).kind, "insufficient");
   const target = saved.project.files.find((f) => f.path === finding.file)!;
   const original = saved.project.versions.find((v) => v.id === target.originalVersionId)!;
   const preview = await previewReviewRevision(saved, revision);
@@ -232,8 +245,7 @@ test("identical cancellation UI exposes different JS destinations and an alterna
         exception: "not-assessed", verdict, rationale: "해지 절차의 부담을 확인합니다." }],
     }] }, bypass.journey, [], [], [], bypass.context);
     assert.equal(decision.findings.length, 0);
-    assert.equal(decision.decisions[0].disposition, "follow-up");
-    assert.match(decision.decisions[0].reason, /불일치는 확인.*다른 선택지/);
+    assert.equal(decision.decisions[0].disposition, verdict === "excluded" ? "excluded" : "follow-up");
   }
   const unresolved = structuredClone(diverted.context);
   const step = unresolved.steps.find(({ file }) => file === "cancel.html")!;
@@ -265,37 +277,178 @@ test("ZIP fixtures preserve paired outcomes and separate unverified conditions",
   console.log("baseline HTML", legacyFixtureResults(), "new candidates", outcomes);
 });
 
-test("AI uncertainty is not a finding and grounded overlap keeps the static verdict", async () => {
-  const saved = await record({ "index.html": fixtures.checked });
+function officialRule(number: number, name: string, rationale: string): InspectionObservation["rules"][number] {
+  const ruleId = `official:${number}`;
+  return {
+    ruleId, title: name, displayClass: "오도형", rationale,
+    sources: [{ id: ruleId, type: "project_criteria", title: "LIGHTER 다크패턴 판정기준표", url: "", locator: String(number) }],
+    checked: [{ id: ruleId + ":required", type: "applicability", criterion: name }],
+    missing: [], caseIds: [], exception: "not-assessed", verdict: "matched",
+  };
+}
+
+test("the shared ZIP inspector uses the agent verdict on a concrete static candidate, including after resume", async () => {
+  const paidOption = '<label><input type="checkbox" checked>선물 포장 추가 + 2,500원</label>';
+  const saved = await record({ "index.html": "<main><h1>Checkout 결제</h1><form>\n" + paidOption + "\n<button>결제</button></form></main>" });
+  assert.equal((await inspectPersonalPages(saved, null)).findings.length, 1);
+  for (const verdict of ["matched", "excluded", "unconfirmed", "omitted", "conflicting"] as const) {
+    const checkpoint = { completed: new Map(), limitations: new Map() };
+    const service: Parameters<typeof inspectImportScopes>[2] = {
+      version: async () => "fixture",
+      inspect: async ({ signals, pages }) => {
+        assert.equal(signals.length, 1, "the code rule supplies the same candidate for every verdict");
+        const [candidate] = signals;
+        const rule = officialRule(3, candidate.title, "독립 유료 상품이 첫 주문 화면에서 기본 선택되어 있습니다.");
+        const example = examples.find(entry => entry.typeId === "2.1")!;
+        rule.caseIds = [example.id];
+        if (verdict === "excluded") rule.rationale = "저장된 선택을 복원하는 상태이므로 초기 사전선택에서 제외합니다.";
+        if (verdict === "unconfirmed") rule.missing = ["초기값과 이용자의 이전 선택을 구분할 정보가 필요합니다."];
+        const { file, lines } = pages[0];
+        const evidence = lines.find(({ text }) => text.includes("checkbox"))!;
+        const observation = { fact: "이용자가 선택하기 전부터 선물 포장 요금이 활성화되어 있습니다.",
+          code: [{ id: "page:1", connectionId: "page:1", file, ...evidence }],
+          rules: [{ ...rule, verdict: verdict === "conflicting" ? "matched" : verdict, severity: "red" }] };
+        const observations = verdict === "omitted" ? [] : [observation];
+        if (verdict === "conflicting") observations.push({ ...observation, rules: [{
+          ...rule, verdict: "excluded", severity: "red", rationale: "이 위치에 표시된 값은 이용자가 직전에 선택한 상태입니다.",
+        }] });
+        return Response.json({ caseIds: [example.id], result: { status: "complete", coverage: "complete",
+          missing: [], observations } });
+      },
+    };
+    const first = await inspectImportScopes(saved, checkpoint, service).next();
+    assert(first.done);
+    const review = first.value;
+    if (verdict === "matched") {
+      assert.equal(review.findings.length, 1);
+      const [finding] = review.findings;
+      assert.equal(finding.audit?.typeId, "2.1");
+      assert.equal(finding.severity, "red");
+      assert.deepEqual(new Set(finding.audit?.contributions), new Set(["static", "ai"]));
+      assert.equal(finding.audit?.citedCaseIds.length, 1);
+      assert.equal((await proposeFindingRevision(saved, finding, new AbortController().signal)).kind, "revision");
+    } else {
+      assert.equal(review.findings.length, 0, verdict);
+      if (verdict === "excluded") assert(review.excluded?.length);
+      else assert(review.limitations?.length, verdict + " must remain distinguishable from cleared");
+    }
+    const resumed = await inspectImportScopes(saved, checkpoint, {
+      ...service, inspect: async () => { throw Error("A completed scope must be reused"); },
+    }).next();
+    assert(resumed.done);
+    assert.deepEqual(resumed.value.findings, review.findings);
+  }
+});
+
+test("a cited AI-only violation becomes a marker; invented and ambiguous targets stay unmarked", async () => {
+  const ad = '<a data-paid="true" href="sponsor.html">편집자의 신제품 추천</a>';
+  const saved = await record({ "index.html": "<main>\n" + ad + "\n</main>" });
   const local = await inspectPersonalPages(saved, null);
-  const [prior] = local.findings;
-  const evidence = prior.audit!.evidence[0];
-  const journey = { index: 0, name: "가입 흐름", steps: [{ file: "index.html", screen: prior.screen!, label: "결제" }], transitions: [], branches: [] };
-  const code = [{ ...evidence, id: "page:1", connectionId: "page:1" }];
-  const rule = { ruleId: "official:3", title: prior.title, displayClass: "오도형", sources: [], checked: [],
-    missing: ["실제 결제 금액을 확인해 주세요."], exception: "not-assessed" as const, caseIds: ["case-1"] };
-  const response = { status: "insufficient" as const, missing: [] };
-  const unknown = adjudicatePersonalFlow({ ...response, observations: [{ fact: "유료 기능 확인", code, rules: [rule] }] },
-    journey, local.hashes, local.findings, ["case-1"]);
-  assert.equal(unknown.findings.length, 0);
-  assert.equal(unknown.followUp.length, 1);
-  const normal = adjudicatePersonalFlow({ ...response, observations: [{ fact: "해지 버튼이 명확히 표시됩니다.", code,
-    rules: [{ ...rule, verdict: "excluded", rationale: "버튼이 명확하게 표시됩니다." }] }] },
-  journey, local.hashes, local.findings, []);
-  assert.equal(normal.findings.length, 0);
-  assert.equal(normal.excluded.length, 1);
-  const contradictory = adjudicatePersonalFlow({ ...response, observations: [{
-    fact: "구독 해지 링크가 명확히 표시되어 사용자가 쉽게 찾을 수 있습니다.", code,
-    rules: [{ ...rule, ruleId: "cancel_discoverability", checked: [{ id: "visibility", type: "applicability", criterion: "해지 경로" }],
-      missing: [], verdict: "matched", rationale: "구독 해지 링크가 명확히 표시됩니다." }],
-  }] }, journey, local.hashes, [], []);
-  assert.equal(contradictory.findings.length, 0);
-  assert.equal(contradictory.excluded.length, 1);
-  const merge = adjudicatePersonalFlow({ ...response, observations: [{ fact: prior.fact, code, rules: [rule] }] },
-    journey, local.hashes, local.findings, ["case-1", "case-2"]);
-  assert.equal(merge.findings[0].id, prior.id);
-  assert.equal(merge.findings[0].severity, "red");
-  assert.deepEqual(merge.findings[0].audit?.citedCaseIds, ["case-1"]);
+  assert.equal(local.findings.length, 0);
+  const [page] = local.hashes;
+  const journey = { index: 0, name: "추천 목록", steps: [{ file: page.file, screen: page.screen, label: "기사" }],
+    transitions: [], branches: [] };
+  const rule = officialRule(8, "위장 광고", "유료 광고 슬롯에 광고 표기 없이 일반 편집 추천을 표시해 광고임을 구별하기 어렵습니다.");
+  const citation = { id: "page:1", connectionId: "page:1", file: page.file, line: 2, text: ad };
+  const fact = "유료 광고 링크에 ‘편집자의 신제품 추천’만 표시됩니다.";
+  const assess = (source: string, line: number, text: string, appliedRule = rule) => adjudicatePersonalFlow({
+    status: "complete", missing: [], observations: [{ fact,
+      code: [{ ...citation, line, text }], rules: [appliedRule] }],
+  }, journey, [{ ...page, source }], [], []);
+  const result = assess(page.source, 2, ad);
+  assert.equal(result.findings.length, 1);
+  const [finding] = result.findings;
+  assert.equal(finding.screen, page.screen);
+  assert.equal(finding.offset, page.source.indexOf(ad));
+  assert.equal(finding.audit?.typeId, "2.6");
+  assert.deepEqual(finding.audit?.contributions, ["ai"]);
+  assert.equal(finding.audit?.evidence[0].line, 2);
+  assert.deepEqual(finding.audit?.citedCaseIds, []);
+  for (const unresolved of [
+    assess(page.source, 999, ad),
+    assess(page.source, 2, '<a>이 페이지에 없는 광고</a>'),
+    assess(page.source, 2, ad, { ...rule, checked: [] }),
+    assess(page.source.replace(ad, ad + ad), 2, ad + ad),
+  ]) {
+    assert.equal(unresolved.findings.length, 0);
+    assert(unresolved.followUp.length);
+  }
+});
+
+test("a clearly available cancellation control is excluded when it contradicts the agent claim", async () => {
+  const link = '<a href="cancel.html">구독 해지</a>';
+  const saved = await record({ "index.html": link });
+  const { hashes } = await inspectPersonalPages(saved, null);
+  const [page] = hashes;
+  const journey = { index: 0, name: "해지", steps: [{ file: page.file, screen: page.screen, label: "계정" }], transitions: [], branches: [] };
+  const rule = { ...officialRule(10, "취소·탈퇴 등의 방해", "구독 해지 링크가 명확히 표시됩니다."), ruleId: "cancel_discoverability" };
+  const decision = adjudicatePersonalFlow({ status: "complete", missing: [], observations: [{
+    fact: "구독 해지 링크가 명확히 표시되어 사용자가 쉽게 찾을 수 있습니다.",
+    code: [{ id: "page:1", connectionId: "page:1", file: page.file, line: 1, text: link }], rules: [rule],
+  }] }, journey, hashes, [], []);
+  assert.equal(decision.findings.length, 0);
+  assert.equal(decision.excluded.length, 1);
+});
+
+test("inspection excerpts retain CSS, inline behavior and priority evidence at its original line", () => {
+  const behavior = 'reviews.filter(item => item.rating >= 4);';
+  const css = '.decline { opacity: 0.03 }';
+  const display = '<p>전체 실구매자 후기</p>';
+  const first = inspectionPageLines(["<style>", css, "</style>", display, "<script>", behavior, "</script>"].join("\n"));
+  assert.deepEqual(first.lines, [
+    { line: 2, text: css }, { line: 4, text: display }, { line: 6, text: behavior },
+  ]);
+  const late = inspectionPageLines([...Array(32).fill("<button>다음</button>"), display, "apiKey = sensitive"].join("\n"), [33, 34]);
+  assert.equal(late.truncated, true);
+  assert(late.lines.some(({ line, text }) => line === 33 && text === display));
+  assert(!late.lines.some(({ line }) => line === 34));
+});
+
+test("the ZIP agent returns only criteria and code lines available in the supplied evidence", async () => {
+  const { runFlowInspection } = await import("../lib/server/inspection-agent.ts");
+  const snippet = '<a data-paid="true" href="sponsor.html">편집자의 신제품 추천</a>';
+  const saved = await record({ "index.html": snippet });
+  const input = { projectId: saved.project.id, journey: { index: 0, name: "개별 페이지 검사",
+    steps: [{ file: "index.html", screen: saved.lastScreen, label: "추천" }], transitions: [], branches: [] }, sources: [] };
+  const rule = officialRule(8, "위장 광고", "유료 광고 슬롯에 광고 표기가 없어 일반 기사로 보입니다.");
+  const [source] = rule.sources;
+  const example = examples.find(entry => entry.typeId === "2.6")!;
+  const prepared = { directPages: true, criteria: [], observations: [], cases: [{ id: example.id }],
+    pages: [{ file: "index.html", lines: [{ line: 1, text: snippet }] }],
+    rules: [{ ruleId: rule.ruleId, title: rule.title, displayClass: rule.displayClass, sources: [source],
+      checks: [{ id: rule.checked[0].id, checkType: "applicability", logic: rule.checked[0].criterion, source }],
+      exceptions: [], reviewLimits: "", cases: [] }] };
+  const observation = { fact: "유료 슬롯에 편집자의 신제품 추천으로 표시됩니다.", code: [{ id: "page:1", line: 1 }],
+    rules: [{ criterionId: rule.checked[0].id, verdict: "matched", severity: "yellow", rationale: rule.rationale,
+      missing: [] as string[], caseIds: [example.id] }] };
+  const run = (observations: typeof observation[], missing: string[] = []) => runFlowInspection(input, async () => ({
+    content: JSON.stringify({ observations, missing }), calls: [],
+  }), new AbortController().signal, prepared);
+  const { result } = await run([observation]);
+  const [resolved] = result.observations;
+  assert.equal(resolved.rules[0].ruleId, rule.ruleId);
+  assert.equal(resolved.rules[0].sources[0].id, source.id);
+  assert.equal(resolved.rules[0].checked[0].id, rule.checked[0].id);
+  assert.equal(resolved.rules[0].severity, "yellow");
+  assert.deepEqual(resolved.rules[0].caseIds, [example.id]);
+  assert.equal(resolved.code[0].text, snippet);
+
+  const uncertainty = "광고 계약 여부와 실제 집행 시점의 표시 문구를 확인할 수 있는 운영 자료가 필요합니다. ".repeat(7).trim();
+  assert(uncertainty.length > 240);
+  const uncertain = { ...observation, rules: [{ ...observation.rules[0], verdict: "unconfirmed", missing: [uncertainty] }] };
+  const longNote = await run([uncertain], [uncertainty]);
+  assert.deepEqual(longNote.result.missing, [uncertainty]);
+  assert.deepEqual(longNote.result.observations[0].rules[0].missing, [uncertainty]);
+  assert.equal(longNote.result.observations[0].code[0].text, snippet);
+
+  for (const invalid of [
+    { ...observation, code: [{ id: "page:1", line: 99 }] },
+    { ...observation, rules: [{ ...observation.rules[0], criterionId: "official:999:required" }] },
+  ]) {
+    const partial = await run([observation, invalid], [uncertainty]);
+    assert.equal(partial.result.observations.length, 1);
+    assert.equal(partial.discardedObservations, 1);
+  }
 });
 
 test("fixed synthetic search queries use behavior and return explicit contrasts", () => {

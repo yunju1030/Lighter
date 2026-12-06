@@ -59,9 +59,11 @@ export async function inspectScope(body: InspectionScopeRequest | null, signal: 
     const context = readContext(body?.context, files);
     const pages = Array.isArray(body?.pages) ? body.pages.slice(0, 24).flatMap((page) => {
       if (!object(page) || typeof page.file !== "string" || !files.has(page.file) || !Array.isArray(page.lines)) return [];
-      const lines = (page.lines as unknown[]).slice(0, 32).flatMap((line) =>
-        object(line) && typeof line.line === "number" && Number.isSafeInteger(line.line) && line.line > 0 && typeof line.text === "string"
-          ? [{ line: line.line, text: line.text.slice(0, 300) }] : []);
+      const lines = (page.lines as unknown[]).slice(0, 32).flatMap((line) => {
+        if (!object(line) || typeof line.line !== "number" || !Number.isSafeInteger(line.line) || line.line <= 0 || typeof line.text !== "string") return [];
+        const text = redactEvidence(line.text).slice(0, 300);
+        return text.trim() ? [{ line: line.line, text }] : [];
+      });
       return [{ file: page.file, lines }];
     }) : [];
     if (independent && input.journey.steps.some(({ file }) => !pages.some((page) => page.file === file && page.lines.length))) {
@@ -70,9 +72,15 @@ export async function inspectScope(body: InspectionScopeRequest | null, signal: 
       return Response.json({ error: "개별 페이지의 검사 근거를 읽지 못했습니다.", code: "missing_excerpts", requestId }, { status: 422 });
     }
     const observations = Array.isArray(body?.signals) ? body.signals.slice(0, 24).flatMap((item) => {
-      if (!item || typeof item !== "object" || !("title" in item) || !("fact" in item) ||
-        typeof item.title !== "string" || typeof item.fact !== "string") return [];
-      return [{ title: item.title.slice(0, 80), fact: item.fact.slice(0, 450) }];
+      if (!object(item) || typeof item.title !== "string" || typeof item.fact !== "string") return [];
+      const type = personalType(item.title);
+      if (!type) return [];
+      const locations = object(item.audit) && Array.isArray(item.audit.evidence) ? item.audit.evidence.slice(0, 8).flatMap((e) => {
+        if (!object(e) || typeof e.file !== "string" || typeof e.line !== "number") return [];
+        const index = pages.findIndex((page) => page.file === e.file && page.lines.some(({ line }) => line === e.line));
+        return index >= 0 ? [{ id: "page:" + (index + 1), line: e.line }] : [];
+      }) : [];
+      return [{ title: type.name, fact: redactEvidence(item.fact), criterionId: "official:" + type.officialId + ":required", locations }];
     }) : [];
     const behavior = [flowBehavior(context), input.journey.name, ...observations.map(({ fact }) => fact),
       ...[...input.journey.transitions, ...input.journey.branches].flatMap(({ trigger, condition }) => [trigger, condition]),
@@ -95,9 +103,10 @@ export async function inspectScope(body: InspectionScopeRequest | null, signal: 
     stage = "AI 검사";
     phase = "configuration";
     const { result, comparedCaseIds, discardedObservations } = await runFlowInspection(input, configuredPersonalInspectionModel(), signal, {
-      ...evidence, rules: [...evidence.rules, ...official], observations,
-      criteria: { version: personalCriteriaVersion, workbook: personalTypes, official: criteria,
-        colorPolicy: "사례의 색은 원본 라벨이다. 새 화면 판정은 관찰과 적용 조건으로만 한다. 가격·종료 조건이 불명확한 타이머만으로 거짓 할인을 확정하지 않는다." },
+      ...evidence, rules: [...official, ...evidence.rules], observations,
+      criteria: { version: personalCriteriaVersion, types: personalTypes.map(({ id, name, definition }) => ({ id, name, definition })),
+        guidance: criteria.calibration.filter(({ title }) => title === "판정 순서"),
+        colorPolicy: "사례의 색은 원본 라벨이다. 가격·종료 조건이 불명확한 타이머 자체로 거짓 할인을 확정하지 않는다." },
       pages,
       context,
       directPages: independent,

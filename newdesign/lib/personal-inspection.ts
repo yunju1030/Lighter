@@ -1,11 +1,11 @@
 import patterns from "../../app/library-patterns.json";
-import { attr, elements, inspectPage, parseMarkup } from "../../app/website/inspection";
+import { attr, elements, inspectPage, parseMarkup, type Element } from "../../app/website/inspection";
 import type { ScreenId } from "./domain";
 import type { SavedProject } from "./import-project";
-import type { FlowInspectionResult } from "./inspection-result";
+import type { FlowInspectionResult, InspectionCodeCitation } from "./inspection-result";
 import { personalCriteriaVersion, personalType } from "./personal-criteria";
 import { cancellationRoutes, citesCancellationEntryOnly, citesCancellationRedirect, citesDirectCancellationOnly, promisesCancellation, type PersonalFlowContext } from "./personal-flow-context";
-import { controlLocation } from "./inspection-input";
+import { controlLocation, type InspectionInput } from "./inspection-input";
 import { resolveLocal } from "./preview-navigation";
 import { verifySurveyGuard } from "./personal-survey";
 
@@ -103,42 +103,90 @@ export async function inspectPersonalPages(record: SavedProject, index: number |
   return { findings, hashes, unresolved, excluded };
 }
 
-export function adjudicatePersonalFlow(result: FlowInspectionResult, journey: import("./inspection-input").InspectionInput["journey"],
-  sourcePages: { screen: ScreenId; file: string; source: string }[], staticFindings: PersonalFinding[], comparedCaseIds: string[],
-  context?: PersonalFlowContext) {
-  const findings: PersonalFinding[] = [];
+type ReviewPage = { screen: ScreenId; file: string; source: string };
+type ReviewAnchor = { screen: ScreenId; file: string; offset: number };
+
+export function adjudicatePersonalFlow(result: FlowInspectionResult, journey: InspectionInput["journey"],
+  sourcePages: ReviewPage[], staticFindings: PersonalFinding[], comparedCaseIds: string[],
+  context?: PersonalFlowContext, sources: InspectionInput["sources"] = []) {
+  const proposals: { targetKey: string; finding: PersonalFinding; decision: PersonalDecision }[] = [];
+  const rejectedTargets = new Set<string>();
   const followUp = new Set(result.missing);
   const excluded: { file: string; reason: string }[] = [];
   const decisions: PersonalDecision[] = [];
+  const addressed = new Set<string>();
+  const pages = new Map(sourcePages.map((page) => [page.file, { ...page, lines: page.source.split(/\r\n?|\n/) }]));
+  const markup = new Map<string, Element[]>();
   for (const observation of result.observations) {
     const follow = (reason: string, ruleId?: string) => {
       followUp.add(observation.fact + " · " + reason);
       decisions.push({ fact: observation.fact, ruleId, disposition: "follow-up", reason });
     };
     if (!observation.rules.length) follow("공식 판정 기준에 연결할 근거가 부족합니다.");
-    const anchor = citationElement(observation, sourcePages);
+    // The service resolves citation IDs. Verify their text against this ZIP before linking a finding to its working copy.
+    const verified = observation.code.filter((code) => {
+      const excerpt = code.text.trim();
+      if (!excerpt || !Number.isSafeInteger(code.line) || code.line < 1) return false;
+      const page = pages.get(code.file);
+      if (page) return page.lines[code.line - 1]?.includes(excerpt);
+      return sources.some((item) => item.connectionId === code.connectionId && item.excerpts.some((part) =>
+        part.file === code.file && part.lines.some(({ line, text }) => line === code.line && text.includes(excerpt))));
+    });
+    const anchorFor = (code: InspectionCodeCitation) => {
+      const page = pages.get(code.file);
+      if (page) {
+        if (!markup.has(page.file)) markup.set(page.file, elements(parseMarkup(page.source)));
+        return citationElement(page, markup.get(page.file)!, code, observation.fact);
+      }
+      // A script can be shared by several pages. Only the original, cited connection identifies its control.
+      const edge = [...journey.transitions, ...journey.branches].find(({ id }) => id === code.connectionId);
+      if (!edge) return;
+      const fromPage = sourcePages.find(({ screen }) => screen === edge.from);
+      const control = fromPage && controlLocation(fromPage.file, fromPage.source, edge.trigger);
+      if (fromPage && control) return { screen: fromPage.screen, file: fromPage.file, offset: control.offset };
+    };
+    const anchor = verified.map(anchorFor).find((item) => item !== undefined);
+    const citedFiles = new Set(verified.map(({ file }) => file));
+    const citedSteps = journey.steps.filter(({ file, screen }) => citedFiles.has(file) || screen === anchor?.screen).map(({ label }) => label);
     for (const rule of observation.rules) {
-      const type = personalType(rule.ruleId) ?? personalType(rule.title);
+      const type = personalType(rule.ruleId);
       if (!type) {
         follow("공식 유형과의 연결을 확인해 주세요.", rule.ruleId);
         continue;
       }
-      const matches = staticFindings.filter((item) => item.audit?.typeId === type.id &&
-        ((anchor && item.screen === anchor.screen && item.offset === anchor.offset) ||
-        observation.code.some((code) => item.audit?.connectionIds?.includes(code.connectionId) ||
-          item.audit?.evidence.some((evidence) => code.file === evidence.file && code.line === evidence.line &&
-            evidence.text.length > 3 && observation.fact.includes(evidence.text)))));
-      if (matches.length !== 1 && type.id === "3.1" && rule.verdict === "matched" && citesDirectCancellationOnly(context, observation.code)) {
+      const candidates = staticFindings.filter((item) => item.audit?.typeId === type.id);
+      const anchored = anchor && candidates.find((item) => item.screen === anchor.screen && item.offset === anchor.offset);
+      const related = candidates.filter((item) => verified.some((code) =>
+        item.audit?.connectionIds?.includes(code.connectionId) ||
+        item.audit?.evidence.some((evidence) => code.file === evidence.file && code.line === evidence.line &&
+          evidence.text.length > 3 && (observation.fact.includes(evidence.text) || code.text.includes(evidence.text)))));
+      const corroborated = anchored ?? (related.length === 1 ? related[0] : undefined);
+      const target = corroborated ?? anchor;
+      const targetKey = target?.screen && target.offset !== undefined ? JSON.stringify([target.screen, target.offset, rule.ruleId]) : undefined;
+      const grounded = verified.length > 0 && verified.length === observation.code.length;
+      if (grounded && corroborated) addressed.add(corroborated.id);
+      const rationale = rule.rationale?.trim();
+      if (rule.verdict === "excluded") {
+        const reason = rationale || observation.fact;
+        if (targetKey && grounded && rationale && rule.checked.length && rule.sources.length) rejectedTargets.add(targetKey);
+        excluded.push({ file: verified[0]?.file ?? journey.name, reason });
+        decisions.push({ fact: observation.fact, ruleId: rule.ruleId, disposition: "excluded", reason });
+        continue;
+      }
+      if (rule.verdict !== "matched") {
+        follow(rule.missing.join(" ") || rationale || "이 유형의 적용 조건을 추가로 확인해 주세요.", rule.ruleId);
+        continue;
+      }
+      if (!corroborated && type.id === "3.1" && citesDirectCancellationOnly(context, observation.code)) {
         follow("코드상 해지 버튼은 완료 화면으로 이동합니다. 방해 조건과 실제 해지 처리는 별도 근거로 확인해 주세요.", rule.ruleId);
         continue;
       }
-      if (matches.length !== 1 && type.id === "3.1" && (rule.ruleId === "cancel_friction" || rule.ruleId.startsWith("official:"))) {
+      if (!corroborated && type.id === "3.1" && (rule.ruleId === "cancel_friction" || rule.ruleId.startsWith("official:"))) {
         const redirect = citesCancellationRedirect(context, observation.code);
         if (redirect) {
           follow("버튼과 목적지의 불일치는 확인했습니다. " + (redirect.alternatives.length
             ? "완료 화면으로 이어지는 다른 선택지의 노출과 접근성, 우회 부담을 확인해 주세요."
-            : "확인한 범위에서 완료로 바로 이어지는 대체 버튼을 찾지 못했습니다. 다른 경로, 추가 부담과 단계의 필요성을 확인해 주세요."),
-          rule.ruleId);
+            : "확인한 범위에서 완료로 바로 이어지는 대체 버튼을 찾지 못했습니다. 다른 경로, 추가 부담과 단계의 필요성을 확인해 주세요."), rule.ruleId);
           continue;
         }
       }
@@ -146,51 +194,59 @@ export function adjudicatePersonalFlow(result: FlowInspectionResult, journey: im
         (citesCancellationEntryOnly(context, observation.code) || (/명확히|쉽게|잘 보|눈에 띄/.test(observation.fact) &&
         !/않|어렵|숨기|숨겨|제한|막히|겉보기|다만|그러나/.test(observation.fact)));
       const channelAvailable = rule.ruleId === "cancel_channel" && /웹|전자|온라인/.test(observation.fact) &&
-        /(?:전화|상담|제한|요구).{0,50}(?:없|않)/.test(rule.rationale ?? observation.fact) &&
+        /(?:전화|상담|제한|요구).{0,50}(?:없|않)/.test(rationale ?? observation.fact) &&
         !/다만|그러나|중단|연결되지/.test(observation.fact);
-      if (matches.length !== 1 && (unobstructedEntry || channelAvailable)) {
-        excluded.push({ file: observation.code[0]?.file ?? journey.name, reason: observation.fact });
+      if (unobstructedEntry || channelAvailable) {
+        excluded.push({ file: verified[0]?.file ?? journey.name, reason: observation.fact });
         decisions.push({ fact: observation.fact, ruleId: rule.ruleId, disposition: "excluded", reason: "관찰된 진입이나 채널 자체에 장벽이 확인되지 않았습니다." });
         continue;
       }
-      const citedFiles = new Set(observation.code.map(({ file }) => file));
-      const citedSteps = journey.steps.filter(({ file }) => citedFiles.has(file)).map(({ label }) => label);
-      if (matches.length !== 1 && rule.ruleId === "cancel_friction" && citedSteps.length < 2 && rule.verdict === "matched") {
+      if (!corroborated && rule.ruleId === "cancel_friction" && citedSteps.length < 2) {
         follow("가입과 해지 단계의 차이 및 이 단계의 필요성을 확인해 주세요.", rule.ruleId);
         continue;
       }
-      if (matches.length !== 1 && rule.verdict === "matched" &&
-        /(?:정상적?인? (?:절차|동작)|위반.{0,10}아니|문제.{0,10}없|복잡화라기보다|단순한 절차|복잡하지 않|(?:장벽|방해|제한|반복).{0,10}(?:없|관찰되지 않|확인되지 않))/
-          .test(`${observation.fact} ${rule.rationale ?? ""}`)) {
+      if (/(?:정상적?인? (?:절차|동작)|위반.{0,10}아니|문제.{0,10}없|복잡화라기보다|단순한 절차|복잡하지 않|(?:장벽|방해|제한|반복).{0,10}(?:없|관찰되지 않|확인되지 않))/
+          .test(`${observation.fact} ${rationale ?? ""}`)) {
         follow("모델의 유형 판단과 설명이 달라 실제 적용 조건을 추가로 확인해 주세요.", rule.ruleId);
         continue;
       }
-      if (matches.length !== 1 && rule.verdict === "excluded" && rule.rationale) {
-        excluded.push({ file: observation.code[0]?.file ?? journey.name, reason: rule.rationale });
-        decisions.push({ fact: observation.fact, ruleId: rule.ruleId, disposition: "excluded", reason: rule.rationale });
-        continue;
-      }
-      if (matches.length !== 1) {
-        const criteria = rule.checked.map(({ criterion }) => criterion).filter(Boolean);
-        follow(rule.missing.join(" ") || "이 유형의 색상을 정할 화면·동선 근거가 더 필요합니다." +
-          (criteria.length ? " 확인 기준 · " + criteria.join(" / ") : ""), rule.ruleId);
+      if (!targetKey || !target?.screen || !target.file || target.offset === undefined || !grounded ||
+        !rationale || !rule.checked.length || !rule.sources.length) {
+        follow("적용 기준과 인용한 코드가 가리키는 화면 요소를 확인해 주세요.", rule.ruleId);
         continue;
       }
       if (rule.missing.length) followUp.add(`${observation.fact} · ${rule.missing.join(" ")}`);
-      if (matches.length === 1 && rule.verdict === "excluded") {
-        followUp.add(`${observation.fact} · 정적 검사와 AI 판정이 다릅니다. ${rule.rationale ?? ""}`);
-      }
-      const [staticMatch] = matches;
-      const rationale = staticMatch.audit?.rationale || staticMatch.fact;
-      decisions.push({ fact: observation.fact, ruleId: rule.ruleId, disposition: "finding", reason: rationale });
-      findings.push({
-        ...staticMatch,
-        steps: citedSteps,
-        audit: { typeId: type.id, criterionVersion: personalCriteriaVersion, rationale, contributions: ["ai"],
-          evidence: observation.code.map(({ file, line, text }) => ({ file, line, text })),
-          comparedCaseIds, citedCaseIds: rule.caseIds ?? [], ruleIds: [rule.ruleId, ...rule.checked.map(({ id }) => id)] },
-      });
+      const severity = rule.severity === "red" && !rule.missing.length ? "red" : "yellow";
+      const staticAudit = corroborated?.audit;
+      const evidence = [...verified.map(({ file, line, text }) => ({ file, line, text })), ...(staticAudit?.evidence ?? [])];
+      const decision: PersonalDecision = { fact: observation.fact, ruleId: rule.ruleId, disposition: "finding", reason: rationale };
+      decisions.push(decision);
+      const finding: PersonalFinding = {
+        id: corroborated?.id ?? `${target.screen}:ai:${type.appId}:${target.offset}`, title: type.name, severity,
+        screen: target.screen, file: target.file, offset: target.offset, fact: observation.fact, steps: citedSteps,
+        check: rule.missing.join(" ") || corroborated?.check || patterns.find(({ name }) => name === type.name)?.improvement || rationale,
+        audit: { typeId: type.id, criterionVersion: personalCriteriaVersion, rationale, contributions: staticAudit ? ["static", "ai"] : ["ai"],
+          evidence: [...new Map(evidence.map((item) => [JSON.stringify([item.file, item.line, item.text]), item])).values()],
+          comparedCaseIds, citedCaseIds: (rule.caseIds ?? []).filter((id) => comparedCaseIds.includes(id)),
+          ruleIds: [...new Set([rule.ruleId, ...rule.checked.map(({ id }) => id), ...(staticAudit?.ruleIds ?? [])])],
+          connectionIds: [...new Set([...verified.map(({ connectionId }) => connectionId).filter((id) => !id.startsWith("page:")),
+            ...(staticAudit?.connectionIds ?? [])])] },
+      };
+      proposals.push({ targetKey, finding, decision });
     }
+  }
+  const findings = proposals.flatMap(({ targetKey, finding, decision }) => {
+    if (!rejectedTargets.has(targetKey)) return [finding];
+    decision.disposition = "follow-up";
+    decision.reason = "같은 위치와 판정 기준에 적용과 제외가 함께 기록되어 추가 확인이 필요합니다.";
+    followUp.add(decision.fact + " · " + decision.reason);
+    return [];
+  });
+  for (const item of staticFindings) {
+    if (addressed.has(item.id)) continue;
+    const reason = "코드에서 찾은 단서를 AI가 판정 기준에 연결해 확인하지 못했습니다.";
+    followUp.add(item.fact + " · " + reason);
+    decisions.push({ fact: item.fact, ruleId: item.audit?.ruleIds[0], disposition: "follow-up", reason });
   }
   return { findings, followUp: [...followUp], excluded, decisions };
 }
@@ -330,17 +386,24 @@ function conditionFinding(typeId: string, page: { screen: ScreenId; file: string
       evidence: [{ file: page.file, line, text: text.slice(0, 300) }], comparedCaseIds: [], citedCaseIds: [], ruleIds: ["official:" + type.officialId] } };
 }
 
-function citationElement(observation: FlowInspectionResult["observations"][number], pages: { screen: ScreenId; file: string; source: string }[]) {
-  const matches = pages.flatMap(({ screen, file, source }) => elements(parseMarkup(source)).flatMap((node) => {
-    if (!/^(a|button|label|p|summary|time)$/.test(node.tagName)) return [];
+function citationElement(page: ReviewPage, nodes: Element[], code: InspectionCodeCitation, fact: string): ReviewAnchor | undefined {
+  const candidates = nodes.filter((node) => {
     const start = node.sourceCodeLocation?.startTag;
-    const end = node.sourceCodeLocation?.endTag;
-    if (!start || !end || !observation.code.some((code) => code.file === file && code.line === start.startLine)) return [];
-    const label = source.slice(start.endOffset, end.startOffset).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-    return label.length >= 4 && label.length <= 100 && observation.fact.includes(label)
-      ? [{ screen, file, offset: start.startOffset }] : [];
-  }));
-  return matches.length === 1 ? matches[0] : undefined;
+    if (!start || /^(?:html|head|body|main|script|style|template|link|meta|title|noscript)$/.test(node.tagName)) return false;
+    return start.startLine <= code.line && start.endLine >= code.line || node.childNodes.some((child) =>
+      child.nodeName === "#text" && "value" in child && child.value.trim() && child.sourceCodeLocation &&
+      child.sourceCodeLocation.startLine <= code.line && child.sourceCodeLocation.endLine >= code.line);
+  });
+  const quoted = candidates.filter((node) => {
+    const loc = node.sourceCodeLocation!;
+    const label = attr(node, "aria-label") || attr(node, "value") || (loc.startTag && loc.endTag
+      ? page.source.slice(loc.startTag.endOffset, loc.endTag.startOffset).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim() : "");
+    return label.length >= 2 && label.length <= 160 && fact.includes(label);
+  });
+  // Nested labels/wrappers can repeat the same visible text. Prefer the actual interactive element.
+  const controls = quoted.filter((node) => /^(?:a|button|input|label|select|textarea)$/.test(node.tagName));
+  const matches = controls.length ? controls : quoted.length ? quoted : candidates;
+  if (matches.length === 1) return { screen: page.screen, file: page.file, offset: matches[0].sourceCodeLocation!.startOffset };
 }
 
 export function personalFigmaFindings(review: import("./figma-review").FigmaReview): PersonalFinding[] {

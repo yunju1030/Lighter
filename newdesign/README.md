@@ -166,7 +166,7 @@ Neon SQL Editor에서 `lib/server/team-editing-schema.sql`을 실행합니다. �
 로컬 Google 로그인은 브라우저 주소와 `AUTH_URL`을 같은 `http://localhost:<포트>`로 맞추고 Google OAuth 클라이언트에 그 주소의 `/api/auth/callback/google`을 등록합니다. 예를 들어 3198로 실행하면 `http://localhost:3198/api/auth/callback/google`입니다. Google 로그인에는 `AUTH_GOOGLE_ID`와 `AUTH_GOOGLE_SECRET`이 필요합니다. Figma는 별도의 OAuth 앱과 HTTPS 콜백 `/api/figma/callback`이 필요합니다. 로컬 중계가 필요하면 기존 `scripts/figma-callback-relay.mjs`를 사용해 이 로봇 앱의 포트로 전달합니다. Figma 프레임 분석에는 OpenRouter 설정이 필요합니다. 분석 서비스에 연결되지 않아도 프레임을 저장해 수동으로 검토할 수 있습니다.
 # 개인 ZIP 판정 기준과 검증
 
-`personal-zip-2026-12-05-v2`는 팀 엑셀의 정의·사례를 그대로 보존하고, 실제 ZIP에는 별도 판정기준표의 적용·확인·예외 조건을 함께 사용한다. 라이브러리 문구는 용어와 설명을 연결한다. 아래 표의 SQLite 열은 기존 상세 규칙이며 공란은 기존 상세 규칙이 없다는 뜻이다. 공란인 유형도 공식 판정기준표를 모델 입력에 포함한다.
+개인·팀 ZIP 검사는 엑셀에서 가져온 13개 유형과 SQLite에서 검색한 사례, 판정기준표의 적용 조건과 예외를 AI에 전달한다. 코드 규칙은 검토할 후보와 위치를 제공한다. AI가 해당 유형의 요건과 ZIP 원문의 근거를 인용해 판정하고 화면 요소까지 연결되면 발견 마커를 표시한다. 제외된 후보는 판정 기록에, 근거가 부족하거나 같은 위치의 판정이 충돌한 항목은 추가 확인에 남긴다. 라이브러리 문구는 용어와 설명을 연결한다. 아래 표의 SQLite 열은 기존 상세 규칙이며 공란은 기존 상세 규칙이 없다는 뜻이다. 공란인 유형도 공식 판정기준표를 모델 입력에 포함한다.
 
 | 엑셀 ID / 앱 ID | 기존 SQLite 상세 규칙 | 엑셀·라이브러리 설명을 적용할 때 확인할 조건 |
 | --- | --- | --- |

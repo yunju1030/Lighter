@@ -11,6 +11,7 @@ import "./personal-studio.css";
 import { PersonalDetails, PersonalNavigation, PersonalReviewProvider, usePersonalInspection } from "./personal-review";
 import { useFindingRevisions } from "./use-finding-revisions";
 import { useWorkingInspection } from "./use-working-inspection";
+import { personalCriteriaVersion } from "../lib/personal-criteria";
 import { changedInspectionSource } from "../lib/working-inspection";
 import { personalFigmaFindings, type PersonalFinding } from "../lib/personal-inspection";
 import { usePathname } from "next/navigation";
@@ -143,11 +144,16 @@ export function Workspace({ record: initialRecord, team, teamEditing, teamInspec
   const zipStudio = !project.figma;
   const showFindingPanels = personal || zipStudio;
   const findingScope = typeof journeyIndex === "number" ? journeyIndex : null;
-  const workingInspection = useWorkingInspection(record, personal && zipStudio && (!resume ||
-    record.workingImportReview?.source === changedInspectionSource(record.project) ||
-    changedInspectionSource(record.project) !== changedInspectionSource(initialRecord.project)), (source, review) => {
-    setRecord((latest) => changedInspectionSource(latest.project) === source
-      ? { ...latest, workingImportReview: { source, review } } : latest);
+  const workingSource = useMemo(() => personal && zipStudio ? changedInspectionSource(record.project) : undefined,
+    [personal, zipStudio, record.project]);
+  const outdatedReview = record.personalImportReview && record.personalImportReview.criterionVersion !== personalCriteriaVersion;
+  const inspectSource = resume && workingSource && !outdatedReview && record.workingImportReview?.source !== workingSource &&
+    workingSource === changedInspectionSource(initialRecord.project) ? undefined : workingSource;
+  const workingInspection = useWorkingInspection(record, inspectSource, (source, review) => {
+    setRecord((latest) => {
+      if (changedInspectionSource(latest.project) !== source) return latest;
+      return source ? { ...latest, workingImportReview: { source, review } } : { ...latest, personalImportReview: review };
+    });
   }, account);
   const currentInspection = teamInspection ?? workingInspection;
   const importedReview = currentInspection ? currentInspection.review : record.personalImportReview;

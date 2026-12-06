@@ -2,6 +2,7 @@ import { buildInspectionInput, type InspectionInput } from "./inspection-input";
 import type { SavedProject } from "./import-project";
 import { privatePath } from "./import-project";
 import { adjudicatePersonalFlow, inspectCancellationControls, inspectJourneyConditions, inspectPersonalPages, type PersonalFinding, type PersonalImportReview } from "./personal-inspection";
+import { inspectionPageLines } from "./inspection-page-lines";
 import { personalCriteriaVersion } from "./personal-criteria";
 import { buildPersonalFlowContext, cancellationChecks, cancellationRoutes } from "./personal-flow-context";
 
@@ -41,6 +42,20 @@ const browserInspection: InspectionService = {
     });
   },
 };
+
+export function inspectionPages(input: InspectionInput, html: Map<string, string>, signals: PersonalFinding[]) {
+  const excerptLimits: string[] = [];
+  const evidence = signals.flatMap((signal) => signal.audit?.evidence ?? []);
+  const pages = input.journey.steps.map(({ file }) => {
+    const source = html.get(file);
+    if (source === undefined) throw new Error(`페이지 검사 근거를 읽지 못했습니다. (${file})`);
+    const requiredLines = evidence.filter((item) => item.file === file).map((item) => item.line);
+    const { lines, truncated } = inspectionPageLines(source, requiredLines);
+    if (truncated || !lines.length) excerptLimits.push(`${file} · 일부 페이지 코드를 AI 검사에 인용하지 못했습니다.`);
+    return { file, lines };
+  });
+  return { pages, excerptLimits };
+}
 
 export async function inspectPersonalImport(record: SavedProject, checkpoint: PersonalImportCheckpoint): Promise<PersonalImportReview> {
   const scopes = inspectImportScopes(record, checkpoint, browserInspection);
@@ -101,19 +116,7 @@ export async function* inspectImportScopes(record: SavedProject, checkpoint: Per
     const conditions = inspectJourneyConditions(input.journey, scopedSources);
     const cancellation = await inspectCancellationControls(record, input.journey, scopedSources, context);
     const signals = [...local.findings.filter(({ screen }) => screen && screens.has(screen)), ...conditions, ...cancellation.findings];
-    const excerptLimits: string[] = [];
-    const pages = input.journey.steps.map(({ file }) => {
-      const source = html.get(file);
-      if (source === undefined) throw new Error(`페이지 검사 근거를 읽지 못했습니다. (${file})`);
-      const lines = source.split(/\r\n?|\n/).flatMap((text, i) =>
-        /password|passwd|secret|api.?key|bearer|authorization|access.?token|private.?key|\.env/i.test(text) ||
-        !/<(?:a|button|input|label|form|main|h[1-6]|p)\b|체크|결제|해지|할인|구독|다시/i.test(text)
-          ? [] : [{ line: i + 1, text: text.trim() }]);
-      if (!lines.length || lines.length > 24 || lines.some(({ text }) => text.length > 300)) {
-        excerptLimits.push(`${file} · 일부 페이지 코드를 AI 검사에 인용하지 못했습니다.`);
-      }
-      return { file, lines: lines.slice(0, 24).map(({ line, text }) => ({ line, text: text.slice(0, 300) })) };
-    });
+    const { pages, excerptLimits } = inspectionPages(input, html, signals);
     const response = await service.inspect({ input, signals, pages, context }).catch(() => { throw new Error(`${input.journey.name} 검사 요청에 실패했습니다.`); });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(`${input.journey.name} · ${payload?.error || "다크패턴 검사에 실패했습니다."}`);
@@ -121,7 +124,7 @@ export async function* inspectImportScopes(record: SavedProject, checkpoint: Per
       throw new Error(`${input.journey.name} · 검사 서버의 응답을 읽지 못했습니다.`);
     }
     const compared = Array.isArray(payload.caseIds) ? payload.caseIds.filter((id: unknown): id is string => typeof id === "string") : [];
-    const decision = adjudicatePersonalFlow(payload.result, input.journey, scopedSources, signals, compared, context);
+    const decision = adjudicatePersonalFlow(payload.result, input.journey, scopedSources, signals, compared, context, input.sources);
     excluded.set(index, decision.excluded);
     navigation.set(index, cancellationRoutes(context).map(({ step, edge, alternatives, outcome, incomplete }) => ({
       index, file: step.file, action: edge.trigger, destination: edge.to!, outcome, incomplete,
@@ -140,12 +143,11 @@ export async function* inspectImportScopes(record: SavedProject, checkpoint: Per
       ...local.unresolved.filter(({ screen }) => screens.has(screen)).map(({ item }) => item)])];
     if (payload.result.coverage === "limited" && !followUp.length) followUp.push("이 검사 범위의 근거 일부를 확인하지 못했습니다.");
     if (followUp.length) limitations.set(index, { name: input.journey.name, index, items: followUp });
-    const scoped = signals.map((item) => item.audit ? { ...item, audit: { ...item.audit, comparedCaseIds: compared } } : item);
-    completed.set(index, [...scoped, ...decision.findings]);
+    completed.set(index, decision.findings);
     if (index + 1 < scopes.length) yield index;
   }
 
-  const findings = [...local.findings, ...[...completed.values()].flat()];
+  const findings = [...completed.values()].flat();
   const unique = new Map<string, PersonalFinding>();
   const aliases = new Map<string, string>();
   for (const item of findings) {
