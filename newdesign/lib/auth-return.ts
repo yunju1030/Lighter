@@ -9,3 +9,7 @@ export function authReturn(value: unknown) {
 export function loginHref(path: string) {
   return "/auth?" + new URLSearchParams({ next: authReturn(path) });
 }
+
+export function signupWelcomeHref(path: string) {
+  return "/auth/welcome?" + new URLSearchParams({ next: authReturn(path) });
+}

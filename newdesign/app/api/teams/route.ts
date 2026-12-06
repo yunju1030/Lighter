@@ -26,7 +26,10 @@ async function readUpload(request: Request) {
 }
 
 export async function GET(request: NextRequest) {
-  try { return teamJson({ projects: await listTeams(request) }); }
+  try {
+    const projects = await listTeams(request);
+    return projects === null ? teamJson({ error: "로그인한 계정을 다시 확인해 주세요." }, 403) : teamJson({ projects });
+  }
   catch { return teamJson({ error: "참여한 팀 프로젝트를 불러오지 못했습니다." }, 503); }
 }
 

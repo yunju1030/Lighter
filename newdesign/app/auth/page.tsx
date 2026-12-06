@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, UserRound, UsersRound, Zap } from "lucide-react";
-import { auth, authConfigured, availableLoginMethods, signOut, validAccountId } from "../../server/auth";
+import { auth, authConfigured, availableLoginMethods, validAccountId } from "../../server/auth";
 import { LoginForm } from "./login-form";
 import { authReturn } from "../../lib/auth-return";
 import entry from "../../components/entry/entry.module.css";
@@ -15,7 +15,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const next = mode === "team" ? "/teams" : mode === "personal" ? "/personal" : authReturn(query.next);
   const session = authConfigured() ? await auth() : null;
   const signedIn = validAccountId(session?.user?.id);
-  if (mode && signedIn) redirect(next);
+  if (signedIn) redirect(next);
   return <div className={entry.surface}>
     <header className={entry.header}>
       <Link href="/" prefetch={false} className={entry.brand}><span><Zap size={17} fill="currentColor" aria-hidden="true" /></span>Lighter</Link>
@@ -27,17 +27,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <span>{mode === "team" ? <UsersRound size={15} aria-hidden="true" /> : <UserRound size={15} aria-hidden="true" />}
           {mode === "team" ? "팀 프로젝트" : "개인 프로젝트"}</span>
       </div>}
-      {signedIn && session?.user ? <>
-        <h1>내 계정</h1>
-        <p>{session.user.email ?? session.user.name}</p>
-        <Link className={styles.primary} href={next}>프로젝트 열기</Link>
-        <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }}>
-          <button className={styles.secondary}>로그아웃</button>
-        </form>
-      </> : <>
-        {query.error && <p role="alert">인증을 완료하지 못했어요. 다시 로그인해 주세요.</p>}
-        <LoginForm methods={availableLoginMethods()} next={next} mode={mode} />
-      </>}
+      {query.error && <p role="alert">인증을 완료하지 못했어요. 다시 로그인해 주세요.</p>}
+      <LoginForm methods={availableLoginMethods()} next={next} mode={mode} />
     </section>
     </main>
   </div>;

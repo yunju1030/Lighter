@@ -1,9 +1,13 @@
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
-import { database } from "./db";
 import { authorizePassword } from "./password-auth";
+import { saveGoogleAccount } from "./signup-welcome";
 import type { LoginMethods } from "../lib/auth-return";
+
+declare module "next-auth" {
+  interface Session { signupWelcome?: boolean }
+}
 
 export const googleConfigured = () => Boolean(process.env.AUTH_SECRET && process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
 export function availableLoginMethods(): LoginMethods {
@@ -49,15 +53,15 @@ export const authConfig = (): NextAuthConfig => ({
       if (account?.provider === "google") {
         if (!process.env.DATABASE_URL) throw new Error("Database unavailable");
         token.sub = "google:" + account.providerAccountId;
-        await database().query(
-          "INSERT INTO lighter_users(id,name,email) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET name=excluded.name,email=excluded.email",
-          [token.sub, user.name, user.email],
-        );
+        if (await saveGoogleAccount(token.sub, user.name, user.email)) token.signupAt = Date.now();
+      } else if (account?.provider === "credentials" && user && "justRegistered" in user && user.justRegistered === true) {
+        token.signupAt = Date.now();
       }
       return token;
     },
     async session({ session, token }) {
-      return { ...session, user: { ...session.user, id: token.sub ?? "" } };
+      const signupWelcome = typeof token.signupAt === "number" && token.signupAt + 15 * 60_000 > Date.now();
+      return { ...session, signupWelcome, user: { ...session.user, id: token.sub ?? "" } };
     },
   },
 });

@@ -105,8 +105,10 @@ export async function joinTeam(request: NextRequest, code: string, displayName: 
   return row ? token ? sessionResponse(request, { id: row.id }, token, 200) : teamJson({ id: row.id }) : null;
 }
 
-export async function listTeams(request: NextRequest): Promise<TeamLink[]> {
-  const hash = await teamSessionHash(request);
+export async function listTeams(request: NextRequest): Promise<TeamLink[] | null> {
+  const expected = request.headers.get("X-Lighter-Account");
+  const hash = expected === null ? await teamSessionHash(request) : await accountHash();
+  if (expected !== null && hash !== tokenHash("account:" + expected)) return null;
   if (!hash) return [];
   const sql = configuredNeon(request.signal);
   const rows = await sql`SELECT p.id::text, p.snapshot->'project'->>'name' AS name

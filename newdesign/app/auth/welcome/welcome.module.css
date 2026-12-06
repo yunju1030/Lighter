@@ -1,0 +1,48 @@
+.shell {
+  display: grid;
+  min-height: calc(100svh - 72px);
+  padding: 22px 18px clamp(32px, 10vh, 100px);
+  place-items: center;
+}
+.card {
+  width: min(100%, 420px);
+  padding: clamp(26px, 4.5vw, 48px);
+  border: 1px solid #c8dee5;
+  border-radius: 25px;
+  background: #fff;
+  box-shadow: 0 18px 54px -34px #264e635c;
+  text-align: center;
+}
+.card h1 { margin: 14px 0 10px; font-size: clamp(30px, 3.7vw, 37px); letter-spacing: -.06em; line-height: 1.25; }
+.card p, .wait { color: #4f6578; font-size: 15px; line-height: 1.65; }
+.card p { margin: 0; word-break: keep-all; }
+.greeting { position: relative; width: 165px; height: 100px; margin: 0 auto; }
+.greeting::before, .greeting::after { position: absolute; content: ""; }
+.greeting::before { inset: 0 26px 12px; background: url("/projection/loader-robot.webp") center / contain no-repeat; }
+.greeting::after { bottom: 2px; left: 35%; width: 30%; height: 6px; background: radial-gradient(ellipse, #71989d44, transparent 70%); }
+.greeting i { position: absolute; width: 4px; height: 9px; border-radius: 4px; background: #6bbacf; transform: rotate(var(--angle)); }
+.greeting i:nth-child(1) { top: 12px; left: 14px; --angle: -40deg; }
+.greeting i:nth-child(2) { top: 38px; left: 6px; --angle: -66deg; height: 6px; background: #a6d8df; }
+.greeting i:nth-child(3) { top: 8px; right: 17px; --angle: 35deg; }
+.greeting i:nth-child(4) { top: 30px; right: 5px; --angle: 65deg; height: 6px; background: #a6d8df; }
+.actions { display: grid; gap: 5px; margin-top: 26px; }
+.actions a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 10px; font-size: 14px; font-weight: 650; text-decoration: none; }
+.primary { background: #183e4b; color: white; }
+.primary:hover { background: #225462; }
+.secondary { color: #365e70; }
+.secondary:hover { background: #f1f7f8; }
+.actions a:focus-visible { outline: 2px solid #237f8c; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .greeting::before { animation: hello .82s ease-out both; transform-origin: 50% 80%; }
+  .greeting i { animation: sparkle .65s ease-out both; }
+  @keyframes hello {
+    0% { transform: translateY(5px); }
+    38% { transform: translateY(-6px) rotate(-6deg); }
+    68% { transform: translateY(1px) rotate(3deg); }
+    100% { transform: none; }
+  }
+  @keyframes sparkle {
+    from { opacity: 0; transform: rotate(var(--angle)) translateY(6px) scale(.4); }
+    to { opacity: 1; }
+  }
+}

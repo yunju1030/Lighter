@@ -37,6 +37,32 @@
   color: #24497d;
 }
 
+.accountNav { display: flex; align-items: center; gap: 12px; margin-left: auto; font-size: 13px; }
+.accountNav a, .accountNav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #284959;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.accountNav a { font-weight: 650; }
+.accountNav form { border-left: 1px solid #cfdfe8; padding-left: 10px; }
+.accountNav :is(a, button):hover { background: #e7f2f7; }
+.accountNav :is(a, button):focus-visible { outline: 2px solid #20829b; outline-offset: 2px; }
+.accountEmail { max-width: 27vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #526b79; }
+@media (max-width: 640px) {
+  .accountEmail { display: none; }
+  .accountNav { gap: 5px; }
+  .accountNav form { padding-left: 5px; }
+}
+
 .robots {
   display: none;
   position: fixed;

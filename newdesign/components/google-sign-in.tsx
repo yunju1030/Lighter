@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { LoginMethods } from "../lib/auth-return";
+import { signupWelcomeHref, type LoginMethods } from "../lib/auth-return";
 
 export function loginAvailabilityNote({ email, google }: LoginMethods) {
   if (!email && !google) return "현재 이 환경에서는 계정 로그인을 사용할 수 없어요.";
@@ -24,7 +24,7 @@ export function GoogleSignInButton({ next, replace, available, busy, className, 
     try {
       const { signIn } = await import("next-auth/react");
       if (!active.current) return;
-      const result = await signIn("google", { redirectTo: next, redirect: false });
+      const result = await signIn("google", { redirectTo: signupWelcomeHref(next), redirect: false });
       if (!active.current) return;
       if (!result?.ok || !result.url) throw new Error();
       if (replace) window.location.replace(result.url);

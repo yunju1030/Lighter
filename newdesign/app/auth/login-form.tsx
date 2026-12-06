@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { GoogleSignInButton, loginAvailabilityNote } from "../../components/google-sign-in";
-import type { LoginMethods } from "../../lib/auth-return";
+import { signupWelcomeHref, type LoginMethods } from "../../lib/auth-return";
 import styles from "./auth.module.css";
 
 export function LoginForm({ methods, next, mode }: {
@@ -22,13 +22,14 @@ export function LoginForm({ methods, next, mode }: {
     setBusy(true);
     setError("");
     try {
+      const destination = signup ? signupWelcomeHref(next) : next;
       const result = await signIn("credentials", {
         email: data.get("email"), password: data.get("password"), mode: signup ? "signup" : "login",
-        redirect: false, redirectTo: next,
+        redirect: false, redirectTo: destination,
       });
       if (!result?.ok || result.error) throw new Error();
-      if (mode) window.location.replace(next);
-      else window.location.assign(next);
+      if (mode || signup) window.location.replace(destination);
+      else window.location.assign(destination);
     } catch {
       setError(signup ? "가입할 수 없어요. 이메일을 확인하거나 잠시 후 다시 시도해 주세요." : "로그인할 수 없어요. 이메일과 비밀번호를 확인해 주세요.");
     } finally { setBusy(false); }

@@ -44,7 +44,7 @@ export function useEntryRobots(surface: RefObject<HTMLDivElement | null>, canvas
   }, [surface, canvas, scene]);
 }
 
-export function EntryShell({ children }: { children: ReactNode }) {
+export function EntryShell({ children, accountNav }: { children: ReactNode; accountNav: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const surface = useRef<HTMLDivElement>(null);
@@ -110,6 +110,7 @@ export function EntryShell({ children }: { children: ReactNode }) {
         <span><Zap size={17} fill="currentColor" aria-hidden="true" /></span>
         Lighter
       </Link>
+      {accountNav}
     </header>
     {children}
     <div className={journey.light} ref={light} aria-hidden="true" />
